@@ -50,10 +50,12 @@
         "expo-build-properties",
         {
           "ios": {
+            "deploymentTarget": "15.1",
             "useFrameworks": "static"
           }
         }
       ],
+      "./plugins/withPodDeploymentTarget",
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
       "@react-native-google-signin/google-signin"
