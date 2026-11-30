@@ -35,15 +35,21 @@ module.exports = function withPodDeploymentTarget(config) {
           defs << 'FMT_USE_CONSTEVAL=0'
         end
         build_config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = defs
+        if target.name == 'fmt'
+          build_config.build_settings['CLANG_CXX_LANGUAGE_STANDARD'] = 'c++17'
+        end
       end
     end
 
-    fmt_base = File.join(installer.sandbox.root, 'fmt', 'include', 'fmt', 'base.h')
-    if File.exist?(fmt_base)
+    Dir.glob(File.join(installer.sandbox.root, '**', 'fmt', 'base.h')).each do |fmt_base|
+      next unless File.file?(fmt_base)
       fmt_content = File.read(fmt_base)
-      if fmt_content.include?('FMT_USE_CONSTEVAL 1')
+      patched = fmt_content
+        .gsub(/#\s*define\s+FMT_USE_CONSTEVAL\s+1/, '#define FMT_USE_CONSTEVAL 0')
+        .gsub(/#\s*define\s+FMT_CONSTEVAL\s+consteval/, '#define FMT_CONSTEVAL constexpr')
+      if patched != fmt_content
         File.chmod(0644, fmt_base)
-        File.write(fmt_base, fmt_content.gsub('# define FMT_USE_CONSTEVAL 1', '# define FMT_USE_CONSTEVAL 0').gsub('#define FMT_USE_CONSTEVAL 1', '#define FMT_USE_CONSTEVAL 0'))
+        File.write(fmt_base, patched)
       end
     end`;
 
