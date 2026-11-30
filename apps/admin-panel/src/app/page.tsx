@@ -1,6 +1,7 @@
 'use client';
 
 import { API_BASE_URL, API_ORIGIN } from '../config/apiConfig';
+import LatestUpdatesCenter from '../components/LatestUpdatesCenter';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   FolderTree,
@@ -82,7 +83,8 @@ interface DeityItem {
   englishName?: string;
   teluguName?: string;
   alternateName?: string;
-  category: 'God' | 'Goddess' | 'Avatar' | 'Cosmic Form' | string;
+  category: string;
+  deityType?: string;
   vahana?: string;
   moolaMantra?: string;
   primaryTemple?: string;
@@ -237,6 +239,20 @@ interface AppUserItem {
   fullName?: string;
   email?: string;
   preferredLang: string;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  rashiId?: number | null;
+  rashiName?: string | null;
+  nakshatraId?: number | null;
+  nakshatraName?: string | null;
+  profileImageUrl?: string | null;
+  addressLine?: string | null;
+  state?: string | null;
+  district?: string | null;
+  city?: string | null;
+  pincode?: string | null;
+  devotionalUpdatesEnabled?: boolean;
+  profileOnboardingStatus?: string;
   isSuspended: boolean;
   isDeleted?: boolean;
   deletedAt?: string;
@@ -244,6 +260,7 @@ interface AppUserItem {
   deletionRequestedAt?: string;
   deletionReason?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 interface AuditLogItem {
@@ -287,13 +304,13 @@ const resolveLogoDisplayUrl = (url?: string) => {
 };
 
 const resolveDeityImageUrl = (url?: string) => {
-  if (!url || !url.trim()) return 'https://saranamayyappa.in/images/temples/banner-sabarimala-hd.png';
+  if (!url || !url.trim()) return '';
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
   if (url.startsWith('/uploads') || url.startsWith('uploads/')) {
     return `${API_ORIGIN}${url.startsWith('/') ? '' : '/'}${url}`;
   }
   if (url.startsWith('/')) {
-    return `https://saranamayyappa.in${url}`;
+    return `${API_ORIGIN}${url}`;
   }
   return url;
 };
@@ -543,46 +560,126 @@ export default function EnterpriseSuperAdminDashboard() {
   const [deityCategoryFilter, setDeityCategoryFilter] = useState<string>('ALL');
   const [deitySearch, setDeitySearch] = useState<string>('');
   const [editingDeity, setEditingDeity] = useState<Partial<DeityItem> | null>(null);
+  const [viewingDeity, setViewingDeity] = useState<any | null>(null);
+  const [loadingViewingDeity, setLoadingViewingDeity] = useState<boolean>(false);
   const [isDeityModalOpen, setIsDeityModalOpen] = useState<boolean>(false);
 
-  const loadDeities = useCallback(async (lang?: string) => {
+  const handleViewDeity = async (deityId: string) => {
+    setLoadingViewingDeity(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/deities/${encodeURIComponent(deityId)}?lang=${selectedLang || 'en'}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          setViewingDeity(json.data);
+          return;
+        }
+      }
+      alert('Deity record not found in database.');
+    } catch (err) {
+      console.error('Failed to fetch deity record:', err);
+      alert('Failed to fetch deity record from API.');
+    } finally {
+      setLoadingViewingDeity(false);
+    }
+  };
+  const [deityPage, setDeityPage] = useState<number>(1);
+  const [deityLimit, setDeityLimit] = useState<number>(10);
+  const [deityTotal, setDeityTotal] = useState<number>(0);
+  const [deityTotalPages, setDeityTotalPages] = useState<number>(1);
+  const [deityCategories, setDeityCategories] = useState<string[]>([]);
+  const [deityTypes, setDeityTypes] = useState<string[]>([]);
+  const [isCustomDeityCategory, setIsCustomDeityCategory] = useState<boolean>(false);
+  const [isCustomDeityType, setIsCustomDeityType] = useState<boolean>(false);
+  const [selectedDeityIds, setSelectedDeityIds] = useState<string[]>([]);
+
+  const loadDeities = useCallback(async (
+    lang?: string,
+    page = deityPage,
+    limit = deityLimit,
+    search = deitySearch,
+    category = deityCategoryFilter,
+  ) => {
     try {
       const targetLang = lang || 'te';
-      const res = await fetch(`${API_BASE_URL}/admin/deities?lang=${targetLang}`);
+      const params = new URLSearchParams({
+        lang: targetLang,
+        page: String(page),
+        limit: String(limit),
+      });
+      if (search.trim()) params.set('search', search.trim());
+      if (category && category !== 'ALL') params.set('category', category);
+
+      const res = await fetch(`${API_BASE_URL}/admin/deities?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
         const list = (data && Array.isArray(data.data)) ? data.data : (Array.isArray(data) ? data : []);
         setDeities(list);
+        setDeityTotal(typeof data?.total === 'number' ? data.total : list.length);
+        setDeityTotalPages(typeof data?.totalPages === 'number' ? data.totalPages : 1);
+        if (Array.isArray(data?.categories)) {
+          setDeityCategories(data.categories);
+        } else {
+          const derived = Array.from(new Set(list.map((d: any) => (d.category || '').trim()).filter(Boolean))) as string[];
+          if (derived.length > 0) setDeityCategories(derived);
+        }
+        if (Array.isArray(data?.deityTypes)) {
+          setDeityTypes(data.deityTypes);
+        } else {
+          const derivedTypes = Array.from(new Set(list.map((d: any) => (d.deityType || '').trim()).filter(Boolean))) as string[];
+          if (derivedTypes.length > 0) setDeityTypes(derivedTypes);
+        }
         return list;
       }
       setDeities([]);
+      setDeityTotal(0);
+      setDeityTotalPages(1);
     } catch (err) {
       console.error('Failed to load deities from DB:', err);
       setDeities([]);
+      setDeityTotal(0);
+      setDeityTotalPages(1);
     }
     return [];
-  }, []);
+  }, [deityPage, deityLimit, deitySearch, deityCategoryFilter]);
 
   const handleOpenCreateDeity = () => {
+    setIsCustomDeityCategory(false);
+    setIsCustomDeityType(false);
     setEditingDeity({
       id: '',
       name: '',
-      alternateName: '',
-      category: 'God',
-      vahana: '',
-      moolaMantra: '',
-      primaryTemple: '',
+      category: '',
+      deityType: '',
       description: '',
-      imageUrl: '/images/temples/banner-sabarimala-hd.png',
-      displayOrder: (deities.length + 1),
+      imageUrl: '',
+      displayOrder: (deityTotal || deities.length) + 1,
       isActive: true,
     });
     setIsDeityModalOpen(true);
   };
 
-  const handleOpenEditDeity = (deity: DeityItem) => {
-    setEditingDeity({ ...deity });
-    setIsDeityModalOpen(true);
+  const handleOpenEditDeity = async (deity: DeityItem) => {
+    setIsCustomDeityCategory(false);
+    setIsCustomDeityType(false);
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/deities/${encodeURIComponent(deity.id)}?lang=${selectedLang || 'en'}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          setEditingDeity(json.data);
+          setIsDeityModalOpen(true);
+          return;
+        }
+      }
+      alert('Failed to load deity record from database.');
+    } catch (err) {
+      console.error('Failed to load deity for edit:', err);
+      alert('Network error loading deity record.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDeityImageFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -859,8 +956,8 @@ export default function EnterpriseSuperAdminDashboard() {
     officePhone: '',
     officialEmail: '',
     officialWebsite: '',
-    morningTimings: '03:00 AM – 01:00 PM',
-    eveningTimings: '03:00 PM – 11:00 PM',
+    morningTimings: '03:00 AM â€“ 01:00 PM',
+    eveningTimings: '03:00 PM â€“ 11:00 PM',
     phone: '',
     email: '',
     website: '',
@@ -1881,12 +1978,163 @@ export default function EnterpriseSuperAdminDashboard() {
       .catch(() => { });
   }, []);
 
-  const loadUsers = useCallback(() => {
-    fetch(`${API_BASE_URL}/admin/users?status=all`)
+  const [userPage, setUserPage] = useState<number>(1);
+  const [userLimit, setUserLimit] = useState<number>(10);
+  const [userTotal, setUserTotal] = useState<number>(0);
+  const [userTotalPages, setUserTotalPages] = useState<number>(1);
+  const [userSearch, setUserSearch] = useState<string>('');
+  const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
+  const [viewingUser, setViewingUser] = useState<AppUserItem | null>(null);
+  const [loadingViewingUser, setLoadingViewingUser] = useState<boolean>(false);
+  const [editingUser, setEditingUser] = useState<Partial<AppUserItem> | null>(null);
+  const [isSavingUser, setIsSavingUser] = useState<boolean>(false);
+  const [customerMasterOptions, setCustomerMasterOptions] = useState<{
+    rashis: any[];
+    nakshatras: any[];
+    languages: any[];
+    states: any[];
+  } | null>(null);
+
+  const loadUsers = useCallback((
+    page = userPage,
+    limit = userLimit,
+    search = userSearch,
+  ) => {
+    const params = new URLSearchParams({
+      status: 'active',
+      customerOnly: 'true',
+      page: String(page),
+      limit: String(limit),
+      lang: selectedLang || 'en',
+    });
+    if (search.trim()) params.set('search', search.trim());
+
+    fetch(`${API_BASE_URL}/admin/users?${params.toString()}`)
       .then(res => res.json())
-      .then(res => { if (res.data) setUsers(res.data); })
-      .catch(() => { });
-  }, []);
+      .then(res => {
+        if (Array.isArray(res.data)) {
+          setUsers(res.data);
+          setUserTotal(typeof res.meta?.totalRecords === 'number' ? res.meta.totalRecords : res.data.length);
+          setUserTotalPages(typeof res.meta?.totalPages === 'number' ? res.meta.totalPages : 1);
+        } else {
+          setUsers([]);
+          setUserTotal(0);
+          setUserTotalPages(1);
+        }
+      })
+      .catch(() => {
+        setUsers([]);
+        setUserTotal(0);
+        setUserTotalPages(1);
+      });
+  }, [userPage, userLimit, userSearch, selectedLang]);
+
+  const handleViewCustomer = async (userId: number) => {
+    setLoadingViewingUser(true);
+    setEditingUser(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/users/${userId}?lang=${selectedLang || 'en'}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          setViewingUser(json.data);
+          return;
+        }
+      }
+      alert('Customer record not found in database.');
+    } catch {
+      alert('Failed to fetch customer record from API.');
+    } finally {
+      setLoadingViewingUser(false);
+    }
+  };
+
+  const handleEditCustomer = async (userId: number) => {
+    setLoading(true);
+    setViewingUser(null);
+    try {
+      const [userRes, masterRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/admin/users/${userId}?lang=${selectedLang || 'en'}`),
+        fetch(`${API_BASE_URL}/master/profile-options?lang=${selectedLang || 'en'}`),
+      ]);
+      if (masterRes.ok) {
+        const masterJson = await masterRes.json();
+        if (masterJson?.data) {
+          setCustomerMasterOptions({
+            rashis: Array.isArray(masterJson.data.rashis) ? masterJson.data.rashis : [],
+            nakshatras: Array.isArray(masterJson.data.nakshatras) ? masterJson.data.nakshatras : [],
+            languages: Array.isArray(masterJson.data.languages) ? masterJson.data.languages : [],
+            states: Array.isArray(masterJson.data.states) ? masterJson.data.states : [],
+          });
+        }
+      }
+      if (userRes.ok) {
+        const userJson = await userRes.json();
+        if (userJson?.data) {
+          setEditingUser(userJson.data);
+          return;
+        }
+      }
+      alert('Customer record not found in database.');
+    } catch {
+      alert('Failed to load customer record from API.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveCustomer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser?.id) return;
+    setIsSavingUser(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/users/${editingUser.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editingUser),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        setNotification(json.message || 'Customer updated successfully.');
+        setTimeout(() => setNotification(null), 3500);
+        setEditingUser(null);
+        loadUsers(userPage, userLimit, userSearch);
+      } else {
+        alert(json.message || 'Failed to update customer.');
+      }
+    } catch {
+      alert('Network error updating customer.');
+    } finally {
+      setIsSavingUser(false);
+    }
+  };
+
+  const handleBulkDeleteUsers = async () => {
+    if (selectedUserIds.length === 0) return;
+    if (!window.confirm(`Permanently delete ${selectedUserIds.length} selected customer record(s) from database?`)) return;
+    try {
+      setLoading(true);
+      const res = await fetch(`${API_BASE_URL}/admin/users/bulk-delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedUserIds }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        setNotification(json.message || 'Selected customers deleted.');
+        setTimeout(() => setNotification(null), 3500);
+        setSelectedUserIds([]);
+        loadUsers(1, userLimit, userSearch);
+        setUserPage(1);
+      } else {
+        alert(json.message || 'Failed to delete selected customers.');
+      }
+    } catch {
+      alert('Network error deleting customers.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const loadDeletionRequests = useCallback(() => {
     fetch(`${API_BASE_URL}/admin/users/deletion-requests`)
@@ -1990,7 +2238,7 @@ export default function EnterpriseSuperAdminDashboard() {
   };
 
   const handlePermanentDeleteUser = async (userId: number, userName?: string) => {
-    if (!window.confirm(`⚠️ PERMANENT PURGE WARNING!\n\nAre you sure you want to PERMANENTLY delete devotee #${userId} (${userName || 'User'}) from the database?\n\nThis will permanently purge their profile, bookmarks, and preferences. THIS ACTION CANNOT BE UNDONE!`)) {
+    if (!window.confirm(`âš ï¸ PERMANENT PURGE WARNING!\n\nAre you sure you want to PERMANENTLY delete devotee #${userId} (${userName || 'User'}) from the database?\n\nThis will permanently purge their profile, bookmarks, and preferences. THIS ACTION CANNOT BE UNDONE!`)) {
       return;
     }
     setActionLoadingId(userId);
@@ -2144,8 +2392,8 @@ export default function EnterpriseSuperAdminDashboard() {
       officePhone: '',
       officialEmail: '',
       officialWebsite: '',
-      morningTimings: '03:00 AM – 01:00 PM',
-      eveningTimings: '03:00 PM – 11:00 PM',
+      morningTimings: '03:00 AM â€“ 01:00 PM',
+      eveningTimings: '03:00 PM â€“ 11:00 PM',
       phone: '',
       email: '',
       website: '',
@@ -2192,8 +2440,8 @@ export default function EnterpriseSuperAdminDashboard() {
       officePhone: contact.phone || temple.officePhone || '',
       officialEmail: contact.email || temple.officialEmail || '',
       officialWebsite: contact.website || temple.officialWebsite || '',
-      morningTimings: timings.morning || '03:00 AM – 01:00 PM',
-      eveningTimings: timings.evening || '03:00 PM – 11:00 PM',
+      morningTimings: timings.morning || '03:00 AM â€“ 01:00 PM',
+      eveningTimings: timings.evening || '03:00 PM â€“ 11:00 PM',
       phone: contact.phone || temple.officePhone || '',
       email: contact.email || temple.officialEmail || '',
       website: contact.website || temple.officialWebsite || '',
@@ -3382,40 +3630,40 @@ export default function EnterpriseSuperAdminDashboard() {
   };
 
   const NATIVE_LANGUAGE_MAP: Record<string, { native: string; code?: string }> = {
-    te: { native: 'తెలుగు', code: 'te' },
-    kn: { native: 'ಕನ್ನಡ', code: 'kn' },
-    ta: { native: 'தமிழ்', code: 'ta' },
-    ml: { native: 'മലയാളം', code: 'ml' },
-    hi: { native: 'हिन्दी', code: 'hi' },
-    sa: { native: 'संस्कृतम्', code: 'sa' },
-    mr: { native: 'मराठी', code: 'mr' },
-    gu: { native: 'ગુજરાતી', code: 'gu' },
-    bn: { native: 'বাংলা', code: 'bn' },
-    pa: { native: 'ਪੰਜਾਬੀ', code: 'pa' },
-    or: { native: 'ଓଡ଼ିଆ', code: 'or' },
-    as: { native: 'অসমীয়া', code: 'as' },
-    ur: { native: 'اردو', code: 'ur' },
+    te: { native: 'à°¤à±†à°²à±à°—à±', code: 'te' },
+    kn: { native: 'à²•à²¨à³à²¨à²¡', code: 'kn' },
+    ta: { native: 'à®¤à®®à®¿à®´à¯', code: 'ta' },
+    ml: { native: 'à´®à´²à´¯à´¾à´³à´‚', code: 'ml' },
+    hi: { native: 'à¤¹à¤¿à¤¨à¥à¤¦à¥€', code: 'hi' },
+    sa: { native: 'à¤¸à¤‚à¤¸à¥à¤•à¥ƒà¤¤à¤®à¥', code: 'sa' },
+    mr: { native: 'à¤®à¤°à¤¾à¤ à¥€', code: 'mr' },
+    gu: { native: 'àª—à«àªœàª°àª¾àª¤à«€', code: 'gu' },
+    bn: { native: 'à¦¬à¦¾à¦‚à¦²à¦¾', code: 'bn' },
+    pa: { native: 'à¨ªà©°à¨œà¨¾à¨¬à©€', code: 'pa' },
+    or: { native: 'à¬“à¬¡à¬¼à¬¿à¬†', code: 'or' },
+    as: { native: 'à¦…à¦¸à¦®à§€à¦¯à¦¼à¦¾', code: 'as' },
+    ur: { native: 'Ø§Ø±Ø¯Ùˆ', code: 'ur' },
     en: { native: 'English', code: 'en' },
-    es: { native: 'Español', code: 'es' },
-    fr: { native: 'Français', code: 'fr' },
+    es: { native: 'EspaÃ±ol', code: 'es' },
+    fr: { native: 'FranÃ§ais', code: 'fr' },
     de: { native: 'Deutsch', code: 'de' },
-    telugu: { native: 'తెలుగు', code: 'te' },
-    kannada: { native: 'ಕನ್ನಡ', code: 'kn' },
-    tamil: { native: 'தமிழ்', code: 'ta' },
-    malayalam: { native: 'മലയാളം', code: 'ml' },
-    hindi: { native: 'हिन्दी', code: 'hi' },
-    sanskrit: { native: 'संस्कृतम्', code: 'sa' },
-    marathi: { native: 'मराठी', code: 'mr' },
-    gujarati: { native: 'ગુજરાતી', code: 'gu' },
-    bengali: { native: 'বাংলা', code: 'bn' },
-    punjabi: { native: 'ਪੰਜਾਬੀ', code: 'pa' },
-    odia: { native: 'ଓଡ଼ିଆ', code: 'or' },
-    oriya: { native: 'ଓଡ଼ିଆ', code: 'or' },
-    assamese: { native: 'অসমীয়া', code: 'as' },
-    urdu: { native: 'اردو', code: 'ur' },
+    telugu: { native: 'à°¤à±†à°²à±à°—à±', code: 'te' },
+    kannada: { native: 'à²•à²¨à³à²¨à²¡', code: 'kn' },
+    tamil: { native: 'à®¤à®®à®¿à®´à¯', code: 'ta' },
+    malayalam: { native: 'à´®à´²à´¯à´¾à´³à´‚', code: 'ml' },
+    hindi: { native: 'à¤¹à¤¿à¤¨à¥à¤¦à¥€', code: 'hi' },
+    sanskrit: { native: 'à¤¸à¤‚à¤¸à¥à¤•à¥ƒà¤¤à¤®à¥', code: 'sa' },
+    marathi: { native: 'à¤®à¤°à¤¾à¤ à¥€', code: 'mr' },
+    gujarati: { native: 'àª—à«àªœàª°àª¾àª¤à«€', code: 'gu' },
+    bengali: { native: 'à¦¬à¦¾à¦‚à¦²à¦¾', code: 'bn' },
+    punjabi: { native: 'à¨ªà©°à¨œà¨¾à¨¬à©€', code: 'pa' },
+    odia: { native: 'à¬“à¬¡à¬¼à¬¿à¬†', code: 'or' },
+    oriya: { native: 'à¬“à¬¡à¬¼à¬¿à¬†', code: 'or' },
+    assamese: { native: 'à¦…à¦¸à¦®à§€à¦¯à¦¼à¦¾', code: 'as' },
+    urdu: { native: 'Ø§Ø±Ø¯Ùˆ', code: 'ur' },
     english: { native: 'English', code: 'en' },
-    spanish: { native: 'Español', code: 'es' },
-    french: { native: 'Français', code: 'fr' },
+    spanish: { native: 'EspaÃ±ol', code: 'es' },
+    french: { native: 'FranÃ§ais', code: 'fr' },
     german: { native: 'Deutsch', code: 'de' },
   };
 
@@ -4179,7 +4427,8 @@ export default function EnterpriseSuperAdminDashboard() {
             onError={(e: any) => {
               e.currentTarget.style.display = 'none';
               if (e.currentTarget.parentElement) {
-                e.currentTarget.parentElement.innerHTML = '<span style="font-size: 54px;">🕉️</span>';
+                e.currentTarget.parentElement.innerHTML = '<span style="font-size: 54px;">ðŸ•‰ï¸</span>';
+                e.currentTarget.parentElement.innerHTML = '<span style="font-size: 54px;">Ã°Å¸â€¢â€°Ã¯Â¸Â</span>';
               }
             }}
           />
@@ -4215,7 +4464,8 @@ export default function EnterpriseSuperAdminDashboard() {
         {/* Top Header Bar */}
         <header className="w-full max-w-5xl flex items-center justify-between py-2 px-1 text-xs z-10">
           <div className="flex items-center gap-2">
-            <span className="text-base">🪔</span>
+            <span className="text-base">ðŸª”</span>
+            <span className="text-base">Ã°Å¸Âªâ€</span>
             <span className="font-serif font-bold text-[#FFB300] tracking-widest text-[11px] sm:text-xs uppercase">
               Thathwamasi
             </span>
@@ -4251,7 +4501,8 @@ export default function EnterpriseSuperAdminDashboard() {
 
               <div>
                 <p className="text-[11px] font-semibold text-[#FDE68A] tracking-[0.25em] uppercase font-serif">
-                  śrī hariharasutāya namaḥ
+                  Å›rÄ« hariharasutÄya namaá¸¥
+                  Ã…â€ºrÃ„Â« hariharasutÃ„Âya namaÃ¡Â¸Â¥
                 </p>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-[#FFF59D] via-[#FFB300] to-[#FFA000] tracking-wide uppercase mt-1">
                   Saranam Ayyappa
@@ -4401,7 +4652,8 @@ export default function EnterpriseSuperAdminDashboard() {
         {/* Bottom Devotional Footer */}
         <footer className="w-full max-w-5xl py-3 text-center text-[11px] text-gray-400 z-10 flex flex-col sm:flex-row items-center justify-center gap-2 border-t border-[#16422F]/40 mt-4">
           <p className="text-gray-400 font-medium">
-            © 2026 Saranam Ayyappa Devotional Trust. All Rights Reserved.
+            Â© 2026 Saranam Ayyappa Devotional Trust. All Rights Reserved.
+            Ã‚Â© 2026 Saranam Ayyappa Devotional Trust. All Rights Reserved.
           </p>
         </footer>
       </div>
@@ -4476,6 +4728,7 @@ export default function EnterpriseSuperAdminDashboard() {
       onClick: () => {
         setActiveTab('users');
         setExpandedSection(prev => prev === 'users' ? null : 'users');
+        loadUsers(1, userLimit, userSearch);
       },
       isActive: activeTab === 'users',
       isExpanded: expandedSection === 'users',
@@ -4487,6 +4740,9 @@ export default function EnterpriseSuperAdminDashboard() {
             setActiveTab('users');
             setSelectedUserSubtitle('devotees');
             setUserSubTab('all');
+            setViewingUser(null);
+            setEditingUser(null);
+            loadUsers(1, userLimit, userSearch);
           },
           isActive: activeTab === 'users' && selectedUserSubtitle === 'devotees',
         },
@@ -4559,17 +4815,6 @@ export default function EnterpriseSuperAdminDashboard() {
           isActive: activeTab === 'temples' || (activeTab === 'categories' && selectedCategorySubtitle === 'temples'),
         },
         {
-          key: 'poojas',
-          label: 'Poojas',
-          onClick: () => {
-            setActiveTab('categories');
-            setSelectedCategorySubtitle('poojas');
-            setSearchQuery('pooja');
-            loadCategories(1, 'pooja', selectedLang);
-          },
-          isActive: activeTab === 'categories' && selectedCategorySubtitle === 'poojas',
-        },
-        {
           key: 'events',
           label: 'Events',
           onClick: () => {
@@ -4583,97 +4828,15 @@ export default function EnterpriseSuperAdminDashboard() {
       ],
     },
     {
-      key: 'vidhanam',
-      label: 'Spiritual Management Vidhanam',
-      icon: BookOpen,
+      key: 'gods',
+      label: `God & Goddess (${deities.length})`,
+      icon: Sparkles,
       onClick: () => {
-        setActiveTab('subcategories');
-        setExpandedSection(prev => prev === 'vidhanam' ? null : 'vidhanam');
+        setActiveTab('gods');
+        setSelectedVidhanamSubtitle('gods');
+        loadDeities();
       },
-      isActive: activeTab === 'subcategories' || activeTab === 'content' || activeTab === 'gods',
-      isExpanded: expandedSection === 'vidhanam',
-      subtitles: [
-        {
-          key: 'gods',
-          label: `Gods / Goddesses (${deities.length})`,
-          onClick: () => {
-            setActiveTab('gods');
-            setSelectedVidhanamSubtitle('gods');
-            loadDeities();
-          },
-          isActive: activeTab === 'gods',
-        },
-        {
-          key: 'slokas',
-          label: 'Slokas',
-          onClick: () => {
-            setActiveTab('content');
-            setSelectedVidhanamSubtitle('slokas');
-            loadDevotionalContent(1, 'sloka');
-          },
-          isActive: activeTab === 'content' && selectedVidhanamSubtitle === 'slokas',
-        },
-        {
-          key: 'astothrams',
-          label: 'Astothrams',
-          onClick: () => {
-            setActiveTab('content');
-            setSelectedVidhanamSubtitle('astothrams');
-            loadDevotionalContent(1, 'astothram');
-          },
-          isActive: activeTab === 'content' && selectedVidhanamSubtitle === 'astothrams',
-        },
-        {
-          key: 'stotras',
-          label: 'Stotras',
-          onClick: () => {
-            setActiveTab('content');
-            setSelectedVidhanamSubtitle('stotras');
-            loadDevotionalContent(1, 'stotra');
-          },
-          isActive: activeTab === 'content' && selectedVidhanamSubtitle === 'stotras',
-        },
-      ],
-    },
-    {
-      key: 'audio',
-      label: 'Spiritual Music',
-      icon: Music,
-      onClick: () => {
-        setActiveTab('audio');
-        setExpandedSection(prev => prev === 'audio' ? null : 'audio');
-      },
-      isActive: activeTab === 'audio',
-      isExpanded: expandedSection === 'audio',
-      subtitles: [
-        {
-          key: 'bhajans',
-          label: 'Bhajans',
-          onClick: () => {
-            setActiveTab('audio');
-            setSelectedMusicSubtitle('bhajans');
-          },
-          isActive: activeTab === 'audio' && selectedMusicSubtitle === 'bhajans',
-        },
-        {
-          key: 'slogans',
-          label: 'Slogans',
-          onClick: () => {
-            setActiveTab('audio');
-            setSelectedMusicSubtitle('slogans');
-          },
-          isActive: activeTab === 'audio' && selectedMusicSubtitle === 'slogans',
-        },
-        {
-          key: 'aarti',
-          label: 'Aarti Songs',
-          onClick: () => {
-            setActiveTab('audio');
-            setSelectedMusicSubtitle('aarti');
-          },
-          isActive: activeTab === 'audio' && selectedMusicSubtitle === 'aarti',
-        },
-      ],
+      isActive: activeTab === 'gods',
     },
     {
       key: 'temple_types',
@@ -4685,6 +4848,16 @@ export default function EnterpriseSuperAdminDashboard() {
         loadTempleTypes();
       },
       isActive: activeTab === 'temple_types',
+    },
+    {
+      key: 'latest_updates',
+      label: 'Latest Updates',
+      icon: BellRing,
+      onClick: () => {
+        setActiveTab('latest_updates');
+        setExpandedSection(null);
+      },
+      isActive: activeTab === 'latest_updates',
     },
     {
       key: 'tickets',
@@ -4722,13 +4895,20 @@ export default function EnterpriseSuperAdminDashboard() {
   const currentHeaderTitle = (() => {
     if (activeTab === 'dashboard') return 'Dashboard';
     if (activeTab === 'cms') return 'Website / App CMS Management';
-    if (activeTab === 'users') return `User Management — ${selectedUserSubtitle === 'dharma_karthas' ? 'Dharma Karthas' : 'Devotees'}`;
-    if (activeTab === 'devotional_services') return 'Categories — Devotional Services (9)';
-    if (activeTab === 'subcategories') return `Categories — Devotional Subcategories (${stats?.activeSubcategories ?? (subTotalCount || subcategories.length || 134)})`;
-    if (activeTab === 'temples' || (activeTab === 'categories' && selectedCategorySubtitle === 'temples')) return `Categories — Sacred Temples (${templesList.length})`;
-    if (activeTab === 'categories') return `Categories — ${selectedCategorySubtitle.toUpperCase()}`;
-    if (activeTab === 'content') return `Spiritual Management Vidhanam — ${selectedVidhanamSubtitle === 'gods' ? 'Gods & Goddesses' : selectedVidhanamSubtitle === 'slokas' ? 'Slokas' : selectedVidhanamSubtitle === 'astothrams' ? 'Astothrams' : 'Stotras'}`;
-    if (activeTab === 'audio') return `Spiritual Music — ${selectedMusicSubtitle.toUpperCase()}`;
+    if (activeTab === 'users') return `User Management â€” ${selectedUserSubtitle === 'dharma_karthas' ? 'Dharma Karthas' : 'Devotees'}`;
+    if (activeTab === 'devotional_services') return 'Categories â€” Devotional Services (9)';
+    if (activeTab === 'subcategories') return `Categories â€” Devotional Subcategories (${stats?.activeSubcategories ?? (subTotalCount || subcategories.length || 134)})`;
+    if (activeTab === 'temples' || (activeTab === 'categories' && selectedCategorySubtitle === 'temples')) return `Categories â€” Sacred Temples (${templesList.length})`;
+    if (activeTab === 'categories') return `Categories â€” ${selectedCategorySubtitle.toUpperCase()}`;
+    if (activeTab === 'content') return `Spiritual Management Vidhanam â€” ${selectedVidhanamSubtitle === 'gods' ? 'Gods & Goddesses' : selectedVidhanamSubtitle === 'slokas' ? 'Slokas' : selectedVidhanamSubtitle === 'astothrams' ? 'Astothrams' : 'Stotras'}`;
+    if (activeTab === 'audio') return `Spiritual Music â€” ${selectedMusicSubtitle.toUpperCase()}`;
+    if (activeTab === 'users') return `User Management Ã¢â‚¬â€ ${selectedUserSubtitle === 'dharma_karthas' ? 'Dharma Karthas' : 'Devotees'}`;
+    if (activeTab === 'devotional_services') return 'Categories Ã¢â‚¬â€ Devotional Services (9)';
+    if (activeTab === 'subcategories') return `Categories Ã¢â‚¬â€ Devotional Subcategories (${stats?.activeSubcategories ?? (subTotalCount || subcategories.length || 134)})`;
+    if (activeTab === 'temples' || (activeTab === 'categories' && selectedCategorySubtitle === 'temples')) return `Categories Ã¢â‚¬â€ Sacred Temples (${templesList.length})`;
+    if (activeTab === 'categories') return `Categories Ã¢â‚¬â€ ${selectedCategorySubtitle.toUpperCase()}`;
+    if (activeTab === 'content') return `Spiritual Management Vidhanam Ã¢â‚¬â€ ${selectedVidhanamSubtitle === 'gods' ? 'Gods & Goddesses' : selectedVidhanamSubtitle === 'slokas' ? 'Slokas' : selectedVidhanamSubtitle === 'astothrams' ? 'Astothrams' : 'Stotras'}`;
+    if (activeTab === 'audio') return `Spiritual Music Ã¢â‚¬â€ ${selectedMusicSubtitle.toUpperCase()}`;
     if (activeTab === 'soft_deleted_users') return 'Soft Deleted Users Archive';
     if (activeTab === 'panchangam') return 'Live Vedic Astronomical Panchangam';
     if (activeTab === 'festivals') return `Sabarimala & Temple Festivals Management (${festivals.length})`;
@@ -4737,8 +4917,10 @@ export default function EnterpriseSuperAdminDashboard() {
     if (activeTab === 'profile') return 'Admin Profile';
     if (activeTab === 'gods') return `Gods & Goddesses Sanctum Management (${deities.length} Deities)`;
     if (activeTab === 'temple_types') return `Temple Types & Sanctum Categories (${templeTypes.length} Types)`;
+    if (activeTab === 'latest_updates') return 'Latest Updates & Flash Broadcasts';
     if (activeTab === 'tickets') return `Devotee Support & Inquiries Helpdesk (${ticketStats.total} Tickets)`;
-    if (activeTab === 'settings') return 'Settings — Branding, Colors, Logo & Identity';
+    if (activeTab === 'settings') return 'Settings â€” Branding, Colors, Logo & Identity';
+    if (activeTab === 'settings') return 'Settings Ã¢â‚¬â€ Branding, Colors, Logo & Identity';
     if (activeTab === 'audit') return 'Security Audit Trail';
     return 'Super Admin Console';
   })();
@@ -4805,7 +4987,7 @@ export default function EnterpriseSuperAdminDashboard() {
             <img
               suppressHydrationWarning
               src={resolveLogoDisplayUrl(appLogoUrl)}
-              alt="Saranam Ayyappa — Thathwamasi"
+              alt="Saranam Ayyappa â€” Thathwamasi"
               className="w-full max-h-24 object-contain rounded-xl shadow-lg border border-[var(--admin-gold)]/40 hover:border-[var(--admin-gold)] transition"
               onError={(e: any) => { console.warn('Sidebar logo load error:', e.target.src); }}
             />
@@ -4854,7 +5036,7 @@ export default function EnterpriseSuperAdminDashboard() {
                               <span className="truncate">{sub.label}</span>
                             </div>
                             {sub.isActive && (
-                              <span className="text-[10px] text-[#FFB300] font-bold">●</span>
+                              <span className="text-[10px] text-[#FFB300] font-bold">â—</span>
                             )}
                           </button>
                         ))}
@@ -4929,7 +5111,8 @@ export default function EnterpriseSuperAdminDashboard() {
                 title="Log out securely"
                 className="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition flex items-center justify-center flex-shrink-0 text-sm font-semibold"
               >
-                <span className="text-base text-gray-400 hover:text-red-400 transition font-bold leading-none">→</span>
+                <span className="text-base text-gray-400 hover:text-red-400 transition font-bold leading-none">â†’</span>
+                <span className="text-base text-gray-400 hover:text-red-400 transition font-bold leading-none">Ã¢â€ â€™</span>
               </button>
             </div>
           </div>
@@ -5064,7 +5247,8 @@ export default function EnterpriseSuperAdminDashboard() {
                         }}
                         className="absolute right-2.5 top-2.5 text-gray-400 hover:text-gray-200 text-xs"
                       >
-                        ✕
+                        âœ•
+                        Ã¢Å“â€¢
                       </button>
                     )}
                   </div>
@@ -5771,11 +5955,16 @@ export default function EnterpriseSuperAdminDashboard() {
                       className="bg-[#141414] border border-[#2C2C2C] rounded-lg px-3 py-2 text-xs text-emerald-400 focus:outline-none focus:border-[#FFB300]"
                     >
                       <option value="en">English (English)</option>
-                      <option value="te">Telugu (తెలుగు)</option>
-                      <option value="kn">Kannada (ಕನ್ನಡ)</option>
-                      <option value="ta">Tamil (தமிழ்)</option>
-                      <option value="ml">Malayalam (മലയാളം)</option>
-                      <option value="hi">Hindi (हिन्दी)</option>
+                      <option value="te">Telugu (à°¤à±†à°²à±à°—à±)</option>
+                      <option value="kn">Kannada (à²•à²¨à³à²¨à²¡)</option>
+                      <option value="ta">Tamil (à®¤à®®à®¿à®´à¯)</option>
+                      <option value="ml">Malayalam (à´®à´²à´¯à´¾à´³à´‚)</option>
+                      <option value="hi">Hindi (à¤¹à¤¿à¤¨à¥à¤¦à¥€)</option>
+                      <option value="te">Telugu (Ã Â°Â¤Ã Â±â€ Ã Â°Â²Ã Â±ÂÃ Â°â€”Ã Â±Â)</option>
+                      <option value="kn">Kannada (Ã Â²â€¢Ã Â²Â¨Ã Â³ÂÃ Â²Â¨Ã Â²Â¡)</option>
+                      <option value="ta">Tamil (Ã Â®Â¤Ã Â®Â®Ã Â®Â¿Ã Â®Â´Ã Â¯Â)</option>
+                      <option value="ml">Malayalam (Ã Â´Â®Ã Â´Â²Ã Â´Â¯Ã Â´Â¾Ã Â´Â³Ã Â´â€š)</option>
+                      <option value="hi">Hindi (Ã Â¤Â¹Ã Â¤Â¿Ã Â¤Â¨Ã Â¥ÂÃ Â¤Â¦Ã Â¥â‚¬)</option>
                     </select>
                   </div>
 
@@ -5875,7 +6064,8 @@ export default function EnterpriseSuperAdminDashboard() {
                             </td>
                             <td className="py-3 px-4">
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-950/80 text-amber-300 border border-amber-800/40">
-                                <span>🕉️</span>
+                                <span>ðŸ•‰ï¸</span>
+                                <span>Ã°Å¸â€¢â€°Ã¯Â¸Â</span>
                                 <span>{t.deityName || t.deityId || 'Lord Ayyappa'}</span>
                               </span>
                             </td>
@@ -6002,9 +6192,9 @@ export default function EnterpriseSuperAdminDashboard() {
                   </h3>
                   <p className="text-xs text-emerald-400/80">
                     {viewDetail.isType
-                      ? `Type DB Record #${viewDetail.id} — Linked to Subcategory`
+                      ? `Type DB Record #${viewDetail.id} â€” Linked to Subcategory`
                       : viewDetail.isSubcategory || viewDetail.parentId
-                        ? `Subcategory Record #${viewDetail.id} — Live Sanctum Worship Flow`
+                        ? `Subcategory Record #${viewDetail.id} â€” Live Sanctum Worship Flow`
                         : `Master Category Record #${viewDetail.id}`}
                   </p>
                 </div>
@@ -9666,14 +9856,20 @@ export default function EnterpriseSuperAdminDashboard() {
               {/* Sub-tab Navigation */}
               <div className="flex items-center gap-3 bg-[#1E1E1E] p-3 rounded-xl border border-[#2C2C2C]">
                 <button
-                  onClick={() => { setUserSubTab('all'); setSelectedUserSubtitle('devotees'); }}
+                  onClick={() => {
+                    setUserSubTab('all');
+                    setSelectedUserSubtitle('devotees');
+                    setViewingUser(null);
+                    setEditingUser(null);
+                    loadUsers(1, userLimit, userSearch);
+                  }}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${userSubTab === 'all' && selectedUserSubtitle === 'devotees'
                     ? 'bg-[#FFB300] text-black shadow-lg shadow-amber-950/20'
                     : 'text-gray-400 hover:text-gray-200 hover:bg-[#252525]'
                     }`}
                 >
                   <Users className="w-4 h-4" />
-                  <span>Devotees ({users.filter(u => !u.isDeleted).length})</span>
+                  <span>Devotees ({userTotal || users.length})</span>
                 </button>
                 <button
                   onClick={() => { setUserSubTab('all'); setSelectedUserSubtitle('dharma_karthas'); loadDharmaKarthas(); }}
@@ -10027,78 +10223,554 @@ export default function EnterpriseSuperAdminDashboard() {
                 </div>
               )}
 
-              {/* View 2B: Devotees View */}
+              {/* View 2B: Customers (Devotees) View — Strictly DB-driven */}
               {userSubTab === 'all' && selectedUserSubtitle === 'devotees' && (
-                <div className="bg-[#1E1E1E] rounded-xl border border-[#2C2C2C] overflow-hidden">
-                  <div className="p-5 border-b border-[#2C2C2C] flex items-center justify-between">
-                    <div>
-                      <h2 className="text-base font-bold text-gray-100">Registered Devotees (MySQL `app_users`)</h2>
-                      <p className="text-xs text-gray-400">Active devotee profiles queried directly from MySQL via Prisma.</p>
-                    </div>
-                  </div>
-                  <div className="overflow-x-auto">
-                    {users.filter(u => !u.isDeleted).length === 0 ? (
-                      <div className="p-12 text-center text-xs text-gray-400 space-y-2">
-                        <p className="font-semibold text-gray-300">No active registered mobile devotee profiles yet.</p>
+                <div className="space-y-4">
+                  {/* Customer List Table */}
+                  {!viewingUser && !editingUser && (
+                    <div className="bg-[#1E1E1E] rounded-xl border border-[#2C2C2C] overflow-hidden shadow-xl">
+                      <div className="p-5 border-b border-[#2C2C2C] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                          <h2 className="text-base font-bold text-gray-100">Customers / Devotees</h2>
+                          <p className="text-xs text-gray-400">
+                            Customer profiles fetched directly from MySQL (`app_users`). Total: {userTotal}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="relative w-full sm:w-72">
+                            <Search className="w-4 h-4 absolute left-3 top-2.5 text-gray-500" />
+                            <input
+                              type="text"
+                              placeholder="Search name, phone, email, city, pincode..."
+                              value={userSearch}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setUserSearch(val);
+                                setUserPage(1);
+                                loadUsers(1, userLimit, val);
+                              }}
+                              className="w-full pl-9 pr-3 py-1.5 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-[#FFB300]"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => loadUsers(userPage, userLimit, userSearch)}
+                            className="px-3 py-1.5 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs font-semibold text-gray-300 inline-flex items-center gap-1.5 transition"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Refresh</span>
+                          </button>
+                        </div>
                       </div>
-                    ) : (
-                      <table className="w-full text-left text-xs text-gray-300">
-                        <thead className="bg-[#181818] uppercase text-gray-400 border-b border-[#2C2C2C]">
-                          <tr>
-                            <th className="px-6 py-3">User ID</th>
-                            <th className="px-6 py-3">Phone / Identifier</th>
-                            <th className="px-6 py-3">Language</th>
-                            <th className="px-6 py-3">Status</th>
-                            <th className="px-6 py-3">Registered At</th>
-                            <th className="px-6 py-3 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#2C2C2C]">
-                          {users.filter(u => !u.isDeleted).map(u => (
-                            <tr key={u.id} className="hover:bg-neutral-800/40">
-                              <td className="px-6 py-4 font-mono text-gray-500">#{u.id}</td>
-                              <td className="px-6 py-4 font-semibold text-gray-100">
-                                {u.fullName ? `${u.fullName} (${u.phoneNumber || u.deviceUuid})` : u.phoneNumber || u.deviceUuid || 'Anonymous Client'}
-                              </td>
-                              <td className="px-6 py-4 uppercase font-mono text-amber-400">{u.preferredLang}</td>
-                              <td className="px-6 py-4">
-                                {u.deletionRequested ? (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                                    DELETION REQUESTED
-                                  </span>
-                                ) : (
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${u.isSuspended ? 'bg-red-500/10 text-red-400 border border-red-500/20' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'}`}>
-                                    {u.isSuspended ? 'SUSPENDED' : 'ACTIVE'}
+
+                      {/* Bulk Delete Bar */}
+                      {selectedUserIds.length > 0 && (
+                        <div className="bg-rose-950/30 border-b border-rose-800/40 px-5 py-2.5 flex items-center justify-between">
+                          <span className="text-xs font-semibold text-rose-200">
+                            {selectedUserIds.length} customer record{selectedUserIds.length > 1 ? 's' : ''} selected
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedUserIds([])}
+                              className="px-3 py-1 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs text-gray-300 transition"
+                            >
+                              Clear
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleBulkDeleteUsers}
+                              className="px-3 py-1 bg-rose-700 hover:bg-rose-600 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete Selected</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="overflow-x-auto">
+                        {users.length === 0 ? (
+                          <div className="p-12 text-center text-xs text-gray-400 space-y-2">
+                            <p className="font-semibold text-gray-300">No customer records found in database.</p>
+                          </div>
+                        ) : (
+                          <table className="w-full text-left text-xs text-gray-300">
+                            <thead className="bg-[#141414] uppercase text-[11px] text-gray-400 border-b border-[#2C2C2C]">
+                              <tr>
+                                <th className="py-3 px-4 w-10">
+                                  <input
+                                    type="checkbox"
+                                    checked={users.length > 0 && users.every((u) => selectedUserIds.includes(u.id))}
+                                    onChange={(e) => {
+                                      if (e.target.checked) {
+                                        setSelectedUserIds(users.map((u) => u.id));
+                                      } else {
+                                        setSelectedUserIds([]);
+                                      }
+                                    }}
+                                    className="w-4 h-4 rounded border-[#2C2C2C] accent-[#FFB300] cursor-pointer"
+                                  />
+                                </th>
+                                <th className="py-3 px-4">Customer</th>
+                                <th className="py-3 px-4">Contact</th>
+                                <th className="py-3 px-4">Personal</th>
+                                <th className="py-3 px-4">Location</th>
+                                <th className="py-3 px-4">Preferences</th>
+                                <th className="py-3 px-4">Status</th>
+                                <th className="py-3 px-4 text-right">Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#2C2C2C]">
+                              {users.map((u) => {
+                                const isSelected = selectedUserIds.includes(u.id);
+                                return (
+                                  <tr key={u.id} className={`hover:bg-[#252525]/60 transition ${isSelected ? 'bg-[#FFB300]/5' : ''}`}>
+                                    <td className="py-3 px-4">
+                                      <input
+                                        type="checkbox"
+                                        checked={isSelected}
+                                        onChange={(e) => {
+                                          if (e.target.checked) {
+                                            setSelectedUserIds((prev) => [...prev, u.id]);
+                                          } else {
+                                            setSelectedUserIds((prev) => prev.filter((id) => id !== u.id));
+                                          }
+                                        }}
+                                        className="w-4 h-4 rounded border-[#2C2C2C] accent-[#FFB300] cursor-pointer"
+                                      />
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <div className="flex items-center gap-3">
+                                        {u.profileImageUrl ? (
+                                          <img
+                                            src={resolveDeityImageUrl(u.profileImageUrl)}
+                                            alt={u.fullName || 'Customer'}
+                                            className="w-9 h-9 rounded-full object-cover border border-[#2C2C2C] bg-[#141414] flex-shrink-0"
+                                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                                          />
+                                        ) : (
+                                          <div className="w-9 h-9 rounded-full border border-[#2C2C2C] bg-[#141414] flex items-center justify-center flex-shrink-0 text-amber-400 font-bold">
+                                            {(u.fullName || u.phoneNumber || 'C').charAt(0).toUpperCase()}
+                                          </div>
+                                        )}
+                                        <div>
+                                          <div className="font-bold text-gray-100">{u.fullName || '—'}</div>
+                                          <div className="text-[11px] font-mono text-gray-500">#{u.id}</div>
+                                        </div>
+                                      </div>
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <div className="text-gray-200 font-medium">{u.phoneNumber || '—'}</div>
+                                      <div className="text-[11px] text-gray-400">{u.email || '—'}</div>
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <div className="text-gray-200">{u.gender || '—'} {u.dateOfBirth ? `• ${u.dateOfBirth}` : ''}</div>
+                                      <div className="text-[11px] text-gray-400">
+                                        {u.rashiName || '—'} / {u.nakshatraName || '—'}
+                                      </div>
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <div className="text-gray-200">
+                                        {[u.city, u.district, u.state].filter(Boolean).join(', ') || '—'}
+                                      </div>
+                                      <div className="text-[11px] text-gray-400 font-mono">{u.pincode || '—'}</div>
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <div className="uppercase font-mono text-amber-400">{u.preferredLang || '—'}</div>
+                                      <div className="text-[11px] text-gray-400">
+                                        Updates: {u.devotionalUpdatesEnabled ? 'On' : 'Off'}
+                                      </div>
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      {u.deletionRequested ? (
+                                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                                          DELETION REQUESTED
+                                        </span>
+                                      ) : (
+                                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${u.isSuspended ? 'bg-red-500/10 text-red-400 border border-red-500/20' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'}`}>
+                                          {u.isSuspended ? 'SUSPENDED' : 'ACTIVE'}
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-3 px-4 text-right">
+                                      <div className="inline-flex items-center gap-1.5">
+                                        <button
+                                          onClick={() => handleViewCustomer(u.id)}
+                                          className="px-2.5 py-1 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] hover:border-emerald-500/50 rounded text-[11px] font-semibold text-gray-300 hover:text-emerald-400 inline-flex items-center gap-1 transition"
+                                        >
+                                          <Eye className="w-3 h-3 text-emerald-400" />
+                                          <span>View</span>
+                                        </button>
+                                        <button
+                                          onClick={() => handleEditCustomer(u.id)}
+                                          className="px-2.5 py-1 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] hover:border-amber-500/50 rounded text-[11px] font-semibold text-gray-300 hover:text-amber-400 inline-flex items-center gap-1 transition"
+                                        >
+                                          <Edit className="w-3 h-3 text-amber-400" />
+                                          <span>Edit</span>
+                                        </button>
+                                        <button
+                                          onClick={() => handlePermanentDeleteUser(u.id, u.fullName || u.phoneNumber)}
+                                          disabled={actionLoadingId === u.id}
+                                          className="p-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded transition"
+                                          title="Delete Customer"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        )}
+                      </div>
+
+                      {/* Server-side Pagination Footer */}
+                      <div className="px-5 py-3 bg-[#141414] border-t border-[#2C2C2C] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-400">
+                        <div>
+                          Showing page <strong className="text-gray-200">{userPage}</strong> of{' '}
+                          <strong className="text-gray-200">{userTotalPages}</strong> ({userTotal} total)
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={userLimit}
+                            onChange={(e) => {
+                              const nextLimit = Number(e.target.value);
+                              setUserLimit(nextLimit);
+                              setUserPage(1);
+                              loadUsers(1, nextLimit, userSearch);
+                            }}
+                            className="px-2 py-1 bg-[#1E1E1E] border border-[#2C2C2C] rounded text-xs text-gray-200 focus:outline-none focus:border-[#FFB300]"
+                          >
+                            <option value={10}>10 / page</option>
+                            <option value={20}>20 / page</option>
+                            <option value={50}>50 / page</option>
+                          </select>
+                          <button
+                            type="button"
+                            disabled={userPage <= 1}
+                            onClick={() => {
+                              const prev = Math.max(1, userPage - 1);
+                              setUserPage(prev);
+                              loadUsers(prev, userLimit, userSearch);
+                            }}
+                            className="px-3 py-1 bg-[#1E1E1E] hover:bg-[#252525] disabled:opacity-40 border border-[#2C2C2C] rounded text-xs font-semibold text-gray-200 transition"
+                          >
+                            Prev
+                          </button>
+                          <button
+                            type="button"
+                            disabled={userPage >= userTotalPages}
+                            onClick={() => {
+                              const next = Math.min(userTotalPages, userPage + 1);
+                              setUserPage(next);
+                              loadUsers(next, userLimit, userSearch);
+                            }}
+                            className="px-3 py-1 bg-[#1E1E1E] hover:bg-[#252525] disabled:opacity-40 border border-[#2C2C2C] rounded text-xs font-semibold text-gray-200 transition"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Customer View by ID Page */}
+                  {viewingUser && !editingUser && (
+                    <div className="bg-[#1E1E1E] border border-[#FFB300]/30 rounded-2xl w-full p-6 shadow-xl space-y-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#2C2C2C] pb-4">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setViewingUser(null)}
+                            className="px-3 py-1.5 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs font-semibold text-gray-300 hover:text-white inline-flex items-center gap-1.5 transition"
+                          >
+                            <ArrowLeft className="w-3.5 h-3.5" /><span>Back</span>
+                          </button>
+                          <div className="flex items-center gap-3">
+                            {viewingUser.profileImageUrl ? (
+                              <img
+                                src={resolveDeityImageUrl(viewingUser.profileImageUrl)}
+                                alt={viewingUser.fullName || 'Customer'}
+                                className="w-12 h-12 rounded-full object-cover border border-[#FFB300]/40"
+                                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                              />
+                            ) : (
+                              <div className="w-12 h-12 rounded-full bg-[#141414] border border-[#FFB300]/40 flex items-center justify-center text-amber-400 font-bold text-lg">
+                                {(viewingUser.fullName || viewingUser.phoneNumber || 'C').charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <div>
+                              <h3 className="text-lg font-bold text-[#FFB300] flex items-center gap-2">
+                                <span>{viewingUser.fullName || 'Unnamed Customer'}</span>
+                                {viewingUser.phoneNumber && (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950/60 text-emerald-400 border border-emerald-800/40">
+                                    Verified
                                   </span>
                                 )}
-                              </td>
-                              <td className="px-6 py-4 text-gray-400">{new Date(u.createdAt).toLocaleDateString()}</td>
-                              <td className="px-6 py-4 text-right">
-                                <div className="flex items-center justify-end gap-2">
-                                  <button
-                                    onClick={() => handleSoftDeleteUser(u.id, u.fullName || u.phoneNumber)}
-                                    disabled={actionLoadingId === u.id}
-                                    className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 rounded text-[11px] font-semibold flex items-center gap-1 transition"
-                                  >
-                                    <Archive className="w-3 h-3" />
-                                    <span>Soft Delete</span>
-                                  </button>
-                                  <button
-                                    onClick={() => handlePermanentDeleteUser(u.id, u.fullName || u.phoneNumber)}
-                                    disabled={actionLoadingId === u.id}
-                                    className="px-2.5 py-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded text-[11px] font-semibold flex items-center gap-1 transition"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                    <span>Delete</span>
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
-                  </div>
+                              </h3>
+                              <p className="text-xs text-gray-400">
+                                {viewingUser.phoneNumber || 'No phone'} • Customer ID #{viewingUser.id} • Devotee Since{' '}
+                                {new Date(viewingUser.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleEditCustomer(viewingUser.id)}
+                          className="px-3.5 py-2 bg-[#141414] hover:bg-[#252525] border border-amber-500/40 rounded-lg text-xs font-semibold text-amber-400 flex items-center gap-1.5 transition"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                          <span>Edit Customer</span>
+                        </button>
+                      </div>
+
+                      {loadingViewingUser ? (
+                        <div className="py-12 text-center text-xs text-gray-400">Loading customer record...</div>
+                      ) : (
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                          <div className="bg-[#141414] border border-[#2C2C2C] rounded-xl p-4 space-y-3">
+                            <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider">Personal Information</h4>
+                            <div className="space-y-2 text-xs">
+                              <div className="flex justify-between"><span className="text-gray-500">Full Name</span><span className="text-gray-100 font-medium">{viewingUser.fullName || '—'}</span></div>
+                              <div className="flex justify-between"><span className="text-gray-500">Date of Birth</span><span className="text-gray-100 font-medium">{viewingUser.dateOfBirth || '—'}</span></div>
+                              <div className="flex justify-between"><span className="text-gray-500">Gender</span><span className="text-gray-100 font-medium">{viewingUser.gender || '—'}</span></div>
+                              <div className="flex justify-between"><span className="text-gray-500">Rashi</span><span className="text-gray-100 font-medium">{viewingUser.rashiName || '—'}</span></div>
+                              <div className="flex justify-between"><span className="text-gray-500">Nakshatram</span><span className="text-gray-100 font-medium">{viewingUser.nakshatraName || '—'}</span></div>
+                            </div>
+                          </div>
+
+                          <div className="bg-[#141414] border border-[#2C2C2C] rounded-xl p-4 space-y-3">
+                            <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider">Contact Information</h4>
+                            <div className="space-y-2 text-xs">
+                              <div className="flex justify-between gap-2"><span className="text-gray-500">Phone</span><span className="text-gray-100 font-medium">{viewingUser.phoneNumber || '—'}</span></div>
+                              <div className="flex justify-between gap-2"><span className="text-gray-500">Email</span><span className="text-gray-100 font-medium break-all">{viewingUser.email || '—'}</span></div>
+                              <div className="flex justify-between gap-2"><span className="text-gray-500">Address</span><span className="text-gray-100 font-medium text-right">{viewingUser.addressLine || '—'}</span></div>
+                              <div className="flex justify-between gap-2"><span className="text-gray-500">State</span><span className="text-gray-100 font-medium">{viewingUser.state || '—'}</span></div>
+                              <div className="flex justify-between gap-2"><span className="text-gray-500">District</span><span className="text-gray-100 font-medium">{viewingUser.district || '—'}</span></div>
+                              <div className="flex justify-between gap-2"><span className="text-gray-500">City / Town</span><span className="text-gray-100 font-medium">{viewingUser.city || '—'}</span></div>
+                              <div className="flex justify-between gap-2"><span className="text-gray-500">Pincode</span><span className="text-gray-100 font-mono">{viewingUser.pincode || '—'}</span></div>
+                            </div>
+                          </div>
+
+                          <div className="bg-[#141414] border border-[#2C2C2C] rounded-xl p-4 space-y-3">
+                            <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider">Devotional Preferences</h4>
+                            <div className="space-y-2 text-xs">
+                              <div className="flex justify-between"><span className="text-gray-500">Preferred Language</span><span className="text-gray-100 uppercase font-mono">{viewingUser.preferredLang || '—'}</span></div>
+                              <div className="flex justify-between"><span className="text-gray-500">Receive Temple Updates</span><span className="text-gray-100 font-medium">{viewingUser.devotionalUpdatesEnabled ? 'Enabled' : 'Disabled'}</span></div>
+                              <div className="flex justify-between"><span className="text-gray-500">Onboarding Status</span><span className="text-gray-100 font-medium">{viewingUser.profileOnboardingStatus || '—'}</span></div>
+                              <div className="flex justify-between"><span className="text-gray-500">Account Status</span><span className={viewingUser.isSuspended ? 'text-red-400 font-semibold' : 'text-emerald-400 font-semibold'}>{viewingUser.isSuspended ? 'Suspended' : 'Active'}</span></div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Customer Edit Page */}
+                  {editingUser && (
+                    <div className="bg-[#1E1E1E] border border-[#FFB300]/30 rounded-2xl w-full p-6 shadow-xl space-y-5">
+                      <div className="flex items-center justify-between border-b border-[#2C2C2C] pb-4">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setEditingUser(null)}
+                            className="px-3 py-1.5 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs font-semibold text-gray-300 hover:text-white inline-flex items-center gap-1.5 transition"
+                          >
+                            <ArrowLeft className="w-3.5 h-3.5" /><span>Back</span>
+                          </button>
+                          <h3 className="text-base font-bold text-[#FFB300]">
+                            Edit Customer #{editingUser.id}
+                          </h3>
+                        </div>
+                      </div>
+
+                      <form onSubmit={handleSaveCustomer} className="space-y-5">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">Full Name</label>
+                            <input
+                              type="text"
+                              value={editingUser.fullName || ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, fullName: e.target.value })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">Phone Number</label>
+                            <input
+                              type="text"
+                              value={editingUser.phoneNumber || ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, phoneNumber: e.target.value })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">Email</label>
+                            <input
+                              type="email"
+                              value={editingUser.email || ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">Date of Birth</label>
+                            <input
+                              type="date"
+                              value={editingUser.dateOfBirth || ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, dateOfBirth: e.target.value })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">Gender</label>
+                            <select
+                              value={editingUser.gender || ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, gender: e.target.value })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            >
+                              <option value="">Select Gender</option>
+                              <option value="Male">Male</option>
+                              <option value="Female">Female</option>
+                              <option value="Other">Other</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">Preferred Language</label>
+                            <select
+                              value={editingUser.preferredLang || ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, preferredLang: e.target.value })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            >
+                              <option value="">Select Language</option>
+                              {(customerMasterOptions?.languages || languages).map((l: any) => (
+                                <option key={l.code} value={l.code}>
+                                  {l.nativeName || l.name} ({l.code})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">Rashi</label>
+                            <select
+                              value={editingUser.rashiId ?? ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, rashiId: e.target.value ? Number(e.target.value) : null })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            >
+                              <option value="">Select Rashi</option>
+                              {(customerMasterOptions?.rashis || []).map((r: any) => (
+                                <option key={r.id} value={r.id}>
+                                  {r.name || r.code}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">Nakshatram</label>
+                            <select
+                              value={editingUser.nakshatraId ?? ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, nakshatraId: e.target.value ? Number(e.target.value) : null })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            >
+                              <option value="">Select Nakshatram</option>
+                              {(customerMasterOptions?.nakshatras || []).map((n: any) => (
+                                <option key={n.id} value={n.id}>
+                                  {n.name || n.code}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">Address</label>
+                            <input
+                              type="text"
+                              value={editingUser.addressLine || ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, addressLine: e.target.value })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">State</label>
+                            <input
+                              type="text"
+                              value={editingUser.state || ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, state: e.target.value })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">District</label>
+                            <input
+                              type="text"
+                              value={editingUser.district || ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, district: e.target.value })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">City / Town</label>
+                            <input
+                              type="text"
+                              value={editingUser.city || ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, city: e.target.value })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-300 block mb-1">Pincode</label>
+                            <input
+                              type="text"
+                              value={editingUser.pincode || ''}
+                              onChange={(e) => setEditingUser({ ...editingUser, pincode: e.target.value })}
+                              className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-6 pt-2">
+                          <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={editingUser.devotionalUpdatesEnabled !== false}
+                              onChange={(e) => setEditingUser({ ...editingUser, devotionalUpdatesEnabled: e.target.checked })}
+                              className="rounded border-[#2C2C2C] accent-[#FFB300]"
+                            />
+                            <span>Receive Temple Updates</span>
+                          </label>
+                          <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(editingUser.isSuspended)}
+                              onChange={(e) => setEditingUser({ ...editingUser, isSuspended: e.target.checked })}
+                              className="rounded border-[#2C2C2C] accent-red-500"
+                            />
+                            <span>Suspend Customer Account</span>
+                          </label>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#2C2C2C]">
+                          <button
+                            type="button"
+                            onClick={() => setEditingUser(null)}
+                            className="px-4 py-2 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs font-semibold text-gray-300 transition"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={isSavingUser}
+                            className="px-5 py-2 bg-gradient-to-r from-[#D84315] to-[#BF360C] hover:from-[#BF360C] hover:to-[#A32F09] disabled:opacity-50 text-white rounded-lg text-xs font-bold transition"
+                          >
+                            {isSavingUser ? 'Saving...' : 'Save Changes'}
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -10755,6 +11427,15 @@ export default function EnterpriseSuperAdminDashboard() {
             </div>
           )}
 
+          {/* TAB: LATEST UPDATES & FLASH BROADCASTS */}
+          {activeTab === 'latest_updates' && (
+            <LatestUpdatesCenter
+              apiBaseUrl={API_BASE_URL}
+              adminName={adminProfile?.fullName || 'Master Admin'}
+              onNotify={(msg) => setNotification(msg)}
+            />
+          )}
+
           {/* TAB: TICKETS MANAGEMENT */}
           {activeTab === 'tickets' && (
             <div className="space-y-6">
@@ -10948,493 +11629,646 @@ export default function EnterpriseSuperAdminDashboard() {
           {/* TAB: GODS & GODDESSES (DEITIES) MANAGEMENT */}
           {activeTab === 'gods' && (
             <div className="space-y-6">
-              {/* Header Card */}
-              <div className="bg-[#1E1E1E] rounded-xl border border-[#2C2C2C] p-6 shadow-xl">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                  <div>
-                    <h2 className="text-lg font-bold text-[#FFB300] flex items-center gap-2">
-                      <Sparkles className="w-5 h-5 text-amber-400" />
-                      <span>Gods & Goddesses Sanctum Management</span>
-                    </h2>
-                    <p className="text-xs text-gray-400 mt-1">
-                      Manage holy Deities, Avatars, Moola Mantras, Vahanas, and sacred shrines displayed in Saranam Ayyappa Web & Mobile apps.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button
-                      onClick={() => loadDeities()}
-                      className="px-3.5 py-2 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs font-semibold flex items-center gap-1.5 text-gray-300 transition"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Refresh</span>
-                    </button>
-                    <button
-                      onClick={handleOpenCreateDeity}
-                      className="px-4 py-2 bg-gradient-to-r from-[#D84315] to-[#BF360C] hover:from-[#BF360C] hover:to-[#A32F09] text-white rounded-lg text-xs font-bold flex items-center gap-2 shadow-lg shadow-orange-950 transition"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>Add New Deity</span>
-                    </button>
-                  </div>
-                </div>
+              {!(isDeityModalOpen && editingDeity) && !viewingDeity && (
+                <>
+                  {/* Header Card */}
+                  <div className="bg-[#1E1E1E] rounded-xl border border-[#2C2C2C] p-6 shadow-xl">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                      <div>
+                        <h2 className="text-lg font-bold text-[#FFB300] flex items-center gap-2">
+                          <Sparkles className="w-5 h-5 text-amber-400" />
+                          <span>God & Goddess Management</span>
+                        </h2>
+                        <p className="text-xs text-gray-400 mt-1">
+                          Manage Deities displayed in Saranam Ayyappa Web & Mobile apps.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => loadDeities()}
+                          className="px-3.5 py-2 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs font-semibold flex items-center gap-1.5 text-gray-300 transition"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Refresh</span>
+                        </button>
+                        <button
+                          onClick={handleOpenCreateDeity}
+                          className="px-4 py-2 bg-gradient-to-r from-[#D84315] to-[#BF360C] hover:from-[#BF360C] hover:to-[#A32F09] text-white rounded-lg text-xs font-bold flex items-center gap-2 shadow-lg shadow-orange-950 transition"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Add New Deity</span>
+                        </button>
+                      </div>
+                    </div>
 
-                {/* Quick Summary Badges */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
-                  <div className="bg-[#141414] border border-[#2C2C2C] rounded-lg p-3">
-                    <span className="text-[11px] text-gray-400 uppercase tracking-wider block font-medium">Total Deities</span>
-                    <strong className="text-xl font-bold text-amber-400">{deities.length}</strong>
-                  </div>
-                  <div className="bg-[#141414] border border-[#2C2C2C] rounded-lg p-3">
-                    <span className="text-[11px] text-gray-400 uppercase tracking-wider block font-medium">Gods</span>
-                    <strong className="text-xl font-bold text-orange-400">
-                      {deities.filter(d => d.category === 'God').length}
-                    </strong>
-                  </div>
-                  <div className="bg-[#141414] border border-[#2C2C2C] rounded-lg p-3">
-                    <span className="text-[11px] text-gray-400 uppercase tracking-wider block font-medium">Goddesses</span>
-                    <strong className="text-xl font-bold text-rose-400">
-                      {deities.filter(d => d.category === 'Goddess').length}
-                    </strong>
-                  </div>
-                  <div className="bg-[#141414] border border-[#2C2C2C] rounded-lg p-3">
-                    <span className="text-[11px] text-gray-400 uppercase tracking-wider block font-medium">Active in Portal</span>
-                    <strong className="text-xl font-bold text-emerald-400">
-                      {deities.filter(d => d.isActive).length}
-                    </strong>
-                  </div>
-                </div>
-
-                {/* Filter and Search Bar */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-5 pt-4 border-t border-[#2C2C2C]">
-                  {/* Category Pills */}
-                  <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
-                    {['ALL', 'God', 'Goddess', 'Avatar', 'Cosmic Form'].map(cat => (
-                      <button
-                        key={cat}
-                        onClick={() => setDeityCategoryFilter(cat)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${deityCategoryFilter === cat
-                          ? 'bg-[#FFB300] text-black shadow-md'
-                          : 'bg-[#141414] text-gray-400 hover:text-white border border-[#2C2C2C]'
-                          }`}
-                      >
-                        {cat === 'ALL' ? 'All Deities' : cat}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Search Input */}
-                  <div className="relative w-full sm:w-72">
-                    <Search className="w-4 h-4 absolute left-3 top-2.5 text-gray-500" />
-                    <input
-                      type="text"
-                      placeholder="Search deity, mantra, temple..."
-                      value={deitySearch}
-                      onChange={(e) => setDeitySearch(e.target.value)}
-                      className="w-full pl-9 pr-3 py-1.5 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-[#FFB300]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Deity Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {deities
-                  .filter(deity => {
-                    if (deityCategoryFilter !== 'ALL' && deity.category !== deityCategoryFilter) return false;
-                    if (deitySearch.trim()) {
-                      const q = deitySearch.toLowerCase();
-                      const matchName = deity.name?.toLowerCase().includes(q);
-                      const matchAlt = deity.alternateName?.toLowerCase().includes(q);
-                      const matchMantra = deity.moolaMantra?.toLowerCase().includes(q);
-                      const matchTemple = deity.primaryTemple?.toLowerCase().includes(q);
-                      return matchName || matchAlt || matchMantra || matchTemple;
-                    }
-                    return true;
-                  })
-                  .map((deity) => (
-                    <div
-                      key={deity.id}
-                      className={`bg-[#1E1E1E] rounded-xl border transition-all duration-200 hover:shadow-2xl flex flex-col justify-between overflow-hidden ${deity.isActive
-                        ? 'border-[#2C2C2C] hover:border-[#FFB300]/60'
-                        : 'border-red-900/30 opacity-75'
-                        }`}
-                    >
-                      {/* Card Banner Image or Header */}
-                      <div className="relative h-32 bg-gradient-to-br from-[#121212] to-[#252525] border-b border-[#2C2C2C] overflow-hidden">
-                        {deity.imageUrl ? (
-                          <img
-                            src={resolveDeityImageUrl(deity.imageUrl)}
-                            alt={deity.name}
-                            className="w-full h-full object-cover opacity-85 hover:opacity-100 transition duration-300"
-                            onError={(e: any) => {
-                              const target = e.currentTarget;
-                              if (!target.src.includes('saranamayyappa.in') && !target.src.startsWith('data:')) {
-                                target.src = `https://saranamayyappa.in${deity.imageUrl?.startsWith('/') ? '' : '/'}${deity.imageUrl}`;
-                              } else {
-                                target.src = 'https://saranamayyappa.in/images/temples/banner-sabarimala-hd.png';
-                              }
-                            }}
-                          />
-                        ) : null}
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#1E1E1E] via-transparent to-transparent" />
-
-                        {/* Top Badges */}
-                        <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${deity.category === 'Goddess'
-                              ? 'bg-rose-950/80 text-rose-300 border border-rose-800/40'
-                              : deity.category === 'Avatar'
-                                ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/40'
-                                : 'bg-amber-950/80 text-amber-300 border border-amber-800/40'
-                              }`}
-                          >
-                            {deity.category}
-                          </span>
-
+                    {/* Filter and Search Bar */}
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-5 pt-4 border-t border-[#2C2C2C]">
+                      {/* Category Pills (Dynamic from Backend) */}
+                      <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+                        {['ALL', ...deityCategories].map(cat => (
                           <button
-                            onClick={() => handleToggleDeityStatus(deity)}
-                            title={deity.isActive ? 'Active in Portal' : 'Inactive'}
-                            className={`px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 transition ${deity.isActive
-                              ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-700/50'
-                              : 'bg-gray-800 text-gray-400 border border-gray-700'
+                            key={cat}
+                            onClick={() => {
+                              setDeityCategoryFilter(cat);
+                              setDeityPage(1);
+                              loadDeities(selectedLang, 1, deityLimit, deitySearch, cat);
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${deityCategoryFilter === cat
+                              ? 'bg-[#FFB300] text-black shadow-md'
+                              : 'bg-[#141414] text-gray-400 hover:text-white border border-[#2C2C2C]'
                               }`}
                           >
-                            <span className={`w-1.5 h-1.5 rounded-full ${deity.isActive ? 'bg-emerald-400 animate-pulse' : 'bg-gray-500'}`} />
-                            {deity.isActive ? 'Active' : 'Hidden'}
+                            {cat === 'ALL' ? 'All Deities' : cat}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Search Input */}
+                      <div className="relative w-full sm:w-72">
+                        <Search className="w-4 h-4 absolute left-3 top-2.5 text-gray-500" />
+                        <input
+                          type="text"
+                          placeholder="Search deity..."
+                          value={deitySearch}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDeitySearch(val);
+                            setDeityPage(1);
+                            loadDeities(selectedLang, 1, deityLimit, val, deityCategoryFilter);
+                          }}
+                          className="w-full pl-9 pr-3 py-1.5 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-[#FFB300]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bulk Action Bar */}
+                  {selectedDeityIds.length > 0 && (
+                    <div className="bg-rose-950/30 border border-rose-800/40 rounded-xl px-4 py-2.5 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-rose-200">
+                        {selectedDeityIds.length} deity record{selectedDeityIds.length > 1 ? 's' : ''} selected
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDeityIds([])}
+                          className="px-3 py-1 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs text-gray-300 transition"
+                        >
+                          Clear
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            for (const id of selectedDeityIds) {
+                              await handleDeleteDeity(id);
+                            }
+                            setSelectedDeityIds([]);
+                          }}
+                          className="px-3 py-1 bg-rose-700 hover:bg-rose-600 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Delete Selected</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Deity Table */}
+                  {deities.length > 0 && (
+                    <div className="bg-[#1E1E1E] rounded-xl border border-[#2C2C2C] overflow-hidden shadow-xl">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                          <thead>
+                            <tr className="bg-[#141414] border-b border-[#2C2C2C] text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
+                              <th className="py-3 px-4 w-10">
+                                <input
+                                  type="checkbox"
+                                  checked={deities.length > 0 && deities.every((d) => selectedDeityIds.includes(d.id))}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setSelectedDeityIds(deities.map((d) => d.id));
+                                    } else {
+                                      setSelectedDeityIds([]);
+                                    }
+                                  }}
+                                  className="w-4 h-4 rounded border-[#2C2C2C] accent-[#FFB300] cursor-pointer"
+                                />
+                              </th>
+                              <th className="py-3 px-4">Deity</th>
+                              <th className="py-3 px-4">Category / Type</th>
+                              <th className="py-3 px-4">Description</th>
+                              <th className="py-3 px-4">Order</th>
+                              <th className="py-3 px-4">Status</th>
+                              <th className="py-3 px-4 text-right">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#2C2C2C] text-xs">
+                            {deities.map((deity) => {
+                              const isSelected = selectedDeityIds.includes(deity.id);
+                              return (
+                                <tr
+                                  key={deity.id}
+                                  className={`hover:bg-[#252525]/60 transition ${isSelected ? 'bg-[#FFB300]/5' : ''}`}
+                                >
+                                  <td className="py-3 px-4">
+                                    <input
+                                      type="checkbox"
+                                      checked={isSelected}
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          setSelectedDeityIds((prev) => [...prev, deity.id]);
+                                        } else {
+                                          setSelectedDeityIds((prev) => prev.filter((id) => id !== deity.id));
+                                        }
+                                      }}
+                                      className="w-4 h-4 rounded border-[#2C2C2C] accent-[#FFB300] cursor-pointer"
+                                    />
+                                  </td>
+                                  <td className="py-3 px-4">
+                                    <div className="flex items-center gap-3">
+                                      {deity.imageUrl ? (
+                                        <img
+                                          src={resolveDeityImageUrl(deity.imageUrl)}
+                                          alt={deity.name}
+                                          className="w-10 h-10 rounded-lg object-cover border border-[#2C2C2C] bg-[#141414] flex-shrink-0"
+                                          onError={(e) => {
+                                            (e.target as HTMLImageElement).style.display = 'none';
+                                          }}
+                                        />
+                                      ) : (
+                                        <div className="w-10 h-10 rounded-lg border border-[#2C2C2C] bg-[#141414] flex items-center justify-center flex-shrink-0 text-gray-600">
+                                          <ImageIcon className="w-4 h-4" />
+                                        </div>
+                                      )}
+                                      <div className="font-bold text-gray-100 truncate">{deity.name}</div>
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-4">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="px-2 py-0.5 rounded bg-[#141414] border border-[#2C2C2C] text-[11px] text-amber-300 font-semibold">
+                                        {deity.category || '—'}
+                                      </span>
+                                      {deity.deityType && (
+                                        <span className="px-2 py-0.5 rounded bg-[#141414] border border-emerald-800/40 text-[11px] text-emerald-300 font-semibold">
+                                          {deity.deityType}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-4 text-gray-300 max-w-xs truncate">
+                                    {deity.description || '—'}
+                                  </td>
+                                  <td className="py-3 px-4 font-mono text-gray-400">
+                                    #{deity.displayOrder || 1}
+                                  </td>
+                                  <td className="py-3 px-4">
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${deity.isActive
+                                      ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/40'
+                                      : 'bg-gray-800 text-gray-400 border border-gray-700'
+                                      }`}>
+                                      {deity.isActive ? 'Active' : 'Inactive'}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-4 text-right">
+                                    <div className="inline-flex items-center gap-2">
+                                      <button
+                                        onClick={() => handleViewDeity(deity.id)}
+                                        className="px-2.5 py-1 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] hover:border-emerald-500/50 rounded text-xs font-semibold text-gray-300 hover:text-emerald-400 inline-flex items-center gap-1 transition"
+                                      >
+                                        <Eye className="w-3 h-3 text-emerald-400" />
+                                        <span>View</span>
+                                      </button>
+                                      <button
+                                        onClick={() => handleOpenEditDeity(deity)}
+                                        className="px-2.5 py-1 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] hover:border-amber-500/50 rounded text-xs font-semibold text-gray-300 hover:text-amber-400 inline-flex items-center gap-1 transition"
+                                      >
+                                        <Edit className="w-3 h-3 text-amber-400" />
+                                        <span>Edit</span>
+                                      </button>
+                                      <button
+                                        onClick={() => handleDeleteDeity(deity.id)}
+                                        className="p-1.5 hover:bg-red-950/40 border border-transparent hover:border-red-800/40 rounded text-gray-400 hover:text-red-400 transition"
+                                        title="Delete Deity"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Server-side Pagination Footer */}
+                      <div className="px-4 py-3 bg-[#141414] border-t border-[#2C2C2C] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-400">
+                        <div>
+                          Showing page <strong className="text-gray-200">{deityPage}</strong> of{' '}
+                          <strong className="text-gray-200">{deityTotalPages}</strong> ({deityTotal} total)
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={deityLimit}
+                            onChange={(e) => {
+                              const nextLimit = Number(e.target.value);
+                              setDeityLimit(nextLimit);
+                              setDeityPage(1);
+                              loadDeities(selectedLang, 1, nextLimit, deitySearch, deityCategoryFilter);
+                            }}
+                            className="px-2 py-1 bg-[#1E1E1E] border border-[#2C2C2C] rounded text-xs text-gray-200 focus:outline-none focus:border-[#FFB300]"
+                          >
+                            <option value={10}>10 / page</option>
+                            <option value={20}>20 / page</option>
+                            <option value={50}>50 / page</option>
+                          </select>
+                          <button
+                            type="button"
+                            disabled={deityPage <= 1}
+                            onClick={() => {
+                              const prev = Math.max(1, deityPage - 1);
+                              setDeityPage(prev);
+                              loadDeities(selectedLang, prev, deityLimit, deitySearch, deityCategoryFilter);
+                            }}
+                            className="px-3 py-1 bg-[#1E1E1E] hover:bg-[#252525] disabled:opacity-40 border border-[#2C2C2C] rounded text-xs font-semibold text-gray-200 transition"
+                          >
+                            Prev
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deityPage >= deityTotalPages}
+                            onClick={() => {
+                              const next = Math.min(deityTotalPages, deityPage + 1);
+                              setDeityPage(next);
+                              loadDeities(selectedLang, next, deityLimit, deitySearch, deityCategoryFilter);
+                            }}
+                            className="px-3 py-1 bg-[#1E1E1E] hover:bg-[#252525] disabled:opacity-40 border border-[#2C2C2C] rounded text-xs font-semibold text-gray-200 transition"
+                          >
+                            Next
                           </button>
                         </div>
+                      </div>
+                    </div>
+                  )}
 
-                        {/* Title Overlay */}
-                        <div className="absolute bottom-2 left-3 right-3">
-                          <h3 className="text-base font-bold text-gray-100 drop-shadow flex items-center gap-1.5">
-                            <span>{(deity as any).translations?.[selectedLang]?.name || deity.name}</span>
-                          </h3>
-                          {((deity as any).translations?.[selectedLang]?.alternateName || deity.alternateName) && (
-                            <p className="text-[11px] text-amber-300/90 font-medium truncate">
-                              {(deity as any).translations?.[selectedLang]?.alternateName || deity.alternateName}
-                            </p>
-                          )}
+                  {/* Empty State */}
+                  {deities.length === 0 && (
+                    <div className="bg-[#1E1E1E] rounded-xl border border-[#2C2C2C] p-12 text-center">
+                      <Sparkles className="w-12 h-12 text-amber-400/50 mx-auto mb-3" />
+                      <h3 className="text-base font-bold text-gray-200">No Deities Found</h3>
+                      <p className="text-xs text-gray-400 mt-1 max-w-md mx-auto">
+                        Click &quot;Add New Deity&quot; above to register a deity entry.
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* VIEW DEITY BY RECORD (DYNAMIC FROM BACKEND) */}
+              {viewingDeity && !isDeityModalOpen && (
+                <div className="bg-[#1E1E1E] border border-[#FFB300]/30 rounded-2xl w-full p-6 shadow-xl space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#2C2C2C] pb-4">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setViewingDeity(null)}
+                        className="px-3 py-1.5 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs font-semibold text-gray-300 hover:text-white inline-flex items-center gap-1.5 transition"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" /><span>Back</span>
+                      </button>
+                      <div>
+                        <h3 className="text-lg font-bold text-[#FFB300] flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-amber-400" />
+                          <span>{viewingDeity.name || viewingDeity.englishName}</span>
+                        </h3>
+                        <p className="text-[11px] text-gray-400 font-mono">
+                          Record ID: {viewingDeity.id} {viewingDeity.rawId ? `(#${viewingDeity.rawId})` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = viewingDeity;
+                          setViewingDeity(null);
+                          handleOpenEditDeity(target);
+                        }}
+                        className="px-3.5 py-2 bg-[#141414] hover:bg-[#252525] border border-amber-500/40 rounded-lg text-xs font-semibold text-amber-400 flex items-center gap-1.5 transition"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                        <span>Edit Deity</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {loadingViewingDeity ? (
+                    <div className="py-12 text-center text-xs text-gray-400">Loading deity record...</div>
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                      <div className="bg-[#141414] border border-[#2C2C2C] rounded-xl p-4 flex flex-col items-center justify-center space-y-3">
+                        {viewingDeity.imageUrl ? (
+                          <img
+                            src={resolveDeityImageUrl(viewingDeity.imageUrl)}
+                            alt={viewingDeity.name}
+                            className="w-full h-52 object-cover rounded-lg border border-[#2C2C2C]"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <div className="w-full h-52 rounded-lg border border-[#2C2C2C] bg-[#1E1E1E] flex flex-col items-center justify-center text-gray-500">
+                            <ImageIcon className="w-8 h-8 mb-1 text-gray-600" />
+                            <span className="text-xs">No Image</span>
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <span className="px-2.5 py-1 rounded bg-[#1E1E1E] border border-[#2C2C2C] text-xs text-amber-300 font-semibold">
+                            {viewingDeity.category || '—'}
+                          </span>
+                          <span className="px-2.5 py-1 rounded bg-[#1E1E1E] border border-emerald-800/40 text-xs text-emerald-300 font-semibold">
+                            {viewingDeity.deityType || '—'}
+                          </span>
+                          <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${viewingDeity.isActive
+                            ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/40'
+                            : 'bg-gray-800 text-gray-400 border border-gray-700'
+                            }`}>
+                            {viewingDeity.isActive ? 'Active' : 'Inactive'}
+                          </span>
+                          <span className="px-2.5 py-1 rounded bg-[#1E1E1E] border border-[#2C2C2C] text-xs font-mono text-gray-300">
+                            Order #{viewingDeity.displayOrder ?? 1}
+                          </span>
                         </div>
                       </div>
 
-                      {/* Card Body */}
-                      <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
-                        <div className="space-y-2">
-                          {/* Moola Mantra Box */}
-                          {((deity as any).translations?.[selectedLang]?.moolaMantra || deity.moolaMantra) && (
-                            <div className="bg-[#141414] border border-amber-900/30 rounded-lg p-2.5">
-                              <span className="text-[10px] font-bold text-amber-400 block uppercase tracking-wider">
-                                Sacred Moola Mantra
-                              </span>
-                              <p className="text-xs text-amber-100/90 font-serif italic mt-0.5">
-                                "{(deity as any).translations?.[selectedLang]?.moolaMantra || deity.moolaMantra}"
-                              </p>
-                            </div>
-                          )}
-
-                          {/* Vahana and Kshetram */}
-                          <div className="grid grid-cols-2 gap-2 text-xs">
-                            {((deity as any).translations?.[selectedLang]?.vahana || deity.vahana) && (
-                              <div className="bg-[#161616] border border-[#2C2C2C] rounded p-2">
-                                <span className="text-[10px] text-gray-400 block font-medium">Sacred Vahana</span>
-                                <span className="text-gray-200 font-semibold truncate block mt-0.5">
-                                  {(deity as any).translations?.[selectedLang]?.vahana || deity.vahana}
-                                </span>
-                              </div>
-                            )}
-                            {((deity as any).translations?.[selectedLang]?.primaryTemple || deity.primaryTemple) && (
-                              <div className="bg-[#161616] border border-[#2C2C2C] rounded p-2">
-                                <span className="text-[10px] text-gray-400 block font-medium">Primary Kshetram</span>
-                                <span className="text-gray-200 font-semibold truncate block mt-0.5" title={(deity as any).translations?.[selectedLang]?.primaryTemple || deity.primaryTemple}>
-                                  {(deity as any).translations?.[selectedLang]?.primaryTemple || deity.primaryTemple}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Description */}
-                          {((deity as any).translations?.[selectedLang]?.description || deity.description) && (
-                            <p className="text-[11px] text-gray-400 leading-relaxed line-clamp-2">
-                              {(deity as any).translations?.[selectedLang]?.description || deity.description}
-                            </p>
-                          )}
+                      <div className="lg:col-span-2 space-y-4">
+                        <div className="bg-[#141414] border border-[#2C2C2C] rounded-xl p-4 space-y-2">
+                          <span className="text-[11px] text-gray-400 uppercase tracking-wider font-semibold block">
+                            Description & Spiritual Mahatyam
+                          </span>
+                          <p className="text-xs text-gray-200 leading-relaxed whitespace-pre-line">
+                            {viewingDeity.description || 'No description provided.'}
+                          </p>
                         </div>
 
-                        {/* Card Actions */}
-                        <div className="pt-3 border-t border-[#2C2C2C] flex items-center justify-between">
-                          <span className="text-[11px] text-gray-500 font-mono">
-                            Order #{deity.displayOrder || 1}
+                        <div className="bg-[#141414] border border-[#2C2C2C] rounded-xl p-4">
+                          <span className="text-[11px] text-gray-400 uppercase tracking-wider font-semibold block mb-3">
+                            Localized Names
                           </span>
-
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleOpenEditDeity(deity)}
-                              className="px-2.5 py-1 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] hover:border-amber-500/50 rounded text-xs font-semibold text-gray-300 hover:text-amber-400 flex items-center gap-1 transition"
-                            >
-                              <Edit className="w-3 h-3 text-amber-400" />
-                              <span>Edit</span>
-                            </button>
-                            <button
-                              onClick={() => handleDeleteDeity(deity.id)}
-                              className="p-1 hover:bg-red-950/40 border border-transparent hover:border-red-800/40 rounded text-gray-400 hover:text-red-400 transition"
-                              title="Delete Deity"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div className="bg-[#1E1E1E] px-3 py-2 rounded-lg border border-[#2C2C2C]">
+                              <span className="text-gray-500 block text-[10px]">English</span>
+                              <span className="text-gray-100 font-medium">{viewingDeity.englishName || viewingDeity.name || '—'}</span>
+                            </div>
+                            <div className="bg-[#1E1E1E] px-3 py-2 rounded-lg border border-[#2C2C2C]">
+                              <span className="text-gray-500 block text-[10px]">Telugu</span>
+                              <span className="text-gray-100 font-medium">{viewingDeity.teluguName || '—'}</span>
+                            </div>
+                            <div className="bg-[#1E1E1E] px-3 py-2 rounded-lg border border-[#2C2C2C]">
+                              <span className="text-gray-500 block text-[10px]">Tamil</span>
+                              <span className="text-gray-100 font-medium">{viewingDeity.tamilName || '—'}</span>
+                            </div>
+                            <div className="bg-[#1E1E1E] px-3 py-2 rounded-lg border border-[#2C2C2C]">
+                              <span className="text-gray-500 block text-[10px]">Kannada</span>
+                              <span className="text-gray-100 font-medium">{viewingDeity.kannadaName || '—'}</span>
+                            </div>
+                            <div className="bg-[#1E1E1E] px-3 py-2 rounded-lg border border-[#2C2C2C]">
+                              <span className="text-gray-500 block text-[10px]">Hindi</span>
+                              <span className="text-gray-100 font-medium">{viewingDeity.hindiName || '—'}</span>
+                            </div>
                           </div>
                         </div>
                       </div>
                     </div>
-                  ))}
-              </div>
-
-              {/* Empty State */}
-              {deities.length === 0 && (
-                <div className="bg-[#1E1E1E] rounded-xl border border-[#2C2C2C] p-12 text-center">
-                  <Sparkles className="w-12 h-12 text-amber-400/50 mx-auto mb-3" />
-                  <h3 className="text-base font-bold text-gray-200">No Deities Found</h3>
-                  <p className="text-xs text-gray-400 mt-1 max-w-md mx-auto">
-                    Click "Add New Deity" above to register and consecrate a holy shrine deity entry.
-                  </p>
+                  )}
                 </div>
               )}
 
-              {/* CREATE / EDIT DEITY MODAL */}
+              {/* CREATE / EDIT DEITY NORMAL PAGE VIEW */}
               {isDeityModalOpen && editingDeity && (
-                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-                  <div className="bg-[#1E1E1E] border border-[#FFB300]/40 rounded-2xl w-full max-w-xl p-6 shadow-2xl space-y-4 my-8">
-                    <div className="flex items-center justify-between border-b border-[#2C2C2C] pb-3">
+                <div className="bg-[#1E1E1E] border border-[#FFB300]/30 rounded-2xl w-full p-6 shadow-xl space-y-5">
+                  <div className="flex items-center justify-between border-b border-[#2C2C2C] pb-4">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => { setIsDeityModalOpen(false); setEditingDeity(null); }}
+                        className="px-3 py-1.5 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs font-semibold text-gray-300 hover:text-white inline-flex items-center gap-1.5 transition"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" /><span>Back</span>
+                      </button>
                       <h3 className="text-base font-bold text-[#FFB300] flex items-center gap-2">
                         <Sparkles className="w-4 h-4 text-amber-400" />
                         <span>{editingDeity.id ? 'Edit Deity Details' : 'Register New Deity'}</span>
                       </h3>
-                      <button
-                        onClick={() => { setIsDeityModalOpen(false); setEditingDeity(null); }}
-                        className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-[#252525] transition"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleSaveDeity} className="space-y-4">
+                    <div>
+                      <label className="text-xs font-semibold text-gray-300 block mb-1">
+                        Deity Name <span className="text-red-400">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Lord Ayyappa"
+                        value={editingDeity.name || ''}
+                        onChange={(e) => setEditingDeity({ ...editingDeity, name: e.target.value })}
+                        className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                      />
                     </div>
 
-                    <form onSubmit={handleSaveDeity} className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="text-xs font-semibold text-gray-300 block mb-1">
-                            Deity Name <span className="text-red-400">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            placeholder="e.g. Lord Ayyappa"
-                            value={editingDeity.name || ''}
-                            onChange={(e) => setEditingDeity({ ...editingDeity, name: e.target.value })}
-                            className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-semibold text-gray-300 block mb-1">
-                            Alternate Name / Titles
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="e.g. Dharma Sastha / Manikanta Swamy"
-                            value={editingDeity.alternateName || ''}
-                            onChange={(e) => setEditingDeity({ ...editingDeity, alternateName: e.target.value })}
-                            className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <label className="text-xs font-semibold text-gray-300 block mb-1">
-                            Category / Form
-                          </label>
-                          <select
-                            value={editingDeity.category || 'God'}
-                            onChange={(e) => setEditingDeity({ ...editingDeity, category: e.target.value })}
-                            className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-amber-400 focus:outline-none focus:border-[#FFB300]"
-                          >
-                            <option value="God">God (Deva)</option>
-                            <option value="Goddess">Goddess (Devi / Shakthi)</option>
-                            <option value="Avatar">Avatar</option>
-                            <option value="Cosmic Form">Cosmic Form</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-semibold text-gray-300 block mb-1">
-                            Sacred Vahana (Vehicle)
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="e.g. Tiger, Mouse, Garuda, Nandi"
-                            value={editingDeity.vahana || ''}
-                            onChange={(e) => setEditingDeity({ ...editingDeity, vahana: e.target.value })}
-                            className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-semibold text-gray-300 block mb-1">
-                            Display Order
-                          </label>
-                          <input
-                            type="number"
-                            min="1"
-                            value={editingDeity.displayOrder || 1}
-                            onChange={(e) => setEditingDeity({ ...editingDeity, displayOrder: parseInt(e.target.value, 10) || 1 })}
-                            className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
-                          />
-                        </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="text-xs font-semibold text-gray-300 block mb-1">
+                          Category
+                        </label>
+                        {(() => {
+                          const dynamicCategories = Array.from(
+                            new Set(
+                              [
+                                ...deityCategories,
+                                ...(editingDeity.category ? [editingDeity.category] : []),
+                              ].filter(Boolean)
+                            )
+                          );
+                          return (
+                            <div className="space-y-2">
+                              <select
+                                value={isCustomDeityCategory ? '__custom__' : (editingDeity.category || '')}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val === '__custom__') {
+                                    setIsCustomDeityCategory(true);
+                                    setEditingDeity({ ...editingDeity, category: '' });
+                                  } else {
+                                    setIsCustomDeityCategory(false);
+                                    setEditingDeity({ ...editingDeity, category: val });
+                                  }
+                                }}
+                                className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-amber-400 focus:outline-none focus:border-[#FFB300]"
+                              >
+                                <option value="">Select Category</option>
+                                {dynamicCategories.map((cat) => (
+                                  <option key={cat} value={cat}>
+                                    {cat}
+                                  </option>
+                                ))}
+                                <option value="__custom__">+ Add New Category...</option>
+                              </select>
+                              {isCustomDeityCategory && (
+                                <input
+                                  type="text"
+                                  placeholder="Enter category name (e.g. popular, shiva, devi)"
+                                  value={editingDeity.category || ''}
+                                  onChange={(e) => setEditingDeity({ ...editingDeity, category: e.target.value })}
+                                  className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                                />
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <div>
                         <label className="text-xs font-semibold text-gray-300 block mb-1">
-                          Primary Moola Mantra
+                          God / Goddess Type
                         </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Om Swamiye Saranam Ayyappa"
-                          value={editingDeity.moolaMantra || ''}
-                          onChange={(e) => setEditingDeity({ ...editingDeity, moolaMantra: e.target.value })}
-                          className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-amber-300 font-serif focus:outline-none focus:border-[#FFB300]"
-                        />
+                        <select
+                          value={editingDeity.deityType || ''}
+                          onChange={(e) => setEditingDeity({ ...editingDeity, deityType: e.target.value })}
+                          className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-emerald-300 focus:outline-none focus:border-[#FFB300]"
+                        >
+                          <option value="">Select God / Goddess Type</option>
+                          <option value="God">God</option>
+                          <option value="Goddess">Goddess</option>
+                        </select>
                       </div>
 
                       <div>
                         <label className="text-xs font-semibold text-gray-300 block mb-1">
-                          Primary Kshetram / Temple
+                          Display Order
                         </label>
                         <input
-                          type="text"
-                          placeholder="e.g. Sabarimala Sri Ayyappa Temple"
-                          value={editingDeity.primaryTemple || ''}
-                          onChange={(e) => setEditingDeity({ ...editingDeity, primaryTemple: e.target.value })}
+                          type="number"
+                          min="1"
+                          value={editingDeity.displayOrder || 1}
+                          onChange={(e) => setEditingDeity({ ...editingDeity, displayOrder: parseInt(e.target.value, 10) || 1 })}
                           className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
                         />
                       </div>
+                    </div>
 
-                      {/* Deity Banner / Image File Upload with Preview */}
-                      <div>
-                        <label className="text-xs font-semibold text-gray-300 block mb-1 flex items-center justify-between">
-                          <span className="flex items-center gap-1.5">
-                            <ImageIcon className="w-3.5 h-3.5 text-orange-400" />
-                            <span>Banner / Deity Image</span>
-                          </span>
-                          <span className="text-[10px] text-gray-400 font-normal">Supports PNG, JPG, WebP file upload</span>
-                        </label>
+                    {/* Deity Banner / Image File Upload with Preview */}
+                    <div>
+                      <label className="text-xs font-semibold text-gray-300 block mb-1 flex items-center justify-between">
+                        <span className="flex items-center gap-1.5">
+                          <ImageIcon className="w-3.5 h-3.5 text-orange-400" />
+                          <span>Banner / Deity Image</span>
+                        </span>
+                        <span className="text-[10px] text-gray-400 font-normal">Supports PNG, JPG, WebP file upload</span>
+                      </label>
 
-                        <div className="bg-[#141414] border border-[#2C2C2C] rounded-lg p-3 flex flex-col sm:flex-row items-center gap-4">
-                          {/* Image Preview Box */}
-                          <div className="w-24 h-24 rounded-lg bg-[#1E1E1E] border border-[#333] overflow-hidden flex-shrink-0 flex items-center justify-center relative shadow-inner">
-                            {editingDeity.imageUrl ? (
-                              <img
-                                src={resolveDeityImageUrl(editingDeity.imageUrl)}
-                                alt="Deity Preview"
-                                className="w-full h-full object-cover"
-                                onError={(e: any) => {
-                                  const target = e.currentTarget;
-                                  if (!target.src.includes('saranamayyappa.in') && !target.src.startsWith('data:')) {
-                                    target.src = `https://saranamayyappa.in${editingDeity.imageUrl?.startsWith('/') ? '' : '/'}${editingDeity.imageUrl}`;
-                                  } else {
-                                    target.src = 'https://saranamayyappa.in/images/temples/banner-sabarimala-hd.png';
-                                  }
-                                }}
+                      <div className="bg-[#141414] border border-[#2C2C2C] rounded-lg p-3 flex flex-col sm:flex-row items-center gap-4">
+                        <div className="w-24 h-24 rounded-lg bg-[#1E1E1E] border border-[#333] overflow-hidden flex-shrink-0 flex items-center justify-center relative shadow-inner">
+                          {editingDeity.imageUrl ? (
+                            <img
+                              src={resolveDeityImageUrl(editingDeity.imageUrl)}
+                              alt="Deity Preview"
+                              className="w-full h-full object-cover"
+                              onError={(e: any) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          ) : (
+                            <div className="text-center text-gray-500 p-2">
+                              <ImageIcon className="w-6 h-6 mx-auto mb-1 text-gray-600" />
+                              <span className="text-[10px] block">No Image</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex-1 space-y-2 w-full">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label className="cursor-pointer px-3.5 py-1.5 bg-[#D84315] hover:bg-[#BF360C] text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-md shadow-orange-950/40 transition">
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>Upload Image File</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleDeityImageFileUpload}
+                                className="hidden"
                               />
-                            ) : (
-                              <div className="text-center text-gray-500 p-2">
-                                <ImageIcon className="w-6 h-6 mx-auto mb-1 text-gray-600" />
-                                <span className="text-[10px] block">No Image</span>
-                              </div>
+                            </label>
+
+                            {editingDeity.imageUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setEditingDeity({ ...editingDeity, imageUrl: '' })}
+                                className="px-2.5 py-1.5 bg-red-950/60 hover:bg-red-900 border border-red-800/40 text-red-300 rounded-lg text-xs font-medium flex items-center gap-1 transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Remove</span>
+                              </button>
                             )}
                           </div>
 
-                          {/* Upload Actions */}
-                          <div className="flex-1 space-y-2 w-full">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <label className="cursor-pointer px-3.5 py-1.5 bg-[#D84315] hover:bg-[#BF360C] text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-md shadow-orange-950/40 transition">
-                                <Upload className="w-3.5 h-3.5" />
-                                <span>Upload Image File</span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  onChange={handleDeityImageFileUpload}
-                                  className="hidden"
-                                />
-                              </label>
-
-                              {editingDeity.imageUrl && (
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingDeity({ ...editingDeity, imageUrl: '' })}
-                                  className="px-2.5 py-1.5 bg-red-950/60 hover:bg-red-900 border border-red-800/40 text-red-300 rounded-lg text-xs font-medium flex items-center gap-1 transition"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  <span>Remove</span>
-                                </button>
-                              )}
-                            </div>
-
-                            {/* Direct URL / Path field fallback */}
-                            <div className="pt-1">
-                              <span className="text-[10px] text-gray-400 block mb-0.5">Or Direct URL / Path:</span>
-                              <input
-                                type="text"
-                                placeholder="https://... or /images/..."
-                                value={editingDeity.imageUrl?.startsWith('data:') ? '[New Uploaded Image File Selected]' : (editingDeity.imageUrl || '')}
-                                onChange={(e) => setEditingDeity({ ...editingDeity, imageUrl: e.target.value })}
-                                className="w-full px-2.5 py-1 bg-[#1A1A1A] border border-[#2C2C2C] rounded text-[11px] text-gray-200 focus:outline-none focus:border-[#FFB300]"
-                              />
-                            </div>
+                          <div className="pt-1">
+                            <span className="text-[10px] text-gray-400 block mb-0.5">Or Direct URL / Path:</span>
+                            <input
+                              type="text"
+                              placeholder="https://... or /images/..."
+                              value={editingDeity.imageUrl?.startsWith('data:') ? '[New Uploaded Image File Selected]' : (editingDeity.imageUrl || '')}
+                              onChange={(e) => setEditingDeity({ ...editingDeity, imageUrl: e.target.value })}
+                              className="w-full px-2.5 py-1 bg-[#1A1A1A] border border-[#2C2C2C] rounded text-[11px] text-gray-200 focus:outline-none focus:border-[#FFB300]"
+                            />
                           </div>
                         </div>
                       </div>
+                    </div>
 
-                      <div>
-                        <label className="text-xs font-semibold text-gray-300 block mb-1">
-                          Description & Spiritual Mahatyam
-                        </label>
-                        <textarea
-                          rows={3}
-                          placeholder="Spiritual significance, lore, and divine attributes..."
-                          value={editingDeity.description || ''}
-                          onChange={(e) => setEditingDeity({ ...editingDeity, description: e.target.value })}
-                          className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
-                        />
-                      </div>
+                    <div>
+                      <label className="text-xs font-semibold text-gray-300 block mb-1">
+                        Description & Spiritual Mahatyam
+                      </label>
+                      <textarea
+                        rows={3}
+                        placeholder="Spiritual significance, lore, and divine attributes..."
+                        value={editingDeity.description || ''}
+                        onChange={(e) => setEditingDeity({ ...editingDeity, description: e.target.value })}
+                        className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
+                      />
+                    </div>
 
-                      <div className="flex items-center gap-2 pt-1">
-                        <input
-                          type="checkbox"
-                          id="deityIsActive"
-                          checked={editingDeity.isActive !== false}
-                          onChange={(e) => setEditingDeity({ ...editingDeity, isActive: e.target.checked })}
-                          className="rounded border-[#2C2C2C] text-[#FFB300] focus:ring-0 bg-[#141414]"
-                        />
-                        <label htmlFor="deityIsActive" className="text-xs font-medium text-gray-300">
-                          Publish & Display Deity in Saranam Ayyappa Apps
-                        </label>
-                      </div>
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        type="checkbox"
+                        id="deityIsActive"
+                        checked={editingDeity.isActive !== false}
+                        onChange={(e) => setEditingDeity({ ...editingDeity, isActive: e.target.checked })}
+                        className="rounded border-[#2C2C2C] text-[#FFB300] focus:ring-0 bg-[#141414]"
+                      />
+                      <label htmlFor="deityIsActive" className="text-xs font-medium text-gray-300">
+                        Publish & Display Deity in Saranam Ayyappa Apps
+                      </label>
+                    </div>
 
-                      <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#2C2C2C]">
-                        <button
-                          type="button"
-                          onClick={() => { setIsDeityModalOpen(false); setEditingDeity(null); }}
-                          className="px-4 py-2 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs font-semibold text-gray-300 transition"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className="px-5 py-2 bg-gradient-to-r from-[#D84315] to-[#BF360C] hover:from-[#BF360C] hover:to-[#A32F09] text-white rounded-lg text-xs font-bold shadow-lg shadow-orange-950 transition"
-                        >
-                          Save Deity Entry
-                        </button>
-                      </div>
-                    </form>
-                  </div>
+                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#2C2C2C]">
+                      <button
+                        type="button"
+                        onClick={() => { setIsDeityModalOpen(false); setEditingDeity(null); }}
+                        className="px-4 py-2 bg-[#141414] hover:bg-[#252525] border border-[#2C2C2C] rounded-lg text-xs font-semibold text-gray-300 transition"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-5 py-2 bg-gradient-to-r from-[#D84315] to-[#BF360C] hover:from-[#BF360C] hover:to-[#A32F09] text-white rounded-lg text-xs font-bold shadow-lg shadow-orange-950 transition"
+                      >
+                        Save Deity Entry
+                      </button>
+                    </div>
+                  </form>
                 </div>
               )}
             </div>

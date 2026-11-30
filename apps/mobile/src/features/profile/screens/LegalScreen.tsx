@@ -697,8 +697,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 24,
+    fontWeight: '800',
     color: '#FFFDF8',
     letterSpacing: 0.5,
   },
@@ -745,7 +745,7 @@ const styles = StyleSheet.create({
   },
   tabButtonText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#173D32',
   },
   tabButtonTextActive: {
@@ -829,19 +829,20 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   enforcedBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1B6A38',
   },
   cardHeading: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 24,
+    fontWeight: '800',
     color: '#173D32',
     textAlign: 'center',
     marginBottom: 2,
   },
   cardSubtitle: {
-    fontSize: 12,
+    fontSize: 16,
+    fontWeight: '700',
     color: '#6E7D77',
     textAlign: 'center',
     marginBottom: 6,
@@ -898,10 +899,10 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
     color: '#173D32',
-    lineHeight: 20,
+    lineHeight: 27,
   },
   sectionBody: {
     gap: 8,
@@ -921,7 +922,7 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   bulletDot: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#DFA62E',
     marginRight: 8,
     marginTop: 4,
@@ -961,8 +962,8 @@ const styles = StyleSheet.create({
     borderColor: '#DFA62E',
   },
   supportHeading: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
     color: '#FFFDF8',
     marginBottom: 4,
   },

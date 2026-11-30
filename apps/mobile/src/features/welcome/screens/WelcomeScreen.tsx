@@ -214,7 +214,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
               {/* Tier 2: Sacred Darshan & Temples (2 items) */}
               <View style={styles.badgeRow}>
-                {['Temples', 'Live Darshan'].map((item) => (
+                {['Temples', 'Events'].map((item) => (
                   <View key={item} style={styles.featureBadge}>
                     <Text style={styles.badgeStar}>✦</Text>
                     <Text style={styles.badgeText}>{item}</Text>
@@ -371,13 +371,13 @@ const styles = StyleSheet.create({
   // Saranam Ayyappa Title - Increased font size and Poppins Bold
   brandTitle: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
     fontSize: SCREEN_HEIGHT < 700 ? 32 : 36,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#173D32',
     letterSpacing: 0.8,
     textAlign: 'center',
@@ -462,17 +462,17 @@ const styles = StyleSheet.create({
   },
   companionHeading: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
     fontSize: SCREEN_HEIGHT < 700 ? 18.5 : 20.5,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#173D32',
     textAlign: 'center',
     letterSpacing: 0.3,
-    lineHeight: 27,
+    lineHeight: 31,
     marginTop: 2,
     marginBottom: 4,
     paddingHorizontal: 8,
@@ -529,20 +529,20 @@ const styles = StyleSheet.create({
     elevation: 1.5,
   },
   badgeStar: {
-    fontSize: 9.5,
+    fontSize: 12,
     color: '#DFA62E',
     marginRight: 4.5,
     fontWeight: '700',
   },
   badgeText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_700Bold',
     }),
     fontSize: SCREEN_HEIGHT < 700 ? 11.5 : 12.5,
-    fontWeight: '400',
+    fontWeight: '700',
     color: '#173D32',
     letterSpacing: 0.25,
   },

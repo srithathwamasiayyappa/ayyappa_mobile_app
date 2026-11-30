@@ -2,7 +2,7 @@
   "expo": {
     "name": "Saranam Ayyappa",
     "slug": "saranam-ayyappa",
-    "version": "1.0.13",
+    "version": "1.0.15",
     "orientation": "portrait",
     "newArchEnabled": true,
     "icon": "./assets/icon.png",
@@ -15,11 +15,18 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.saranam.ayyappa",
-      "googleServicesFile": "./GoogleService-Info.plist"
+      "buildNumber": "15",
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Saranam Ayyappa needs access to your camera so you can capture a profile photo.",
+        "NSPhotoLibraryUsageDescription": "Saranam Ayyappa needs access to your photo library so you can choose a profile photo.",
+        "NSLocationWhenInUseUsageDescription": "Saranam Ayyappa uses your location to show nearby temples and accurate local Panchangam timings."
+      }
     },
     "android": {
       "package": "com.saranam.ayyappa",
-      "versionCode": 13,
+      "versionCode": 15,
       "googleServicesFile": "./google-services.json",
       "splash": {
         "image": "./assets/splash.png",

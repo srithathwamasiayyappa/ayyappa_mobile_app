@@ -20,7 +20,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect, G } from 'react-native-svg';
-import { ApiService } from '../../../services/api';
+import { ApiService, resolveProfileImageUrl } from '../../../services/api';
 import { StorageService } from '../../../services/storageService';
 import { SupportedLanguage, DevoteeProfile, BookmarkItem, DeityItem, TempleItem } from '../../../types';
 import { DharmaKarthaDashboardScreen } from '../../dharma-kartha/screens/DharmaKarthaDashboardScreen';
@@ -1078,7 +1078,6 @@ export const ProfileScreen: React.FC<Props> = ({
 
   const t = (key: string): string => {
     const dict = PROFILE_I18N[key];
-    if (dict && dict[currentLanguage]) return dict[currentLanguage];
     if (dict && dict['en']) return dict['en'];
     return key;
   };
@@ -1860,7 +1859,7 @@ export const ProfileScreen: React.FC<Props> = ({
   };
 
   const handleSaveAvatar = async (asset: ImagePicker.ImagePickerAsset) => {
-    const userId = currentUser?.id ? Number(currentUser.id) : (profile?.id ? Number(profile.id) : null);
+    const userId = profile?.id ? Number(profile.id) : (currentUser?.id ? Number(currentUser.id) : null);
     if (!userId) {
       showAlert('Login Required', 'Please log in to update your profile photo.', undefined, 'info');
       return;
@@ -1868,10 +1867,16 @@ export const ProfileScreen: React.FC<Props> = ({
     const base64Data = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri;
     setUploadingAvatar(true);
     try {
-      const uploadRes = await ApiService.uploadDevoteePhoto(userId, base64Data);
+      const uploadRes = await ApiService.uploadDevoteePhoto(userId, base64Data, {
+        email: profile?.email || currentUser?.email,
+        phoneNumber: profile?.phoneNumber || currentUser?.phoneNumber,
+        fullName: profile?.fullName || currentUser?.fullName,
+      });
       const finalUrl = (typeof uploadRes === 'string' ? uploadRes : (uploadRes as any)?.profileImageUrl) || base64Data;
 
-      await ApiService.updateDevoteeProfile(userId, { profileImageUrl: finalUrl });
+      try {
+        await ApiService.updateDevoteeProfile(userId, { profileImageUrl: finalUrl });
+      } catch {}
 
       setProfile((prev: any) => (prev ? { ...prev, profileImageUrl: finalUrl } : { profileImageUrl: finalUrl } as any));
       if (dkProfile) {
@@ -1940,8 +1945,12 @@ export const ProfileScreen: React.FC<Props> = ({
     ? t('guestModeSubtitle')
     : fullPhone || currentUser?.email || '';
 
-  const photoUri = profile?.profileImageUrl || currentUser?.profileImageUrl;
-  const avatarSource = photoUri ? { uri: photoUri } : DEFAULT_AVATAR;
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
+  const photoUri = resolveProfileImageUrl(profile?.profileImageUrl || currentUser?.profileImageUrl);
+  useEffect(() => {
+    setAvatarLoadError(false);
+  }, [photoUri]);
+  const avatarSource = photoUri && !avatarLoadError ? { uri: photoUri } : DEFAULT_AVATAR;
 
   const handleConfirmLogout = async () => {
     if (loggingOut) return;
@@ -2061,49 +2070,87 @@ export const ProfileScreen: React.FC<Props> = ({
           />
         }
       >
-        {/* Top Profile Summary Card */}
-        <View style={styles.profileSummaryCard}>
-          {/* Circular Avatar with Gold Ornamental Border & Dynamic Change Badge */}
-          <TouchableOpacity
-            style={styles.avatarContainer}
-            activeOpacity={0.85}
-            onPress={handleOpenAvatarModal}
-            disabled={uploadingAvatar}
-          >
-            <View style={styles.avatarBorder}>
-              {uploadingAvatar ? (
-                <View style={[styles.avatarImage, { justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF7E6' }]}>
-                  <ActivityIndicator size="small" color="#DFA62E" />
-                </View>
-              ) : (
-                <Image source={avatarSource} style={styles.avatarImage} resizeMode="cover" />
+        {/* Executive Spiritual Devotee Identity Card */}
+        <LinearGradient
+          colors={['#0F352A', '#184A3C', '#0C2820']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroIdentityCard}
+        >
+          <View style={styles.heroTopRow}>
+            {/* Circular Avatar with Gold Ornamental Border & Dynamic Change Badge */}
+            <TouchableOpacity
+              style={styles.avatarContainer}
+              activeOpacity={0.85}
+              onPress={handleOpenAvatarModal}
+              disabled={uploadingAvatar}
+            >
+              <View style={styles.avatarBorder}>
+                {uploadingAvatar ? (
+                  <View style={[styles.avatarImage, { justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF7E6' }]}>
+                    <ActivityIndicator size="small" color="#DFA62E" />
+                  </View>
+                ) : (
+                  <Image
+                    source={avatarSource}
+                    style={styles.avatarImage}
+                    resizeMode="cover"
+                    onError={() => {
+                      if (photoUri) setAvatarLoadError(true);
+                    }}
+                  />
+                )}
+              </View>
+              <View style={styles.avatarCameraBadge}>
+                <CameraBadgeIcon />
+              </View>
+            </TouchableOpacity>
+
+            {/* User Information */}
+            <View style={styles.profileInfoContainer}>
+              <View style={styles.heroRolePill}>
+                <Text style={styles.heroRolePillText}>
+                  {isDharmaKartha ? '✦ DHARMA KARTHA ✦' : '✦ SARANAM AYYAPPA ✦'}
+                </Text>
+              </View>
+              <Text style={styles.heroDevoteeName} numberOfLines={1}>
+                {displayName}
+              </Text>
+              <Text style={styles.heroDevoteeContact} numberOfLines={1}>
+                {displayPhone}
+              </Text>
+
+              {isGuest && (
+                <TouchableOpacity
+                  style={styles.editProfileBtn}
+                  activeOpacity={0.8}
+                  onPress={onOpenAuth || onOpenEditProfile}
+                >
+                  <PencilIcon />
+                  <Text style={styles.editProfileBtnText}>{t('loginRegister')}</Text>
+                </TouchableOpacity>
               )}
             </View>
-            <View style={styles.avatarCameraBadge}>
-              <CameraBadgeIcon />
-            </View>
-          </TouchableOpacity>
-
-          {/* User Information */}
-          <View style={styles.profileInfoContainer}>
-            <Text style={styles.devoteeName} numberOfLines={1}>
-              {displayName}
-            </Text>
-            <Text style={styles.devoteePhone}>{displayPhone}</Text>
-
-            {/* Login / Register for Guest only (Edit Profile button removed since Row 1 below handles editing) */}
-            {isGuest && (
-              <TouchableOpacity
-                style={styles.editProfileBtn}
-                activeOpacity={0.8}
-                onPress={onOpenAuth || onOpenEditProfile}
-              >
-                <PencilIcon />
-                <Text style={styles.editProfileBtnText}>{t('loginRegister')}</Text>
-              </TouchableOpacity>
-            )}
           </View>
-        </View>
+
+          {/* Subtle Spiritual & Account Quick Strip */}
+          <View style={styles.heroStatsStrip}>
+            <View style={styles.heroStatItem}>
+              <Text style={styles.heroStatLabel}>ACCOUNT</Text>
+              <Text style={styles.heroStatValue}>{isGuest ? 'Guest' : 'Verified'}</Text>
+            </View>
+            <View style={styles.heroStatDivider} />
+            <View style={styles.heroStatItem}>
+              <Text style={styles.heroStatLabel}>LANGUAGE</Text>
+              <Text style={styles.heroStatValue}>{String(currentLanguage || 'en').toUpperCase()}</Text>
+            </View>
+            <View style={styles.heroStatDivider} />
+            <View style={styles.heroStatItem}>
+              <Text style={styles.heroStatLabel}>BLESSING</Text>
+              <Text style={styles.heroStatValue}>Swami Saranam</Text>
+            </View>
+          </View>
+        </LinearGradient>
 
         {/* DHARMA KARTHA SACRED TRUSTEE MANDIR DASHBOARD (Rendered exclusively for Dharma Kartha) */}
         {isDharmaKartha && (
@@ -2193,161 +2240,178 @@ export const ProfileScreen: React.FC<Props> = ({
           </View>
         )}
 
-        {/* 6 PROFILE MENU CARDS (Exact match with reference image) */}
-        {/* 8 PROFILE MENU CARDS IN REQUESTED EXACT ORDER */}
+        {/* GROUPED CORPORATE & SPIRITUAL MENU SECTIONS */}
         <View style={styles.menuListContainer}>
-          {/* 1. Edit Profile */}
-          <TouchableOpacity
-            style={styles.menuCard}
-            activeOpacity={0.8}
-            onPress={onOpenEditProfile}
-          >
-            <View style={styles.menuIconContainer}>
-              <PencilIcon />
-            </View>
-            <View style={styles.menuTextContainer}>
-              <Text style={styles.menuTitle}>{t('editProfile')}</Text>
-              <Text style={styles.menuSubtitle}>Manage sacred personal details</Text>
-            </View>
-            <View style={styles.chevronContainer}>
-              <ChevronRightIcon />
-            </View>
-          </TouchableOpacity>
-
-          {/* 2. My Bookmarks */}
-          <TouchableOpacity
-            style={styles.menuCard}
-            activeOpacity={0.8}
-            onPress={handleOpenBookmarks}
-          >
-            <View style={styles.menuIconContainer}>
-              <MenuBookmarksIcon />
-            </View>
-            <View style={styles.menuTextContainer}>
-              <Text style={styles.menuTitle}>{t('myBookmarks')}</Text>
-              <Text style={styles.menuSubtitle}>{t('myBookmarksSubtitle')}</Text>
-            </View>
-            <View style={styles.chevronContainer}>
-              <ChevronRightIcon />
-            </View>
-          </TouchableOpacity>
-
-          {/* 3. Notifications */}
-          <TouchableOpacity
-            style={styles.menuCard}
-            activeOpacity={0.8}
-            onPress={onOpenNotifications}
-          >
-            <View style={styles.menuIconContainer}>
-              <MenuNotificationsIcon />
-            </View>
-            <View style={styles.menuTextContainer}>
-              <Text style={styles.menuTitle}>{t('notifications')}</Text>
-              <Text style={styles.menuSubtitle}>{t('notificationsSubtitle')}</Text>
-            </View>
-            <View style={styles.chevronContainer}>
-              <ChevronRightIcon />
-            </View>
-          </TouchableOpacity>
-
-          {/* 4. App Language */}
-          <TouchableOpacity
-            style={styles.menuCard}
-            activeOpacity={0.8}
-            onPress={handleOpenLanguageModal}
-          >
-            <View style={styles.menuIconContainer}>
-              <MenuPreferencesIcon />
-            </View>
-            <View style={styles.menuTextContainer}>
-              <Text style={styles.menuTitle}>{t('appPreferences')}</Text>
-              <Text style={styles.menuSubtitle}>{t('appPreferencesSubtitle')}</Text>
-            </View>
-            <View style={styles.chevronContainer}>
-              <ChevronRightIcon />
-            </View>
-          </TouchableOpacity>
-
-          {/* 5. Legal & Policies */}
-          <TouchableOpacity
-            style={styles.menuCard}
-            activeOpacity={0.8}
-            onPress={() => setLegalModalVisible(true)}
-          >
-            <View style={styles.menuIconContainer}>
-              <MenuLegalIcon />
-            </View>
-            <View style={styles.menuTextContainer}>
-              <Text style={styles.menuTitle}>{t('legalPolicies')}</Text>
-              <Text style={styles.menuSubtitle}>{t('legalPoliciesSubtitle')}</Text>
-            </View>
-            <View style={styles.chevronContainer}>
-              <ChevronRightIcon />
-            </View>
-          </TouchableOpacity>
-
-          {/* 6. About */}
-          <TouchableOpacity
-            style={styles.menuCard}
-            activeOpacity={0.8}
-            onPress={onOpenAbout}
-          >
-            <View style={styles.menuIconContainer}>
-              <MenuAboutIcon />
-            </View>
-            <View style={styles.menuTextContainer}>
-              <Text style={styles.menuTitle}>{t('aboutApp')}</Text>
-              <Text style={styles.menuSubtitle}>{APP_VERSION}</Text>
-            </View>
-            <View style={styles.chevronContainer}>
-              <ChevronRightIcon />
-            </View>
-          </TouchableOpacity>
-
-          {/* 7. Delete Account */}
-          {!isGuest && (
+          <Text style={styles.sectionGroupHeader}>ACCOUNT & DEVOTIONAL</Text>
+          <View style={styles.groupedMenuCard}>
+            {/* 1. Edit Profile */}
             <TouchableOpacity
-              style={[styles.menuCard, styles.deleteAccountCard]}
-              activeOpacity={0.8}
-              onPress={() => {
-                setDeleteReason('');
-                setDeleteOtp('');
-                setDeleteError(null);
-                setDeleteSuccess(null);
-                setDeleteStep('REASON');
-                setDeleteModalVisible(true);
-              }}
+              style={styles.groupedMenuRow}
+              activeOpacity={0.75}
+              onPress={onOpenEditProfile}
             >
-              <View style={styles.menuIconContainer}>
-                <MenuDeleteAccountIcon />
+              <View style={[styles.menuIconBadge, { backgroundColor: '#EAF4EF', borderColor: '#C5DFD2' }]}>
+                <PencilIcon />
               </View>
               <View style={styles.menuTextContainer}>
-                <Text style={[styles.menuTitle, { color: '#B71C1C' }]}>{t('deleteAccount')}</Text>
-                <Text style={styles.menuSubtitle}>{t('deleteAccountSubtitle')}</Text>
+                <Text style={styles.menuTitle}>{t('editProfile')}</Text>
+                <Text style={styles.menuSubtitle}>Manage sacred personal details</Text>
               </View>
               <View style={styles.chevronContainer}>
                 <ChevronRightIcon />
               </View>
             </TouchableOpacity>
-          )}
 
-          {/* 8. Logout */}
-          {!isGuest && (
+            <View style={styles.groupedDivider} />
+
+            {/* 2. My Bookmarks */}
             <TouchableOpacity
-              style={styles.menuCard}
-              activeOpacity={0.8}
-              onPress={() => setLogoutModalVisible(true)}
+              style={styles.groupedMenuRow}
+              activeOpacity={0.75}
+              onPress={handleOpenBookmarks}
             >
-              <View style={styles.menuIconContainer}>
-                <MenuLogoutIcon />
+              <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+                <MenuBookmarksIcon />
               </View>
               <View style={styles.menuTextContainer}>
-                <Text style={[styles.menuTitle, { color: '#B71C1C' }]}>{t('logout')}</Text>
+                <Text style={styles.menuTitle}>{t('myBookmarks')}</Text>
+                <Text style={styles.menuSubtitle}>{t('myBookmarksSubtitle')}</Text>
               </View>
               <View style={styles.chevronContainer}>
                 <ChevronRightIcon />
               </View>
             </TouchableOpacity>
+
+            <View style={styles.groupedDivider} />
+
+            {/* 3. Notifications */}
+            <TouchableOpacity
+              style={styles.groupedMenuRow}
+              activeOpacity={0.75}
+              onPress={onOpenNotifications}
+            >
+              <View style={[styles.menuIconBadge, { backgroundColor: '#EAF4EF', borderColor: '#C5DFD2' }]}>
+                <MenuNotificationsIcon />
+              </View>
+              <View style={styles.menuTextContainer}>
+                <Text style={styles.menuTitle}>{t('notifications')}</Text>
+                <Text style={styles.menuSubtitle}>{t('notificationsSubtitle')}</Text>
+              </View>
+              <View style={styles.chevronContainer}>
+                <ChevronRightIcon />
+              </View>
+            </TouchableOpacity>
+
+            <View style={styles.groupedDivider} />
+
+            {/* 4. App Language */}
+            <TouchableOpacity
+              style={styles.groupedMenuRow}
+              activeOpacity={0.75}
+              onPress={handleOpenLanguageModal}
+            >
+              <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+                <MenuPreferencesIcon />
+              </View>
+              <View style={styles.menuTextContainer}>
+                <Text style={styles.menuTitle}>{t('appPreferences')}</Text>
+                <Text style={styles.menuSubtitle}>{t('appPreferencesSubtitle')}</Text>
+              </View>
+              <View style={styles.chevronContainer}>
+                <ChevronRightIcon />
+              </View>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.sectionGroupHeader}>GOVERNANCE & APPLICATION</Text>
+          <View style={styles.groupedMenuCard}>
+            {/* 5. Legal & Policies */}
+            <TouchableOpacity
+              style={styles.groupedMenuRow}
+              activeOpacity={0.75}
+              onPress={() => setLegalModalVisible(true)}
+            >
+              <View style={[styles.menuIconBadge, { backgroundColor: '#EAF4EF', borderColor: '#C5DFD2' }]}>
+                <MenuLegalIcon />
+              </View>
+              <View style={styles.menuTextContainer}>
+                <Text style={styles.menuTitle}>{t('legalPolicies')}</Text>
+                <Text style={styles.menuSubtitle}>{t('legalPoliciesSubtitle')}</Text>
+              </View>
+              <View style={styles.chevronContainer}>
+                <ChevronRightIcon />
+              </View>
+            </TouchableOpacity>
+
+            <View style={styles.groupedDivider} />
+
+            {/* 6. About */}
+            <TouchableOpacity
+              style={styles.groupedMenuRow}
+              activeOpacity={0.75}
+              onPress={onOpenAbout}
+            >
+              <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+                <MenuAboutIcon />
+              </View>
+              <View style={styles.menuTextContainer}>
+                <Text style={styles.menuTitle}>{t('aboutApp')}</Text>
+                <Text style={styles.menuSubtitle}>{APP_VERSION}</Text>
+              </View>
+              <View style={styles.versionBadgePill}>
+                <Text style={styles.versionBadgeText}>v{APP_VERSION}</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+
+          {/* 7 & 8. Account Actions */}
+          {!isGuest && (
+            <>
+              <Text style={styles.sectionGroupHeader}>SESSION & ACCOUNT</Text>
+              <View style={[styles.groupedMenuCard, { borderColor: '#EBC8C8' }]}>
+                <TouchableOpacity
+                  style={styles.groupedMenuRow}
+                  activeOpacity={0.75}
+                  onPress={() => setLogoutModalVisible(true)}
+                >
+                  <View style={[styles.menuIconBadge, { backgroundColor: '#FFF0F0', borderColor: '#F2C4C4' }]}>
+                    <MenuLogoutIcon />
+                  </View>
+                  <View style={styles.menuTextContainer}>
+                    <Text style={[styles.menuTitle, { color: '#9E1B1B' }]}>{t('logout')}</Text>
+                  </View>
+                  <View style={styles.chevronContainer}>
+                    <ChevronRightIcon />
+                  </View>
+                </TouchableOpacity>
+
+                <View style={styles.groupedDivider} />
+
+                <TouchableOpacity
+                  style={styles.groupedMenuRow}
+                  activeOpacity={0.75}
+                  onPress={() => {
+                    setDeleteReason('');
+                    setDeleteOtp('');
+                    setDeleteError(null);
+                    setDeleteSuccess(null);
+                    setDeleteStep('REASON');
+                    setDeleteModalVisible(true);
+                  }}
+                >
+                  <View style={[styles.menuIconBadge, { backgroundColor: '#FFF0F0', borderColor: '#F2C4C4' }]}>
+                    <MenuDeleteAccountIcon />
+                  </View>
+                  <View style={styles.menuTextContainer}>
+                    <Text style={[styles.menuTitle, { color: '#B71C1C' }]}>{t('deleteAccount')}</Text>
+                    <Text style={styles.menuSubtitle}>{t('deleteAccountSubtitle')}</Text>
+                  </View>
+                  <View style={styles.chevronContainer}>
+                    <ChevronRightIcon />
+                  </View>
+                </TouchableOpacity>
+              </View>
+            </>
           )}
         </View>
       </ScrollView>
@@ -2964,7 +3028,7 @@ export const ProfileScreen: React.FC<Props> = ({
                     🛕 Deity: {temple.primaryDeity || 'Lord Ayyappa'} • {temple.city || 'Hyderabad'}, {temple.state || 'Telangana'}
                   </Text>
                   {temple.classification && (
-                    <Text style={{ fontSize: 11.5, color: '#047857', fontWeight: '600', marginBottom: 4 }}>
+                    <Text style={{ fontSize: 12, color: '#047857', fontWeight: '600', marginBottom: 4 }}>
                       Classification: {temple.classification}
                     </Text>
                   )}
@@ -3014,7 +3078,7 @@ export const ProfileScreen: React.FC<Props> = ({
                     Update Temple Details
                   </Text>
                 </View>
-                <Text style={{ fontSize: 11.5, color: '#6B7280', lineHeight: 16 }}>
+                <Text style={{ fontSize: 12, color: '#6B7280', lineHeight: 16 }}>
                   Update sanctum details, administrative contacts, and heritage notes.
                 </Text>
               </View>
@@ -3069,12 +3133,12 @@ export const ProfileScreen: React.FC<Props> = ({
                             <Text style={{ fontSize: 14, fontWeight: '700', color: '#111827' }}>
                               {sel.title}
                             </Text>
-                            <Text style={{ fontSize: 11, color: '#6B7280', marginTop: 1 }} numberOfLines={1}>
+                            <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 1 }} numberOfLines={1}>
                               {sel.desc}
                             </Text>
                           </View>
                         </View>
-                        <Text style={{ fontSize: 11, color: '#047857', fontWeight: 'bold' }}>
+                        <Text style={{ fontSize: 12, color: '#047857', fontWeight: 'bold' }}>
                           {editClassificationOpen ? '▲' : '▼'}
                         </Text>
                       </TouchableOpacity>
@@ -3117,7 +3181,7 @@ export const ProfileScreen: React.FC<Props> = ({
                                       {t.title}
                                     </Text>
                                   </View>
-                                  <Text style={{ fontSize: 11, color: isSelected ? '#065F46' : '#6B7280', marginLeft: 20 }}>
+                                  <Text style={{ fontSize: 12, color: isSelected ? '#065F46' : '#6B7280', marginLeft: 20 }}>
                                     {t.desc}
                                   </Text>
                                 </View>
@@ -3372,7 +3436,7 @@ export const ProfileScreen: React.FC<Props> = ({
             </Text>
 
             <View style={{ backgroundColor: '#FEF2F2', padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#FECACA', marginBottom: 14 }}>
-              <Text style={{ fontSize: 11.5, color: '#991B1B', lineHeight: 16 }}>
+              <Text style={{ fontSize: 12, color: '#991B1B', lineHeight: 16 }}>
                 ⚠️ Notice: This will submit a formal archive request to Super Admin verification and remove it from your active trustee dashboard.
               </Text>
             </View>
@@ -3824,7 +3888,7 @@ export const ProfileScreen: React.FC<Props> = ({
             <ScrollView showsVerticalScrollIndicator={true} contentContainerStyle={{ paddingBottom: 20 }}>
               {/* Select Temple / Shrine (Choose which temple A, B, C... to add this festival to) */}
               <Text style={styles.inputLabel}>Select Temple / Shrine *</Text>
-              <Text style={{ fontSize: 11, color: '#6B7280', marginBottom: 6 }}>
+              <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>
                 Choose which of your registered shrines this festival belongs to:
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
@@ -4025,7 +4089,7 @@ export const ProfileScreen: React.FC<Props> = ({
                     Register a Holy Mandir
                   </Text>
                 </View>
-                <Text style={{ fontSize: 11.5, color: '#6B7280', lineHeight: 16 }}>
+                <Text style={{ fontSize: 12, color: '#6B7280', lineHeight: 16 }}>
                   Submit temple details, sanctum heritage, and contact information for Super Admin verification and inclusion in the Saranam Ayyappa sacred directory.
                 </Text>
               </View>
@@ -4085,12 +4149,12 @@ export const ProfileScreen: React.FC<Props> = ({
                             <Text style={{ fontSize: 14, fontWeight: '700', color: '#111827' }}>
                               {sel.title}
                             </Text>
-                            <Text style={{ fontSize: 11, color: '#6B7280', marginTop: 1 }} numberOfLines={1}>
+                            <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 1 }} numberOfLines={1}>
                               {sel.desc}
                             </Text>
                           </View>
                         </View>
-                        <Text style={{ fontSize: 11, color: '#047857', fontWeight: 'bold' }}>
+                        <Text style={{ fontSize: 12, color: '#047857', fontWeight: 'bold' }}>
                           {newClassificationOpen ? '▲' : '▼'}
                         </Text>
                       </TouchableOpacity>
@@ -4133,7 +4197,7 @@ export const ProfileScreen: React.FC<Props> = ({
                                       {t.title}
                                     </Text>
                                   </View>
-                                  <Text style={{ fontSize: 11, color: isSelected ? '#065F46' : '#6B7280', marginLeft: 20 }}>
+                                  <Text style={{ fontSize: 12, color: isSelected ? '#065F46' : '#6B7280', marginLeft: 20 }}>
                                     {t.desc}
                                   </Text>
                                 </View>
@@ -4380,27 +4444,35 @@ export const ProfileScreen: React.FC<Props> = ({
           onPress={() => setAvatarModalOpen(false)}
         >
           <View style={styles.bottomSheetCard}>
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetHeaderTitle}>Change Profile Logo</Text>
+            <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 2 }}>
+              <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: '#D8D1C5' }} />
+            </View>
+            <View style={[styles.sheetHeader, { paddingVertical: 12, paddingHorizontal: 18 }]}>
+              <Text style={[styles.sheetHeaderTitle, { fontSize: 15, fontWeight: '700' }]}>Profile Photo</Text>
               <TouchableOpacity
                 onPress={() => setAvatarModalOpen(false)}
                 style={styles.closeBtn}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
                 <CloseIcon />
               </TouchableOpacity>
             </View>
 
-            <View style={{ paddingHorizontal: 20, paddingVertical: 16 }}>
+            <View style={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 22 }}>
               <TouchableOpacity
                 style={styles.avatarOptionRow}
                 onPress={handleCaptureAvatarCamera}
+                activeOpacity={0.7}
               >
-                <View style={[styles.avatarOptionIconBox, { backgroundColor: '#FFF3E0' }]}>
-                  <CameraBadgeIcon />
+                <View style={styles.avatarOptionIconBox}>
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" stroke="#143B30" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                    <Circle cx={12} cy={13} r={4} stroke="#143B30" strokeWidth={1.8} />
+                  </Svg>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.avatarOptionTitle}>Take Photo with Camera</Text>
-                  <Text style={styles.avatarOptionSubtitle}>Capture a new devotional profile photo</Text>
+                  <Text style={styles.avatarOptionTitle}>Take Photo</Text>
+                  <Text style={styles.avatarOptionSubtitle}>Use camera to capture a new photo</Text>
                 </View>
                 <ChevronRightIcon />
               </TouchableOpacity>
@@ -4408,19 +4480,25 @@ export const ProfileScreen: React.FC<Props> = ({
               <TouchableOpacity
                 style={styles.avatarOptionRow}
                 onPress={handlePickAvatarGallery}
+                activeOpacity={0.7}
               >
-                <View style={[styles.avatarOptionIconBox, { backgroundColor: '#E8F5E9' }]}>
-                  <Text style={{ fontSize: 18 }}>🖼️</Text>
+                <View style={styles.avatarOptionIconBox}>
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Rect x={3} y={3} width={18} height={18} rx={2.5} stroke="#143B30" strokeWidth={1.8} />
+                    <Circle cx={8.5} cy={8.5} r={1.5} fill="#143B30" />
+                    <Path d="M21 15l-5-5L5 21" stroke="#143B30" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                  </Svg>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.avatarOptionTitle}>Choose from Gallery</Text>
-                  <Text style={styles.avatarOptionSubtitle}>Select an existing image from your device</Text>
+                  <Text style={styles.avatarOptionSubtitle}>Select a photo from your device</Text>
                 </View>
                 <ChevronRightIcon />
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={[styles.avatarOptionRow, { borderBottomWidth: 0 }]}
+                activeOpacity={0.7}
                 onPress={async () => {
                   setAvatarModalOpen(false);
                   const userId = currentUser?.id ? Number(currentUser.id) : (profile?.id ? Number(profile.id) : null);
@@ -4429,16 +4507,19 @@ export const ProfileScreen: React.FC<Props> = ({
                     await ApiService.updateDevoteeProfile(userId, { profileImageUrl: null });
                     setProfile((prev: any) => prev ? { ...prev, profileImageUrl: null } : null);
                     await StorageService.setStoredUser({ ...(currentUser || {}), profileImageUrl: null });
-                    showAlert('Default Logo Restored 🙏', 'Restored default devotional emblem.', undefined, 'success');
+                    showAlert('Default Photo Restored', 'Your profile photo has been reset.', undefined, 'success');
                   } catch { }
                 }}
               >
-                <View style={[styles.avatarOptionIconBox, { backgroundColor: '#F3E5F5' }]}>
-                  <Text style={{ fontSize: 18 }}>🕉️</Text>
+                <View style={styles.avatarOptionIconBox}>
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Path d="M3 12a9 9 0 1 0 3-6.7L3 8" stroke="#143B30" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                    <Path d="M3 3v5h5" stroke="#143B30" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                  </Svg>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.avatarOptionTitle}>Use Default Devotional Emblem</Text>
-                  <Text style={styles.avatarOptionSubtitle}>Reset to traditional sacred emblem</Text>
+                  <Text style={styles.avatarOptionTitle}>Reset to Default</Text>
+                  <Text style={styles.avatarOptionSubtitle}>Restore default profile avatar</Text>
                 </View>
                 <ChevronRightIcon />
               </TouchableOpacity>
@@ -4469,8 +4550,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#0C251E',
   },
   headerContainer: {
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 12 : 12,
-    paddingBottom: 16,
+    paddingTop: Platform.OS === 'android' ? 8 : 12,
+    paddingBottom: 12,
     position: 'relative',
     overflow: 'hidden',
   },
@@ -4512,11 +4593,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 21,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#FFFDF8',
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    letterSpacing: 0.5,
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    letterSpacing: 0.4,
   },
   goldSeparator: {
     height: 2.5,
@@ -4533,6 +4614,137 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     paddingHorizontal: 16,
     paddingBottom: 36,
+  },
+
+  // Executive Spiritual Hero Identity Card
+  heroIdentityCard: {
+    borderRadius: 18,
+    borderWidth: 1.4,
+    borderColor: '#DFA62E',
+    padding: 16,
+    marginBottom: 18,
+    shadowColor: '#071914',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  heroRolePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(223, 166, 46, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 207, 120, 0.55)',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginBottom: 5,
+  },
+  heroRolePillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#F5CF78',
+    letterSpacing: 0.6,
+  },
+  heroDevoteeName: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFDF8',
+    marginBottom: 2,
+    letterSpacing: 0.2,
+  },
+  heroDevoteeContact: {
+    fontSize: 12.5,
+    color: '#D5E5DE',
+    fontWeight: '500',
+  },
+  heroStatsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(223, 166, 46, 0.28)',
+  },
+  heroStatItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  heroStatLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#A8C6BB',
+    letterSpacing: 0.7,
+    marginBottom: 2,
+  },
+  heroStatValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#F8DC91',
+  },
+  heroStatDivider: {
+    width: 1,
+    height: 22,
+    backgroundColor: 'rgba(223, 166, 46, 0.28)',
+  },
+  sectionGroupHeader: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#5C746B',
+    letterSpacing: 0.9,
+    marginBottom: 8,
+    marginTop: 4,
+    paddingHorizontal: 4,
+  },
+  groupedMenuCard: {
+    backgroundColor: '#FFFDF8',
+    borderRadius: 16,
+    borderWidth: 1.2,
+    borderColor: '#E6D2A6',
+    marginBottom: 16,
+    overflow: 'hidden',
+    shadowColor: '#173D32',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 5,
+    elevation: 2,
+  },
+  groupedMenuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+  },
+  groupedDivider: {
+    height: 1,
+    backgroundColor: '#F2E7CE',
+    marginLeft: 64,
+  },
+  menuIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  versionBadgePill: {
+    backgroundColor: '#EAF4EF',
+    borderWidth: 1,
+    borderColor: '#C5DFD2',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  versionBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#173D32',
   },
 
   // Profile Summary Card
@@ -4567,27 +4779,29 @@ const styles = StyleSheet.create({
   avatarOptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0E8DC',
-    gap: 14,
+    borderBottomColor: '#EFE9DE',
+    gap: 12,
   },
   avatarOptionIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#F3EDE2',
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarOptionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     color: '#0C251E',
   },
   avatarOptionSubtitle: {
     fontSize: 12,
-    color: '#777',
-    marginTop: 2,
+    fontWeight: '400',
+    color: '#6B7280',
+    marginTop: 1,
   },
   avatarBorder: {
     width: 74,
@@ -4613,14 +4827,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   devoteeName: {
-    fontSize: 19,
+    fontSize: 16.5,
     fontWeight: '700',
     color: '#0C251E',
-    marginBottom: 3,
-    letterSpacing: 0.3,
+    marginBottom: 2,
+    letterSpacing: 0.2,
   },
   devoteePhone: {
-    fontSize: 13.5,
+    fontSize: 12.5,
     color: '#345147',
     marginBottom: 8,
     fontWeight: '500',
@@ -4676,7 +4890,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   devoteeDetailsHeaderTitle: {
-    fontSize: 15.5,
+    fontSize: 16,
     fontWeight: '700',
     color: '#0C251E',
     letterSpacing: 0.2,
@@ -4705,9 +4919,9 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   devoteeGridLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#7D6D60',
-    fontWeight: '500',
+    fontWeight: '700',
     marginBottom: 2,
   },
   devoteeGridValue: {
@@ -4746,25 +4960,29 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   menuTitle: {
-    fontSize: 16,
+    fontSize: 15.5,
+    lineHeight: 20,
     fontWeight: '700',
     color: '#0C251E',
     marginBottom: 2,
   },
   menuTitleLogout: {
-    fontSize: 16,
+    fontSize: 15.5,
+    lineHeight: 20,
     fontWeight: '700',
     color: '#C62828',
   },
   menuTitleDelete: {
-    fontSize: 16,
+    fontSize: 15.5,
+    lineHeight: 20,
     fontWeight: '700',
     color: '#B71C1C',
   },
   menuSubtitle: {
     fontSize: 12.5,
+    fontWeight: '600',
     color: '#345147',
-    lineHeight: 16,
+    lineHeight: 17,
   },
   chevronContainer: {
     marginLeft: 8,
@@ -4836,17 +5054,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoutCardTitle: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '700',
     color: '#0C251E',
     fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
     marginBottom: 2,
   },
   logoutCardDesc: {
-    fontSize: 14,
+    fontSize: 13.5,
+    fontWeight: '700',
     color: '#112620',
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: 25,
     marginTop: 4,
     marginBottom: 22,
     paddingHorizontal: 8,
@@ -4926,8 +5145,8 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E8CD9C',
   },
   sheetHeaderTitle: {
-    fontSize: 18.5,
-    fontWeight: '700',
+    fontSize: 22.5,
+    fontWeight: '800',
     color: '#0C251E',
   },
   closeBtn: {
@@ -4963,7 +5182,7 @@ const styles = StyleSheet.create({
   },
   bookmarkFilterTabText: {
     fontSize: 12.5,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#5C4A33',
   },
   bookmarkFilterTabTextActive: {
@@ -4975,17 +5194,18 @@ const styles = StyleSheet.create({
     paddingVertical: 36,
   },
   emptyBookmarksTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#0C251E',
     marginTop: 12,
     marginBottom: 6,
   },
   emptyBookmarksSubtitle: {
-    fontSize: 13,
+    fontSize: 17,
+    fontWeight: '700',
     color: '#215344',
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 24,
     paddingHorizontal: 16,
   },
   bookmarkItemCard: {
@@ -5008,18 +5228,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   bookmarkCategoryBadgeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.3,
   },
   bookmarkItemTitle: {
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '700',
     color: '#0C251E',
     marginBottom: 2,
   },
   bookmarkItemSubtitle: {
     fontSize: 12.5,
+    fontWeight: '600',
     color: '#215344',
   },
   bookmarkRemoveBtn: {
@@ -5031,8 +5252,8 @@ const styles = StyleSheet.create({
 
   // Preferences
   preferenceSectionHeading: {
-    fontSize: 14.5,
-    fontWeight: '700',
+    fontSize: 18.5,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 10,
     marginTop: 4,
@@ -5058,7 +5279,7 @@ const styles = StyleSheet.create({
   },
   languagePillText: {
     fontSize: 13.5,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#0C251E',
   },
   languagePillTextActive: {
@@ -5093,13 +5314,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   legalTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 2,
   },
   legalSubtitle: {
-    fontSize: 12.5,
+    fontSize: 16.5,
+    fontWeight: '700',
     color: '#215344',
   },
 
@@ -5113,15 +5335,16 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   deleteWarningTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#B71C1C',
     marginBottom: 4,
   },
   deleteWarningDesc: {
-    fontSize: 12.5,
+    fontSize: 16.5,
+    fontWeight: '700',
     color: '#112620',
-    lineHeight: 18,
+    lineHeight: 23,
   },
   deleteErrorBox: {
     backgroundColor: '#FFEBEE',
@@ -5152,7 +5375,7 @@ const styles = StyleSheet.create({
   },
   deleteInputLabel: {
     fontSize: 13.5,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#0C251E',
     marginBottom: 6,
   },
@@ -5183,7 +5406,7 @@ const styles = StyleSheet.create({
   phoneVerificationLabel: {
     fontSize: 13,
     color: '#215344',
-    fontWeight: '500',
+    fontWeight: '700',
   },
   phoneVerificationValue: {
     fontSize: 14,
@@ -5208,8 +5431,8 @@ const styles = StyleSheet.create({
     color: '#FFFDF8',
   },
   deleteOtpHeading: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#0C251E',
     textAlign: 'center',
     marginBottom: 4,
@@ -5266,6 +5489,7 @@ const styles = StyleSheet.create({
   },
   deleteBackBtnText: {
     fontSize: 13,
+    fontWeight: '700',
     color: '#215344',
     textDecorationLine: 'underline',
   },
@@ -5280,7 +5504,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   roleBadgeCustomerText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#2E7D32',
     letterSpacing: 0.5,
@@ -5294,7 +5518,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   roleBadgeDkText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#8A5A00',
     letterSpacing: 0.5,
@@ -5311,8 +5535,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   roleSwitchBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     color: '#D4AF37',
   },
 
@@ -5350,12 +5574,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   dkMandirTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#0C251E',
   },
   dkMandirSubtitle: {
-    fontSize: 12,
+    fontSize: 16,
+    fontWeight: '700',
     color: '#607D8B',
     marginTop: 2,
   },
@@ -5366,7 +5591,7 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: 8,
     marginBottom: 12,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   dkKpiGrid: {
     flexDirection: 'row',
@@ -5391,8 +5616,8 @@ const styles = StyleSheet.create({
     color: '#0C251E',
   },
   dkKpiLabel: {
-    fontSize: 10.5,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     color: '#655B49',
     marginTop: 4,
     textAlign: 'center',
@@ -5450,8 +5675,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFDF9',
   },
   dkModalHeaderTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 21,
+    fontWeight: '800',
     color: '#0C251E',
   },
   dkModalBody: {
@@ -5467,12 +5692,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   dkItemTitle: {
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '700',
     color: '#0C251E',
   },
   dkItemSubtitle: {
     fontSize: 12.5,
+    fontWeight: '600',
     color: '#795548',
     marginTop: 3,
   },
@@ -5480,7 +5706,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#5D6D7E',
     marginTop: 4,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   dkStatusBadge: {
     alignSelf: 'flex-start',
@@ -5491,7 +5717,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   dkStatusBadgeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#2E7D32',
   },
@@ -5501,16 +5727,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dkEmptyStateTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 6,
   },
   dkEmptyStateDesc: {
-    fontSize: 13,
+    fontSize: 17,
+    fontWeight: '700',
     color: '#7F8C8D',
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 24,
   },
   dkAddSmallBtn: {
     flexDirection: 'row',
@@ -5523,7 +5750,7 @@ const styles = StyleSheet.create({
   },
   dkAddSmallBtnText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   dkGalleryThumb: {
@@ -5533,8 +5760,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#E0E0E0',
   },
   dkGalleryCaption: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
     color: '#0C251E',
     marginTop: 8,
   },
@@ -5551,15 +5778,15 @@ const styles = StyleSheet.create({
     maxHeight: '85%',
   },
   dkAddModalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 16,
     textAlign: 'center',
   },
   inputLabel: {
     fontSize: 12.5,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#0C251E',
     marginBottom: 6,
     marginTop: 10,
@@ -5622,15 +5849,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   mandirSectionTitle: {
-    fontSize: 14.5,
+    fontSize: 18.5,
     fontWeight: '800',
     color: '#0B3D2B',
   },
   inputHelperText: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#6B7280',
     marginBottom: 10,
-    lineHeight: 15,
+    lineHeight: 17,
   },
   mandirTypeCard: {
     backgroundColor: '#FFFFFF',
@@ -5644,17 +5871,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0FDF4',
   },
   mandirTypeTitle: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '800',
     color: '#1F2937',
   },
   mandirTypeTitleSelected: {
     color: '#047857',
   },
   mandirTypeDesc: {
-    fontSize: 11,
+    fontSize: 15,
+    fontWeight: '700',
     color: '#6B7280',
-    lineHeight: 14,
+    lineHeight: 21,
   },
   deityChip: {
     backgroundColor: '#FFFFFF',
@@ -5757,8 +5985,8 @@ const styles = StyleSheet.create({
     borderColor: '#EBDCB9',
   },
   dharmaPortalTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
+    fontSize: 18.5,
+    fontWeight: '800',
     color: '#0C251E',
   },
   dharmaPortalBadge: {
@@ -5770,16 +5998,17 @@ const styles = StyleSheet.create({
     borderColor: '#DFA62E',
   },
   dharmaPortalBadgeText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#B37812',
     letterSpacing: 0.5,
   },
   dharmaPortalSubtitle: {
-    fontSize: 11.5,
+    fontSize: 15.5,
+    fontWeight: '700',
     color: '#65776F',
     marginTop: 2,
-    lineHeight: 15,
+    lineHeight: 22,
   },
   dharmaPortalChevron: {
     fontSize: 22,

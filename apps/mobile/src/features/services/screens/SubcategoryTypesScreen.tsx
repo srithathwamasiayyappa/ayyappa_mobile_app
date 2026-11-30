@@ -247,7 +247,7 @@ export const SubcategoryTypesScreen: React.FC<Props> = ({
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent />
+      <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent={false} />
 
       {/* ── 1. SACRED HEADER ── */}
       <SacredHeader title={headerInfo.title} onBack={onBack} />
@@ -359,8 +359,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   headerTitle: {
-    fontSize: 16,
-    fontFamily: 'Poppins-Bold',
+    fontSize: 20,
+    fontWeight: '800',
+    fontFamily: 'Poppins-ExtraBold',
     color: '#FFE49E',
     textAlign: 'center',
     letterSpacing: 0.3,
@@ -419,16 +420,17 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
     fontSize: 15.5,
+    lineHeight: 21,
     fontWeight: '700',
     color: '#0C251E',
     marginBottom: 4,
     letterSpacing: 0.2,
   },
   cardDescription: {
-    fontSize: 12,
+    fontSize: 12.5,
     color: '#6B4B3D',
-    lineHeight: 16,
-    fontWeight: '500',
+    lineHeight: 17,
+    fontWeight: '600',
   },
   playIconContainer: {
     width: 28,
@@ -445,7 +447,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 13,
-    fontFamily: 'Poppins-Medium',
+    fontFamily: 'Poppins-SemiBold',
     color: '#8A6D3B',
   },
   emptyContainer: {
@@ -454,7 +456,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
-    fontFamily: 'Poppins-Medium',
+    fontFamily: 'Poppins-SemiBold',
     color: '#777',
   },
 });

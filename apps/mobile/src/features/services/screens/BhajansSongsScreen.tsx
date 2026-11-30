@@ -18,6 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect, Polygon, Line, Ellipse } from 'react-native-svg';
 import { SupportedLanguage } from '../../../types';
 import { StorageService } from '../../../services/storageService';
+import { SacredReadingFrame, SacredLotusDivider } from '../../../components/common/SacredReadingFrame';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -760,9 +761,20 @@ export const BhajansSongsScreen: React.FC<Props> = ({
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.lyricsScroll} showsVerticalScrollIndicator={false}>
-              <Text style={styles.lyricsBodyText}>{activeTrack?.lyricsSnippet}</Text>
-            </ScrollView>
+            <View style={{ height: 420 }}>
+              <SacredReadingFrame fixed>
+                <ScrollView
+                  style={styles.lyricsScroll}
+                  contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 8 }}
+                  showsVerticalScrollIndicator={false}
+                >
+                  <SacredLotusDivider />
+                  <Text style={[styles.lyricsBodyText, { textAlign: 'center', color: '#2A180B' }]}>
+                    {activeTrack?.lyricsSnippet}
+                  </Text>
+                </ScrollView>
+              </SacredReadingFrame>
+            </View>
 
             <TouchableOpacity
               style={styles.modalDismissButton}
@@ -818,9 +830,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 22,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 26,
+    fontWeight: '800',
     color: '#FFFDF8',
     letterSpacing: 0.5,
     textAlign: 'center',
@@ -898,7 +910,7 @@ const styles = StyleSheet.create({
   tabTextInactive: {
     color: '#0C251E',
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   tabDivider: {
     width: 1,
@@ -956,16 +968,16 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   cardTitle: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 16,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 20,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 4,
   },
   cardSubtitle: {
-    fontSize: 13,
+    fontSize: 17,
     color: '#6A4E46',
-    fontWeight: '500',
+    fontWeight: '700',
   },
   playButton: {
     width: 44,
@@ -1052,12 +1064,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   miniTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#FFFDF8',
   },
   miniDuration: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#FFD700',
     marginTop: 2,
   },
@@ -1116,8 +1128,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   modalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 21,
+    fontWeight: '800',
     color: '#173D32',
     flex: 1,
   },
@@ -1139,10 +1151,10 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   lyricsBodyText: {
-    fontSize: 15,
-    lineHeight: 26,
+    fontSize: 19,
+    lineHeight: 30,
     color: '#0C251E',
-    fontWeight: '500',
+    fontWeight: '700',
     textAlign: 'center',
   },
   modalDismissButton: {

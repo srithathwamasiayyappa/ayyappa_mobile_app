@@ -126,7 +126,7 @@ export const FeaturedTemplesSection: React.FC<Props> = ({
           activeOpacity={0.75}
           onPress={() => onOpenDetail?.('temples', 'Temples in India')}
         >
-          <Text style={styles.viewAllText}>{t.viewAll}</Text>
+          <Text style={styles.viewAllText}>View All  →</Text>
         </TouchableOpacity>
       </View>
 
@@ -231,28 +231,34 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   sectionTitle: {
-    fontSize: 15.5,
+    fontSize: 16.5,
+    lineHeight: 22,
     fontWeight: '800',
     color: '#0D382B',
+    flexShrink: 1,
+    includeFontPadding: true,
     fontFamily: Platform.select({
-      ios: 'Georgia',
-      android: 'serif',
-      default: 'serif',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
+      default: 'Poppins_800ExtraBold',
     }),
   },
   viewAllText: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
     color: '#0D382B',
   },
   subtitleText: {
-    fontSize: 10.5,
+    fontSize: 12.5,
+    lineHeight: 17,
+    fontWeight: '700',
     color: '#666055',
     paddingHorizontal: HORIZONTAL_PADDING,
     marginBottom: 8,
+    includeFontPadding: true,
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       default: 'System',
     }),
   },
@@ -286,16 +292,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5EBD7',
   },
   cardContent: {
-    paddingHorizontal: 5,
-    paddingVertical: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
   },
   templeName: {
-    fontSize: 10.5,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
     color: '#0D382B',
-    lineHeight: 13,
-    minHeight: 26,
+    lineHeight: 16,
+    minHeight: 32,
     marginBottom: 3,
+    includeFontPadding: true,
   },
   locationRow: {
     flexDirection: 'row',
@@ -303,7 +310,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   locationText: {
-    fontSize: 8.5,
+    fontSize: 10.5,
+    fontWeight: '700',
+    lineHeight: 14,
     color: '#666055',
     flex: 1,
   },
@@ -341,8 +350,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#5A4A3A',
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-SemiBold',
+      android: 'Poppins_600SemiBold',
       default: 'System',
     }),
   },
@@ -351,8 +360,8 @@ const styles = StyleSheet.create({
     color: '#B00020',
     textAlign: 'center',
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-SemiBold',
+      android: 'Poppins_600SemiBold',
       default: 'System',
     }),
   },
@@ -366,6 +375,6 @@ const styles = StyleSheet.create({
   retryButtonText: {
     color: '#FFFDF8',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

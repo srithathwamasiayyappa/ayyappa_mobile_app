@@ -519,16 +519,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   headerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 21,
+    fontWeight: '800',
     color: '#FFFDF8',
     letterSpacing: 0.3,
   },
   headerSubtitle: {
-    fontSize: 11,
+    fontSize: 15,
     color: '#F4C451',
     marginTop: 2,
-    fontWeight: '500',
+    fontWeight: '700',
   },
   headerYearBadge: {
     paddingHorizontal: 10,
@@ -588,7 +588,7 @@ const styles = StyleSheet.create({
   },
   yearLabelText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#003D2E',
     marginRight: 8,
   },
@@ -687,7 +687,7 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '800',
     color: '#FFFFFF',
-    lineHeight: 26,
+    lineHeight: 31,
   },
   dateMonthText: {
     fontSize: 12,
@@ -697,7 +697,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   dateYearText: {
-    fontSize: 10,
+    fontSize: 12,
     color: 'rgba(255, 255, 255, 0.75)',
     marginTop: 2,
   },
@@ -724,7 +724,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(183, 120, 22, 0.15)',
   },
   categoryBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     textTransform: 'uppercase',
   },
@@ -745,15 +745,16 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   weekdayText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#8A6D3B',
     marginBottom: 4,
   },
   descriptionText: {
-    fontSize: 12,
+    fontSize: 16,
+    fontWeight: '700',
     color: '#4B5E56',
-    lineHeight: 17,
+    lineHeight: 23,
   },
   loadingContainer: {
     flex: 1,
@@ -778,7 +779,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   emptyTitle: {
-    fontSize: 14,
+    fontSize: 18,
+    fontWeight: '800',
     color: '#55665E',
     textAlign: 'center',
     marginBottom: 16,

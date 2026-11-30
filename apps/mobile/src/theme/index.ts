@@ -6,7 +6,7 @@ import { Platform, TextStyle } from 'react-native';
  * ============================================================================
  * Central Theme System:
  * - Color Palette: Sacred Pearl Green (#173D32, #0C251E, #215344, #2E7561)
- * - Typography: Poppins Bold for Titles, Poppins Regular for Descriptions & Info
+ * - Typography: Poppins Bold for Titles, Poppins SemiBold for Descriptions & Info
  * ============================================================================
  */
 
@@ -123,28 +123,28 @@ export const THEME_FONTS = {
     default: 'Poppins_500Medium',
   }),
 
-  // Description & Information Font: Poppins Regular (400)
+  // Description & Information Font: Poppins Bold (700)
   descFont: Platform.select({
-    ios: 'Poppins-Regular',
-    android: 'Poppins_400Regular',
+    ios: 'Poppins-Bold',
+    android: 'Poppins_700Bold',
     web: 'Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif',
-    default: 'Poppins_400Regular',
+    default: 'Poppins_700Bold',
   }),
 
   // Main font family used across the app
   fontFamily: Platform.select({
-    ios: 'Poppins-Regular',
-    android: 'Poppins_400Regular',
+    ios: 'Poppins-Bold',
+    android: 'Poppins_700Bold',
     web: 'Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif',
-    default: 'Poppins_400Regular',
+    default: 'Poppins_700Bold',
   }),
 
   // Font family specifically for devotional & information texts
   sacredFontFamily: Platform.select({
-    ios: 'Poppins-Regular',
-    android: 'Poppins_400Regular',
+    ios: 'Poppins-Bold',
+    android: 'Poppins_700Bold',
     web: 'Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif',
-    default: 'Poppins_400Regular',
+    default: 'Poppins_700Bold',
   }),
 
   // Font weights
@@ -162,11 +162,11 @@ export const THEME_FONTS = {
     xs: 11,
     sm: 12,
     base: 14,
-    md: 16,
-    lg: 18,
-    xl: 20,
-    xxl: 24,
-    xxxl: 28,
+    md: 15.5,
+    lg: 17,
+    xl: 19,
+    xxl: 22,
+    xxxl: 26,
   },
 };
 
@@ -208,7 +208,7 @@ export const TYPOGRAPHY: Record<string, TextStyle> = {
   subtitle: {
     fontFamily: THEME_FONTS.descFont,
     fontSize: THEME_FONTS.sizes.sm,
-    fontWeight: '400',
+    fontWeight: '700',
     color: THEME_COLORS.textSecondary,
   },
 
@@ -216,27 +216,27 @@ export const TYPOGRAPHY: Record<string, TextStyle> = {
   body: {
     fontFamily: THEME_FONTS.descFont,
     fontSize: THEME_FONTS.sizes.base,
-    fontWeight: '400',
+    fontWeight: '700',
     color: THEME_COLORS.textPrimary,
-    lineHeight: 22,
+    lineHeight: 20,
   },
 
   // Description text
   description: {
     fontFamily: THEME_FONTS.descFont,
     fontSize: THEME_FONTS.sizes.base,
-    fontWeight: '400',
+    fontWeight: '700',
     color: THEME_COLORS.textSecondary,
-    lineHeight: 20,
+    lineHeight: 19,
   },
 
   // Information text
   information: {
     fontFamily: THEME_FONTS.descFont,
     fontSize: THEME_FONTS.sizes.sm,
-    fontWeight: '400',
+    fontWeight: '700',
     color: THEME_COLORS.textSecondary,
-    lineHeight: 18,
+    lineHeight: 17,
   },
 
   // Bold Body content
@@ -260,7 +260,7 @@ export const TYPOGRAPHY: Record<string, TextStyle> = {
   caption: {
     fontFamily: THEME_FONTS.descFont,
     fontSize: THEME_FONTS.sizes.xs,
-    fontWeight: '400',
+    fontWeight: '600',
     color: THEME_COLORS.textMuted,
   },
 };

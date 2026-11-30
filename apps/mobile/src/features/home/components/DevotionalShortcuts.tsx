@@ -63,7 +63,7 @@ const SHORTCUT_TRANSLATIONS: Record<
     stotras: 'Divine Stotras',
     slokas: 'Daily Slokas',
     bhajans: 'Bhajans & Songs',
-    darshan: 'Live Darshan',
+    darshan: 'Events',
     festivals: 'Temple Festivals',
     annadanam: 'Annadanam Seva',
   },
@@ -268,10 +268,19 @@ export const DevotionalShortcuts: React.FC<Props> = ({
     }
   }, [propServices]);
 
-  // Display top 6 devotional shortcuts from database in 3x2 grid
+  // Display top 6 unique devotional shortcuts from database in 3x2 grid
   const displayItems = useMemo(() => {
-    const list = dbServices.slice(0, 6);
-    return list.map((item) => resolveCardData(item, t, language, onOpenDetail, onOpenPanchangam));
+    const seenTitles = new Set<string>();
+    const uniqueCards: ReturnType<typeof resolveCardData>[] = [];
+    for (const item of dbServices) {
+      const card = resolveCardData(item, t, language, onOpenDetail, onOpenPanchangam);
+      const normTitle = (card.title || '').trim().toLowerCase();
+      if (!normTitle || seenTitles.has(normTitle)) continue;
+      seenTitles.add(normTitle);
+      uniqueCards.push(card);
+      if (uniqueCards.length >= 6) break;
+    }
+    return uniqueCards;
   }, [dbServices, t, language, onOpenDetail, onOpenPanchangam]);
 
   // Group into rows of 2 cards
@@ -338,9 +347,9 @@ export const DevotionalShortcuts: React.FC<Props> = ({
           style={styles.viewAllPill}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           accessibilityRole="button"
-          accessibilityLabel={t.viewAll}
+          accessibilityLabel="View All"
         >
-          <Text style={styles.viewAllText}>{t.viewAll}</Text>
+          <Text style={styles.viewAllText}>View All  →</Text>
         </TouchableOpacity>
       </View>
 
@@ -386,14 +395,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sectionTitle: {
-    fontSize: 15,
+    fontSize: 16.5,
+    lineHeight: 22,
     fontWeight: '800',
     color: '#0D382B',
     letterSpacing: 0.1,
+    flexShrink: 1,
     fontFamily: Platform.select({
-      ios: 'Georgia',
-      android: 'serif',
-      default: 'serif',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
+      default: 'Poppins_800ExtraBold',
     }),
   },
   viewAllPill: {
@@ -402,8 +413,8 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   viewAllText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 13.5,
+    fontWeight: '800',
     color: '#0D382B',
   },
   row: {
@@ -426,7 +437,7 @@ const styles = StyleSheet.create({
     }),
   },
   cardGradient: {
-    height: 58,
+    minHeight: 58,
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 16,
@@ -450,13 +461,14 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#0A271E',
     lineHeight: 16,
     letterSpacing: 0.1,
+    includeFontPadding: true,
     fontFamily: Platform.select({
-      ios: 'Poppins-SemiBold',
-      android: 'Poppins_600SemiBold',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       default: 'System',
     }),
   },

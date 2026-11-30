@@ -175,7 +175,7 @@ export const ChooseDeityScreen: React.FC<ChooseDeityScreenProps> = ({
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent />
+      <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent={false} />
 
       {/* =========================================================
           1. SACRED GREEN HEADER WITH CORNER FILIGREE
@@ -387,13 +387,13 @@ const styles = StyleSheet.create({
   },
   headerTitleText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
     color: '#FFF8EB',
     letterSpacing: 0.3,
   },
@@ -427,10 +427,10 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     padding: 0,
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-SemiBold',
+      android: 'Poppins_600SemiBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_600SemiBold',
     }),
   },
   searchSpinner: {
@@ -503,11 +503,12 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontFamily: Platform.select({
-      ios: 'Georgia',
-      android: 'serif',
-      default: 'serif',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
+      default: 'Poppins_700Bold',
     }),
     fontSize: 15.5,
+    lineHeight: 21,
     fontWeight: '700',
     color: '#0C251E',
     letterSpacing: 0.2,
@@ -520,16 +521,18 @@ const styles = StyleSheet.create({
   },
   selectedBadgeText: {
     color: '#FFD54F',
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '600',
   },
   cardSubtitle: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-SemiBold',
+      android: 'Poppins_600SemiBold',
       default: 'System',
     }),
-    fontSize: 12,
+    fontSize: 12.5,
+    lineHeight: 17,
+    fontWeight: '600',
     color: '#6E6152',
     marginTop: 2,
   },
@@ -552,13 +555,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   errorTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 4,
   },
   errorSubtitle: {
-    fontSize: 13,
+    fontSize: 17,
+    fontWeight: '700',
     color: '#6E6152',
     textAlign: 'center',
     marginBottom: 16,
@@ -579,8 +583,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   emptyTitle: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 19,
+    fontWeight: '800',
     color: '#6E6152',
     textAlign: 'center',
   },

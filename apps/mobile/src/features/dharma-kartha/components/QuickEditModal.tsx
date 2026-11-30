@@ -609,12 +609,13 @@ const styles = StyleSheet.create({
     borderBottomColor: '#EDE7DC',
   },
   title: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 21,
+    fontWeight: '800',
     color: '#0C251E',
   },
   templeSubtitle: {
-    fontSize: 12,
+    fontSize: 16,
+    fontWeight: '700',
     color: '#71857C',
     marginTop: 2,
   },
@@ -639,7 +640,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#1B3B30',
     marginBottom: 6,
     marginTop: 10,
@@ -687,7 +688,7 @@ const styles = StyleSheet.create({
   },
   cancelBtnText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#4B5C54',
   },
   saveBtn: {
@@ -714,7 +715,7 @@ const styles = StyleSheet.create({
     borderColor: '#E8E2D5',
   },
   selectorLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#0C251E',
     marginBottom: 8,
@@ -756,7 +757,7 @@ const styles = StyleSheet.create({
     color: '#0C251E',
   },
   selectorTempleDetails: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#71857C',
     marginTop: 1,
   },
@@ -769,7 +770,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   selectorArrow: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#55665D',
     fontWeight: '700',
   },
@@ -801,7 +802,7 @@ const styles = StyleSheet.create({
   },
   pickerItemName: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '800',
     color: '#1B3B30',
   },
   pickerItemNameSelected: {
@@ -809,7 +810,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   pickerItemSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#71857C',
     marginTop: 1,
   },
@@ -847,7 +848,7 @@ const styles = StyleSheet.create({
   },
   tabBtnText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#65776F',
   },
   tabBtnTextActive: {
@@ -892,7 +893,7 @@ const styles = StyleSheet.create({
   },
   removeBtnText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
 });

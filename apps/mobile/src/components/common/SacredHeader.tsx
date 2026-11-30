@@ -1,3 +1,23 @@
+/**
+ * SacredHeader — Single shared header component used across all devotional screens.
+ *
+ * Style reference: TemplesListScreen (Hindu Temples) header.
+ *   - Deep green (#173D32) LinearGradient background
+ *   - Height: status-bar + 64dp (Android) / 96dp (iOS)
+ *   - Back arrow: circular semi-transparent white button (left, absolute)
+ *   - Title: Poppins Bold, 21px, cream (#FFF8E7), centred
+ *   - Corner filigrees: golden leaf SVG, top-left & top-right (absolute, pointer-events none)
+ *   - Bottom border: 1.5px #D4AF37 gold line
+ *   - Elevation 6 / shadow
+ *
+ * Screens that use this component:
+ *   1. ServicesScreen          (categories / category services)
+ *   2. CategoryListingScreen   (subcategories)
+ *   3. SubcategoryTypesScreen  (types)
+ *   4. PoojaDetailScreen       (view detail — both sub-list & full-reading views)
+ *   5. ChooseDeityScreen       (god selection)
+ */
+
 import React from 'react';
 import {
   View,
@@ -6,35 +26,21 @@ import {
   StyleSheet,
   Platform,
   StatusBar,
-  Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 
-const { width: WINDOW_WIDTH, height: WINDOW_HEIGHT } = Dimensions.get('window');
-const { width: SCREEN_WIDTH_FULL, height: SCREEN_HEIGHT_FULL } = Dimensions.get('screen');
-const SCREEN_WIDTH = Math.min(WINDOW_WIDTH, SCREEN_WIDTH_FULL);
-const SCREEN_HEIGHT = Math.max(WINDOW_HEIGHT, SCREEN_HEIGHT_FULL);
-const isLargeOrTallScreen = SCREEN_HEIGHT >= 800 || SCREEN_HEIGHT / SCREEN_WIDTH >= 1.95;
+// ─── Status-bar / safe-area offset ────────────────────────────────────────────
+const SB_HEIGHT = Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 0;
 
-const ANDROID_STATUS_BAR_HEIGHT =
-  Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 0;
-
-interface SacredHeaderProps {
-  title: string;
-  onBack?: () => void;
-  showBack?: boolean;
-  rightElement?: React.ReactNode;
-  titleColor?: string;
-}
-
-const HeaderCornerFiligree = () => (
-  <View style={{ transform: [{ scaleX: -1 }] }} pointerEvents="none">
-    <Svg width={32} height={32} viewBox="0 0 36 36" fill="none">
+// ─── Corner Filigree — exact copy from TemplesListScreen ──────────────────────
+const HeaderCornerFiligree = ({ flipped = false }: { flipped?: boolean }) => (
+  <View style={flipped ? { transform: [{ scaleX: -1 }] } : undefined} pointerEvents="none">
+    <Svg width={36} height={36} viewBox="0 0 36 36" fill="none">
       <Path
         d="M2 2 C12 2 22 8 28 16 C24 18 18 16 12 22 C8 16 6 8 2 2 Z"
         fill="#DFA62E"
-        fillOpacity={0.7}
+        fillOpacity={0.8}
       />
       <Circle cx="8" cy="8" r="2" fill="#FFD700" />
       <Circle cx="16" cy="5" r="1.5" fill="#FFD700" />
@@ -43,96 +49,150 @@ const HeaderCornerFiligree = () => (
   </View>
 );
 
+// ─── Back Arrow — exact copy from TemplesListScreen ───────────────────────────
+const BackArrowIcon = () => (
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M19 12H5M12 19l-7-7 7-7"
+      stroke="#FFFDF8"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+// ─── Component props ──────────────────────────────────────────────────────────
+export interface SacredHeaderProps {
+  title: string;
+  onBack?: () => void;
+  showBack?: boolean;
+  /** Optional element placed in the right slot instead of the default filigree */
+  rightElement?: React.ReactNode;
+}
+
+// ─── Component ────────────────────────────────────────────────────────────────
 export const SacredHeader: React.FC<SacredHeaderProps> = ({
   title,
   onBack,
   showBack = true,
   rightElement,
-  titleColor = '#E6B800',
 }) => {
   return (
     <LinearGradient
-      colors={['#173D32', '#173D32', '#0C251E']}
+      colors={['#173D32', '#173D32', '#173D32']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 0 }}
-      style={styles.headerBar}
+      style={styles.header}
     >
-      <View style={styles.sideSlot}>
+      {/* Inner row — centred title + absolutely-placed buttons */}
+      <View style={styles.headerInner}>
+        {/* Back button — absolute left */}
         {showBack && onBack ? (
           <TouchableOpacity
-            style={styles.backBtn}
+            style={styles.backButton}
             onPress={onBack}
             activeOpacity={0.7}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel="Go back"
           >
-            <Text style={styles.backArrowText}>←</Text>
+            <BackArrowIcon />
           </TouchableOpacity>
         ) : null}
-      </View>
 
-      <Text style={[styles.headerTitle, { color: titleColor }]} numberOfLines={1}>
-        {title}
-      </Text>
+        {/* Title — absolutely centred */}
+        <View style={styles.titleContainer}>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
 
-      <View style={[styles.sideSlot, styles.rightSlot]}>
-        {rightElement ?? <HeaderCornerFiligree />}
+        {/* Right ornament or interactive rightElement */}
+        {rightElement ? (
+          <View style={styles.rightActionSlot}>
+            {rightElement}
+          </View>
+        ) : (
+          <View style={styles.rightOrnament} pointerEvents="none">
+            <HeaderCornerFiligree flipped />
+          </View>
+        )}
+
+        {/* Left filigree — absolute top-left */}
+        <View style={styles.leftFiligree} pointerEvents="none">
+          <HeaderCornerFiligree />
+        </View>
       </View>
     </LinearGradient>
   );
 };
 
+// ─── Styles — pixel-perfect match to TemplesListScreen header ─────────────────
 const styles = StyleSheet.create({
-  headerBar: {
-    minHeight: 56 + ANDROID_STATUS_BAR_HEIGHT,
-    paddingTop: ANDROID_STATUS_BAR_HEIGHT + 6,
-    paddingBottom: 10,
+  header: {
+    height: Platform.OS === 'ios' ? 88 : 56,
+    paddingTop: Platform.OS === 'ios' ? 38 : 0,
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#D4AF37',
+    elevation: 6,
+    shadowColor: '#0C251E',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 5,
+  },
+  headerInner: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    borderBottomWidth: 1.5,
-    borderBottomColor: 'rgba(223, 166, 46, 0.4)',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.18,
-    shadowRadius: 3,
-  },
-  sideSlot: {
-    width: 40,
-    height: 36,
-    alignItems: 'flex-start',
     justifyContent: 'center',
+    position: 'relative',
   },
-  rightSlot: {
-    alignItems: 'flex-end',
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  backButton: {
+    position: 'absolute',
+    left: 14,
+    zIndex: 999,
+    elevation: 8,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backArrowText: {
-    color: '#FFFDF8',
-    fontSize: 22,
-    fontWeight: '700',
-    lineHeight: 24,
+  titleContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 54,   // keeps text clear of back btn + right ornament
   },
   headerTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontWeight: '700',
-    textAlign: 'center',
-    letterSpacing: 0.3,
-    paddingHorizontal: 6,
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
-      default: 'serif',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
+      web: 'Poppins, sans-serif',
+      default: 'Poppins_800ExtraBold',
     }),
+    fontSize: 21,
+    fontWeight: '700',
+    color: '#FFF8E7',
+    textAlign: 'center',
+    letterSpacing: 0.5,
+  },
+  rightOrnament: {
+    position: 'absolute',
+    right: 4,
+    top: 2,
+    zIndex: 5,
+  },
+  rightActionSlot: {
+    position: 'absolute',
+    right: 16,
+    zIndex: 10,
+  },
+  leftFiligree: {
+    position: 'absolute',
+    left: 4,
+    top: 2,
+    zIndex: 5,
   },
 });

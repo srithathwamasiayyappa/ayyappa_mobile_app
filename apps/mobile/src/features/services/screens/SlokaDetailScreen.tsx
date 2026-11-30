@@ -22,6 +22,7 @@ import { SupportedLanguage } from '../../../types';
 import { ApiService, resolveMediaUrl } from '../../../services/api';
 import { StorageService } from '../../../services/storageService';
 import { DevotionalDialog, DevotionalDialogType } from '../../../components/common/DevotionalDialog';
+import { SacredReadingFrame, SacredSectionBanner, SacredLotusDivider } from '../../../components/common/SacredReadingFrame';
 
 const { width: WINDOW_WIDTH, height: WINDOW_HEIGHT } = Dimensions.get('window');
 const { width: SCREEN_WIDTH_FULL, height: SCREEN_HEIGHT_FULL } = Dimensions.get('screen');
@@ -556,8 +557,8 @@ export const SlokaDetailScreen: React.FC<Props> = ({
 
       elements.push(
         <View key={key} style={styles.tableCardContainer}>
-          <ScrollView horizontal showsHorizontalScrollIndicator style={styles.tableScroll}>
-            <View style={styles.tableCard}>
+          <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ minWidth: '100%' }} style={styles.tableScroll}>
+            <View style={[styles.tableCard, { width: '100%' }]}>
               <View style={styles.tableHeaderRow}>
                 {headers.map((col, colIdx) => (
                   <View key={`th-${colIdx}`} style={[styles.tableCell, styles.tableHeaderCell]}>
@@ -585,6 +586,26 @@ export const SlokaDetailScreen: React.FC<Props> = ({
     lines.forEach((line, idx) => {
       const trimmed = line.trim();
 
+      if (trimmed.startsWith('||') && trimmed.endsWith('||')) {
+        if (inTable) flushTable(`table-${idx}`);
+        const cleanColophon = trimmed.replace(/^\|+|\|+$/g, '').replace(/\s+/g, ' ').trim();
+        if (cleanColophon) {
+          elements.push(
+            <View key={`colophon-${idx}`} style={styles.sectionHeaderCard}>
+              <Text
+                style={styles.tableHeaderText}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.72}
+              >
+                {cleanColophon}
+              </Text>
+            </View>
+          );
+        }
+        return;
+      }
+
       if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
         const rawCols = trimmed.slice(1, -1).split('|').map((c) => c.trim());
         const isDelimiter = rawCols.every((c) => /^[-:]+$/.test(c));
@@ -598,16 +619,17 @@ export const SlokaDetailScreen: React.FC<Props> = ({
       }
 
       if (!trimmed) {
-        elements.push(<View key={`space-${idx}`} style={{ height: 10 }} />);
+        elements.push(<View key={`space-${idx}`} style={{ height: 4 }} />);
         return;
       }
 
       // Section Headers [ Heading ]
       if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-        const headerText = trimmed.slice(1, -1).trim();
+        const headerText = trimmed.slice(1, -1).replace(/\s+/g, ' ').trim();
         elements.push(
-          <View key={`sec-${idx}`} style={styles.sectionHeaderCard}>
-            <Text style={styles.sectionHeaderText}>❖ {headerText} ❖</Text>
+          <View key={`sec-${idx}`}>
+            <SacredLotusDivider />
+            <SacredSectionBanner title={headerText} />
           </View>
         );
         return;
@@ -705,9 +727,15 @@ export const SlokaDetailScreen: React.FC<Props> = ({
           <Text style={styles.padiHeaderTitle} numberOfLines={1}>
             {currentTitle}
           </Text>
-          <View style={styles.headerFiligreeWrapper}>
-            <HeaderCornerFiligree flipped />
-          </View>
+          <TouchableOpacity
+            style={[styles.cardHeaderSaveBtn, isSaved && styles.cardHeaderSaveBtnActive]}
+            onPress={handleToggleSave}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Favorite"
+          >
+            <HeartFavoriteIcon isSaved={isSaved} />
+          </TouchableOpacity>
         </LinearGradient>
 
         {/* Serene Deity Watermark Background */}
@@ -717,47 +745,33 @@ export const SlokaDetailScreen: React.FC<Props> = ({
           resizeMode="contain"
         />
 
-        <ScrollView
-          style={styles.subListScrollView}
-          contentContainerStyle={styles.detailScrollContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={loadingDetail}
-              onRefresh={() => handleSelectSubItem(selectedSubItem)}
-              colors={['#173D32', '#DFA62E']}
-              tintColor="#173D32"
-            />
-          }
-        >
-          <View style={styles.readingCard}>
-            {/* Card Header with Medallion */}
-            <View style={styles.readingCardHeader}>
-              <View style={styles.readingMedallionWrapper}>
-                <Image
-                  source={deityAvatar}
-                  style={styles.readingMedallionImage}
-                  resizeMode="cover"
-                />
-              </View>
-              <View style={styles.readingTitleContainer}>
-                <Text style={styles.readingTitle}>{currentTitle}</Text>
-                <Text style={styles.readingSubtitle}>
+        <SacredReadingFrame fixed>
+          <ScrollView
+            style={styles.subListScrollView}
+            contentContainerStyle={styles.fixedFrameScrollContent}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={loadingDetail}
+                onRefresh={() => handleSelectSubItem(selectedSubItem)}
+                colors={['#173D32', '#DFA62E']}
+                tintColor="#173D32"
+              />
+            }
+          >
+            {/* Card Header */}
+            <View style={[styles.readingCardHeader, { justifyContent: 'center', marginBottom: 4 }]}>
+              <View style={[styles.readingTitleContainer, { marginLeft: 0, alignItems: 'center' }]}>
+                <Text style={[styles.readingTitle, { textAlign: 'center' }]}>{currentTitle}</Text>
+                <Text style={[styles.readingSubtitle, { textAlign: 'center' }]}>
                   {resolvedContent.deityId === 'ayyappa'
                     ? 'ఓం స్వామియే శరణమయ్యప్ప 🙏'
                     : '|| శుభం భూయాత్ ||'}
                 </Text>
               </View>
-              <TouchableOpacity
-                style={[styles.cardHeaderSaveBtn, isSaved && styles.cardHeaderSaveBtnActive]}
-                onPress={handleToggleSave}
-                activeOpacity={0.7}
-              >
-                <HeartFavoriteIcon isSaved={isSaved} />
-              </TouchableOpacity>
             </View>
 
-            <View style={styles.readingDivider} />
+            <SacredLotusDivider />
 
             {loadingDetail ? (
               <View style={styles.readingLoadingBox}>
@@ -873,8 +887,8 @@ export const SlokaDetailScreen: React.FC<Props> = ({
 
               </View>
             )}
-          </View>
-        </ScrollView>
+          </ScrollView>
+        </SacredReadingFrame>
         <DevotionalDialog
           visible={devotionalDialog.visible}
           title={devotionalDialog.title}
@@ -916,9 +930,15 @@ export const SlokaDetailScreen: React.FC<Props> = ({
         <Text style={styles.padiHeaderTitle} numberOfLines={1}>
           {resolvedContent.title}
         </Text>
-        <View style={styles.headerFiligreeWrapper}>
-          <HeaderCornerFiligree flipped />
-        </View>
+        <TouchableOpacity
+          style={[styles.cardHeaderSaveBtn, isSaved && styles.cardHeaderSaveBtnActive]}
+          onPress={handleToggleSave}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Favorite"
+        >
+          <HeartFavoriteIcon isSaved={isSaved} />
+        </TouchableOpacity>
       </LinearGradient>
 
       {/* Serene Deity Watermark Background */}
@@ -928,53 +948,34 @@ export const SlokaDetailScreen: React.FC<Props> = ({
         resizeMode="contain"
       />
 
-      <ScrollView
-        style={styles.subListScrollView}
-        contentContainerStyle={styles.subListScrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshingSubList}
-            onRefresh={() => loadSubItems(true)}
-            colors={['#173D32', '#DFA62E']}
-            tintColor="#173D32"
-          />
-        }
-      >
-        {loadingSubItems && !refreshingSubList ? (
-          <View style={styles.subListLoadingBox}>
-            <ActivityIndicator size="large" color="#173D32" />
-            <Text style={styles.subListLoadingText}>{ui.loadingText}</Text>
-          </View>
-        ) : subItems.length === 0 ? (
-          /* Direct Single Sacred Reading Card when no child subcategories exist */
-          <View style={styles.readingCard}>
-            <View style={styles.readingCardHeader}>
-              <View style={styles.readingMedallionWrapper}>
-                <Image
-                  source={deityAvatar}
-                  style={styles.readingMedallionImage}
-                  resizeMode="cover"
-                />
-              </View>
-              <View style={styles.readingTitleContainer}>
-                <Text style={styles.readingTitle}>{resolvedContent.title}</Text>
-                <Text style={styles.readingSubtitle}>
+      {!loadingSubItems && !refreshingSubList && subItems.length === 0 ? (
+        /* Direct Single Fixed Sacred Reading Frame when no child subcategories exist */
+        <SacredReadingFrame fixed>
+          <ScrollView
+            style={styles.subListScrollView}
+            contentContainerStyle={styles.fixedFrameScrollContent}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshingSubList}
+                onRefresh={() => loadSubItems(true)}
+                colors={['#173D32', '#DFA62E']}
+                tintColor="#173D32"
+              />
+            }
+          >
+            <View style={[styles.readingCardHeader, { justifyContent: 'center', marginBottom: 4 }]}>
+              <View style={[styles.readingTitleContainer, { marginLeft: 0, alignItems: 'center' }]}>
+                <Text style={[styles.readingTitle, { textAlign: 'center' }]}>{resolvedContent.title}</Text>
+                <Text style={[styles.readingSubtitle, { textAlign: 'center' }]}>
                   {resolvedContent.deityId === 'ayyappa'
                     ? 'ఓం స్వామియే శరణమయ్యప్ప 🙏'
                     : '|| శుభం భూయాత్ ||'}
                 </Text>
               </View>
-              <TouchableOpacity
-                style={[styles.cardHeaderSaveBtn, isSaved && styles.cardHeaderSaveBtnActive]}
-                onPress={handleToggleSave}
-                activeOpacity={0.7}
-              >
-                <HeartFavoriteIcon isSaved={isSaved} />
-              </TouchableOpacity>
             </View>
 
-            <View style={styles.readingDivider} />
+            <SacredLotusDivider />
 
             <View style={{ marginTop: 6 }}>
               {/* Sacred Instruction Note */}
@@ -1082,55 +1083,74 @@ export const SlokaDetailScreen: React.FC<Props> = ({
                   ))}
                 </View>
               ) : null}
-
-
             </View>
-          </View>
-        ) : (
-          /* Sub-items List Cards */
-          <View style={styles.subListCardsContainer}>
-            {subItems.map((item, index) => {
-              const itemTitle = item.title || item.slug || `Item ${index + 1}`;
-              const itemSubtitle = item.description || item.subtitle || '';
-              const medallion = getMedallion(item, resolvedContent.deityId);
+          </ScrollView>
+        </SacredReadingFrame>
+      ) : (
+        <ScrollView
+          style={styles.subListScrollView}
+          contentContainerStyle={styles.subListScrollContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshingSubList}
+              onRefresh={() => loadSubItems(true)}
+              colors={['#173D32', '#DFA62E']}
+              tintColor="#173D32"
+            />
+          }
+        >
+          {loadingSubItems && !refreshingSubList ? (
+            <View style={styles.subListLoadingBox}>
+              <ActivityIndicator size="large" color="#173D32" />
+              <Text style={styles.subListLoadingText}>{ui.loadingText}</Text>
+            </View>
+          ) : (
+            /* Sub-items List Cards */
+            <View style={styles.subListCardsContainer}>
+              {subItems.map((item, index) => {
+                const itemTitle = item.title || item.slug || `Item ${index + 1}`;
+                const itemSubtitle = item.description || item.subtitle || '';
+                const medallion = getMedallion(item, resolvedContent.deityId);
 
-              return (
-                <TouchableOpacity
-                  key={String(item.id || index)}
-                  style={styles.subItemCard}
-                  activeOpacity={0.82}
-                  onPress={() => handleSelectSubItem(item)}
-                  accessibilityRole="button"
-                  accessibilityLabel={itemTitle}
-                >
-                  <View style={styles.subItemMedallionWrapper}>
-                    <Image
-                      source={medallion}
-                      style={styles.subItemMedallionImage}
-                      resizeMode="cover"
-                    />
-                  </View>
+                return (
+                  <TouchableOpacity
+                    key={String(item.id || index)}
+                    style={styles.subItemCard}
+                    activeOpacity={0.82}
+                    onPress={() => handleSelectSubItem(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={itemTitle}
+                  >
+                    <View style={styles.subItemMedallionWrapper}>
+                      <Image
+                        source={medallion}
+                        style={styles.subItemMedallionImage}
+                        resizeMode="cover"
+                      />
+                    </View>
 
-                  <View style={styles.subItemContent}>
-                    <Text style={styles.subItemCardTitle} numberOfLines={2}>
-                      {itemTitle}
-                    </Text>
-                    {itemSubtitle ? (
-                      <Text style={styles.subItemCardSubtitle} numberOfLines={1}>
-                        {itemSubtitle.replace(/^\[.*?\]\s*/, '').trim()}
+                    <View style={styles.subItemContent}>
+                      <Text style={styles.subItemCardTitle} numberOfLines={2}>
+                        {itemTitle}
                       </Text>
-                    ) : null}
-                  </View>
+                      {itemSubtitle ? (
+                        <Text style={styles.subItemCardSubtitle} numberOfLines={1}>
+                          {itemSubtitle.replace(/^\[.*?\]\s*/, '').trim()}
+                        </Text>
+                      ) : null}
+                    </View>
 
-                  <View style={styles.subItemPlayIconWrapper}>
-                    <CardPlayTriangleIcon />
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
-      </ScrollView>
+                    <View style={styles.subItemPlayIconWrapper}>
+                      <CardPlayTriangleIcon />
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+        </ScrollView>
+      )}
       <DevotionalDialog
         visible={devotionalDialog.visible}
         title={devotionalDialog.title}
@@ -1186,12 +1206,12 @@ const styles = StyleSheet.create({
     color: '#173D32',
     fontSize: 22,
     fontWeight: '700',
-    lineHeight: 24,
+    lineHeight: 31,
   },
   padiHeaderTitle: {
     flex: 1,
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 21,
+    fontWeight: '800',
     color: '#FFFDF8',
     letterSpacing: 0.3,
   },
@@ -1267,18 +1287,18 @@ const styles = StyleSheet.create({
     paddingRight: 6,
   },
   subItemCardTitle: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', default: 'Poppins_700Bold' }),
-    fontSize: 15.5,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', default: 'Poppins_800ExtraBold' }),
+    fontSize: 19.5,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 2,
     letterSpacing: 0.2,
   },
   subItemCardSubtitle: {
-    fontSize: 12,
+    fontSize: 16,
     color: '#6B4B3D',
-    fontWeight: '500',
-    lineHeight: 16,
+    fontWeight: '700',
+    lineHeight: 23,
   },
   subItemPlayIconWrapper: {
     width: 28,
@@ -1303,6 +1323,11 @@ const styles = StyleSheet.create({
   detailScrollContent: {
     padding: 14,
     paddingBottom: 40,
+  },
+  fixedFrameScrollContent: {
+    paddingTop: 2,
+    paddingBottom: 10,
+    paddingHorizontal: 26,
   },
   readingCard: {
     backgroundColor: '#FFFDF8',
@@ -1344,15 +1369,15 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   readingTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 21,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 3,
   },
   readingSubtitle: {
-    fontSize: 12.5,
+    fontSize: 16.5,
     color: '#8A5A0A',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   cardHeaderSaveBtn: {
     width: 38,
@@ -1384,47 +1409,54 @@ const styles = StyleSheet.create({
     color: '#173D32',
   },
   readingBodyText: {
-    fontSize: 15.5,
-    lineHeight: 26,
-    color: '#2C1D11',
-    fontWeight: '500',
+    fontSize: 16.5,
+    lineHeight: 27,
+    color: '#2A180B',
+    fontWeight: '600',
+    textAlign: 'center',
     fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
   },
   instructionBadge: {
-    backgroundColor: 'rgba(223, 166, 46, 0.15)',
+    backgroundColor: 'rgba(223, 166, 46, 0.14)',
     borderWidth: 1,
-    borderColor: '#DFA62E',
-    borderRadius: 8,
+    borderColor: '#C9921D',
+    borderRadius: 12,
     paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     marginBottom: 12,
-    alignSelf: 'flex-start',
+    alignSelf: 'center',
   },
   instructionText: {
     color: '#173D32',
     fontSize: 13,
     fontWeight: '700',
+    textAlign: 'center',
   },
   sectionHeaderCard: {
-    backgroundColor: '#FFF3E0',
+    width: '100%',
+    alignSelf: 'stretch',
+    backgroundColor: '#073D2B',
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderLeftWidth: 3,
-    borderLeftColor: '#DFA62E',
-    marginVertical: 8,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#E8B84B',
+    marginVertical: 10,
   },
   sectionHeaderText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#8B4513',
+    color: '#FAE6A2',
+    textAlign: 'center',
   },
   mantraBox: {
-    backgroundColor: 'rgba(223, 166, 46, 0.12)',
-    borderLeftWidth: 4,
-    borderLeftColor: '#DFA62E',
-    padding: 12,
-    borderRadius: 8,
+    backgroundColor: 'rgba(255, 250, 232, 0.55)',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(201, 146, 29, 0.45)',
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 10,
     marginBottom: 14,
   },
   mantraText: {
@@ -1432,6 +1464,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: '#8B4513',
     fontWeight: '700',
+    textAlign: 'center',
   },
   stepCardItem: {
     flexDirection: 'row',
@@ -1458,10 +1491,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   stepTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 2,
+    textAlign: 'center',
   },
   downloadPdfButton: {
     flexDirection: 'row',
@@ -1501,12 +1535,16 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   tableHeaderCell: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRightColor: 'rgba(255, 255, 255, 0.2)',
   },
   tableHeaderText: {
     color: '#FFD700',
     fontWeight: '700',
     fontSize: 12.5,
+    textAlign: 'center',
   },
   tableDataRow: {
     flexDirection: 'row',
@@ -1525,6 +1563,7 @@ const styles = StyleSheet.create({
   },
   tableCellText: {
     fontSize: 12.5,
+    fontWeight: '700',
     color: '#2C1D11',
   },
 });

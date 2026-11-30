@@ -362,8 +362,8 @@ const styles = StyleSheet.create({
     borderColor: '#FDE047',
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
     color: '#173D32',
     textAlign: 'center',
     marginBottom: 8,
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
   },
   cancelBtnText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#6B5441',
   },
   confirmBtnWrap: {

@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   Platform,
   TextInput,
@@ -16,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { SupportedLanguage, DevotionalCategoryItem } from '../../../types';
 import { ApiService } from '../../../services/api';
+import { SacredHeader } from '../../../components/common/SacredHeader';
 import {
   PoojaVidhanamIcon,
   AstothramsIcon,
@@ -44,13 +44,6 @@ interface Props {
 const ChevronRightIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
     <Path d="M6.5 4.5 L11 9 L6.5 13.5" stroke="#2E7561" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-  </Svg>
-);
-
-// Header Corner Filigree
-const HeaderCornerFiligree = () => (
-  <Svg width={36} height={36} viewBox="0 0 36 36" fill="none">
-    <Path d="M2 2 C12 2 22 8 28 16 C24 18 18 16 12 22 C8 16 6 8 2 2 Z" fill="#DFA62E" fillOpacity={0.65} />
   </Svg>
 );
 
@@ -198,10 +191,10 @@ const SERVICE_LOCALIZATIONS: Record<string, Record<string, { title: string; sub:
     stotras: { title: 'Divine Stotras', sub: 'Sacred Hymns & Chants' },
     slokas: { title: 'Daily Slokas', sub: 'Verses for Meditation' },
     bhajans: { title: 'Bhajans & Songs', sub: 'Devotional Melodies' },
-    darshan: { title: 'Live Darshan', sub: 'Daily Temple Streams' },
+    darshan: { title: 'Events', sub: 'Sacred Events & Programs' },
     panchangam: { title: 'Panchangam', sub: 'Auspicious Timings' },
-    festivals: { title: 'Temple Festivals', sub: 'Annual Celebrations' },
-    temples: { title: 'Sacred Temples', sub: 'Shrines & Pilgrimages' },
+    festivals: { title: 'Festivals', sub: 'Annual Celebrations' },
+    temples: { title: 'Hindu Temples', sub: 'Shrines & Pilgrimages' },
     annadanam: { title: 'Annadanam Seva', sub: 'Meal Offering & Seva' },
   },
 };
@@ -249,7 +242,32 @@ export const ServicesScreen: React.FC<Props> = ({
 
       try {
         const data = await ApiService.getCategories(currentLanguage, queryText);
-        setCategories(data);
+        // Deduplicate by serviceId/slug canonical key AND by normalized display title.
+        // The API merges category_services + content_categories and can return both
+        // "pooja" and "pooja-vidhanam" (same screen) or "darshan"+"events" (renamed).
+        const seenServiceIds = new Set<string>();
+        const seenTitles = new Set<string>();
+        // Canonical service-id aliases: treat these as the same slot
+        const SERVICE_ID_CANONICAL: Record<string, string> = {
+          'pooja': 'pooja-vidhanam',
+          'darshan': 'events',
+          'live-streams': 'events',
+          'bhajans': 'songs',
+        };
+        const uniqueData = (Array.isArray(data) ? data : []).filter((item) => {
+          const rawSId = (item.serviceId || item.slug || '').trim().toLowerCase();
+          const canonSId = SERVICE_ID_CANONICAL[rawSId] || rawSId;
+          const rawTitle = (item.title || item.id || '').trim().toLowerCase();
+          const canonTitle = SERVICE_ID_CANONICAL[rawTitle] || (rawTitle === 'live darshan' ? 'events' : rawTitle);
+          // Skip if canonical serviceId already seen
+          if (canonSId && seenServiceIds.has(canonSId)) return false;
+          // Skip if normalized title already seen
+          if (canonTitle && seenTitles.has(canonTitle)) return false;
+          if (canonSId) seenServiceIds.add(canonSId);
+          if (canonTitle) seenTitles.add(canonTitle);
+          return true;
+        });
+        setCategories(uniqueData);
       } catch (err: any) {
         console.warn('Categories DB Fetch Error:', err.message);
         setError(err.message || 'Failed to load categories from database.');
@@ -295,43 +313,10 @@ export const ServicesScreen: React.FC<Props> = ({
       <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent={false} />
 
       {/* =========================================================
-          1. SACRED GREEN HEADER WITH CORNER FILIGREE
+          1. SACRED GREEN HEADER — shared SacredHeader component
+             (matches Hindu Temples screen exactly)
          ========================================================= */}
-      <SafeAreaView style={styles.safeHeaderArea}>
-        <LinearGradient
-          colors={['#173D32', '#173D32', '#0C251E']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.headerBar}
-        >
-          {/* Corner Filigree Ornaments */}
-          <View style={styles.cornerTopLeft}>
-            <HeaderCornerFiligree />
-          </View>
-          <View style={styles.cornerTopRight}>
-            <HeaderCornerFiligree />
-          </View>
-
-          {/* Left: Back Button */}
-          {onBack && (
-            <TouchableOpacity
-              style={styles.backBtn}
-              onPress={onBack}
-              activeOpacity={0.7}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              accessibilityRole="button"
-              accessibilityLabel="Back to Home"
-            >
-              <Text style={styles.backArrowText}>←</Text>
-            </TouchableOpacity>
-          )}
-
-          {/* Center Title: Categories */}
-          <View style={styles.headerTitleContainer}>
-            <Text style={styles.headerTitleText}>{screenTitle}</Text>
-          </View>
-        </LinearGradient>
-      </SafeAreaView>
+      <SacredHeader title={screenTitle} onBack={onBack} showBack={Boolean(onBack)} />
 
       {/* =========================================================
           2. SERVER-SIDE SEARCH BAR
@@ -530,13 +515,13 @@ const styles = StyleSheet.create({
   },
   headerTitleText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 24,
+    fontWeight: '800',
     color: '#FFF8EB',
     letterSpacing: 0.5,
   },
@@ -570,10 +555,10 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     padding: 0,
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-SemiBold',
+      android: 'Poppins_600SemiBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_600SemiBold',
     }),
   },
   searchSpinner: {
@@ -594,7 +579,7 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   searchMetaText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#173D32',
     fontStyle: 'italic',
     fontWeight: '600',
@@ -645,15 +630,17 @@ const styles = StyleSheet.create({
       web: 'Poppins, sans-serif',
       default: 'Poppins_700Bold',
     }),
-    fontSize: 15,
+    fontSize: 15.5,
+    lineHeight: 21,
     fontWeight: '700',
     color: '#0C251E',
     marginBottom: 3,
   },
   cardSubtitle: {
-    fontSize: 12,
+    fontSize: 12.5,
+    lineHeight: 17,
     color: '#6B4B3D',
-    fontWeight: '500',
+    fontWeight: '600',
   },
   chevronContainer: {
     width: 24,
@@ -680,13 +667,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   errorTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#C62828',
     marginBottom: 4,
   },
   errorSubtitle: {
-    fontSize: 12,
+    fontSize: 16,
+    fontWeight: '700',
     color: '#6B4B3D',
     textAlign: 'center',
     marginBottom: 14,
@@ -700,16 +688,16 @@ const styles = StyleSheet.create({
   retryBtnText: {
     color: '#FFF8EB',
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   emptyIcon: {
     fontSize: 32,
     marginBottom: 8,
   },
   emptyTitle: {
-    fontSize: 14,
+    fontSize: 18,
     color: '#5C4436',
-    fontWeight: '600',
+    fontWeight: '800',
     textAlign: 'center',
     marginBottom: 12,
   },

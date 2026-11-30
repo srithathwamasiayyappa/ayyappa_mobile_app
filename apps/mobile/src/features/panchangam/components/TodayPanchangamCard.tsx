@@ -195,14 +195,14 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F0E5D8',
   },
   headerTitle: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '800',
     color: '#0C251E',
     letterSpacing: 0.5,
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
   },
   cityPill: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#E65100',
     backgroundColor: '#FFF3E0',
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   weekdayText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#BF360C',
     textAlign: 'center',
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
     color: '#E65100',
   },
   samvatsaramText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
     color: '#215344',
     marginBottom: 4,
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
   },
   valueColHighlight: {
     flex: 1,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#D84315',
   },
@@ -335,12 +335,12 @@ const styles = StyleSheet.create({
     borderTopColor: '#F0E5D8',
   },
   sunText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '600',
     color: '#215344',
   },
   sunDivider: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#D84315',
     marginHorizontal: 6,
   },

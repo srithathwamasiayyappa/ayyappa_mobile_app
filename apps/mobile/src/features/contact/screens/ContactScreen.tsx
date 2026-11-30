@@ -641,16 +641,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
     color: '#FFFDF8',
     letterSpacing: 0.3,
   },
   headerSubtitle: {
-    fontSize: 11,
+    fontSize: 15,
     color: '#F4C451',
     marginTop: 2,
-    fontWeight: '500',
+    fontWeight: '700',
   },
   loadingContainer: {
     flex: 1,
@@ -688,11 +688,11 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   mainTitle: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: '800',
     color: '#1A1A1A',
     marginBottom: 10,
-    lineHeight: 34,
+    lineHeight: 42,
   },
   introLead: {
     fontSize: 15,
@@ -727,8 +727,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 21,
+    fontWeight: '800',
     color: '#222222',
     marginBottom: 4,
   },
@@ -740,9 +740,10 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   cardDesc: {
-    fontSize: 13.5,
+    fontSize: 17.5,
+    fontWeight: '700',
     color: '#444444',
-    lineHeight: 20,
+    lineHeight: 25,
   },
   accentText: {
     color: '#B71C1C',
@@ -763,13 +764,14 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   formHeaderTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
     color: '#003D2E',
     marginBottom: 4,
   },
   formHeaderSubtitle: {
-    fontSize: 12,
+    fontSize: 16,
+    fontWeight: '700',
     color: '#7A8C84',
     marginBottom: 12,
   },
@@ -783,7 +785,7 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#284138',
     marginBottom: 6,
   },

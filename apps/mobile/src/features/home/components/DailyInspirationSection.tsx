@@ -142,7 +142,7 @@ export const DailyInspirationSection: React.FC<Props> = ({
           activeOpacity={0.75}
           onPress={() => onOpenDetail?.('bhajans_songs', 'Daily Spiritual Inspiration')}
         >
-          <Text style={styles.viewAllText}>{t.viewAll}</Text>
+          <Text style={styles.viewAllText}>View All  →</Text>
         </TouchableOpacity>
       </View>
 
@@ -208,28 +208,34 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   sectionTitle: {
-    fontSize: 15.5,
+    fontSize: 16.5,
+    lineHeight: 22,
     fontWeight: '800',
     color: '#0D382B',
+    flexShrink: 1,
+    includeFontPadding: true,
     fontFamily: Platform.select({
-      ios: 'Georgia',
-      android: 'serif',
-      default: 'serif',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
+      default: 'Poppins_800ExtraBold',
     }),
   },
   viewAllText: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
     color: '#0D382B',
   },
   subtitleText: {
-    fontSize: 10.5,
+    fontSize: 12.5,
+    lineHeight: 17,
+    fontWeight: '700',
     color: '#666055',
     paddingHorizontal: HORIZONTAL_PADDING,
     marginBottom: 8,
+    includeFontPadding: true,
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       default: 'System',
     }),
   },
@@ -238,8 +244,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   card: {
-    width: 174,
-    height: 72,
+    width: 178,
+    minHeight: 74,
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
@@ -260,7 +266,7 @@ const styles = StyleSheet.create({
     }),
   },
   thumbnail: {
-    width: 48,
+    width: 46,
     height: 60,
     borderRadius: 8,
     backgroundColor: '#F5EBD7',
@@ -272,16 +278,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   itemTitle: {
-    fontSize: 10.5,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '800',
     color: '#0D382B',
-    lineHeight: 13,
+    lineHeight: 17,
     marginBottom: 2,
+    includeFontPadding: true,
   },
   itemDesc: {
-    fontSize: 8.5,
+    fontSize: 11.5,
+    fontWeight: '700',
     color: '#666055',
-    lineHeight: 11,
+    lineHeight: 15,
+    includeFontPadding: true,
   },
   actionBtnWrapper: {
     alignSelf: 'flex-end',

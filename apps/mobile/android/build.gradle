@@ -22,6 +22,15 @@ buildscript {
     }
 }
 
+gradle.beforeProject { p ->
+    if (p.name == 'expo-modules-core') {
+        p.plugins.withId('com.android.library') {
+            p.android.externalNativeBuild.cmake.buildStagingDirectory = new File('C:/Temp/ayyappa-cxx/expo-modules-core')
+            p.android.defaultConfig.externalNativeBuild.cmake.arguments "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON", "-DCMAKE_SHARED_LINKER_FLAGS=-lc++_shared -Wl,-z,max-page-size=16384"
+        }
+    }
+}
+
 apply plugin: "com.facebook.react.rootproject"
 
 allprojects {

@@ -30,7 +30,7 @@ import Svg, {
   LinearGradient as SvgLinearGradient,
   Stop,
 } from 'react-native-svg';
-import { ApiService } from '../../../services/api';
+import { ApiService, resolveProfileImageUrl } from '../../../services/api';
 import { StorageService } from '../../../services/storageService';
 import { SupportedLanguage, RashiItem, NakshatraItem, DevoteeProfile, DeityItem } from '../../../types';
 import { Toast } from '../../../components/common/Toast';
@@ -300,7 +300,7 @@ const EDIT_PROFILE_TEXTS: Record<string, {
     devotionalPrefs: 'Devotional Preferences',
     preferredLanguage: 'Preferred Language',
     favoriteDeity: 'Favorite Deity',
-    receiveUpdates: 'Receive Temple Updates',
+    receiveUpdates: 'Receive Latest Updates',
     receiveUpdatesSub: 'Panchangam, Festivals, Sevas & More',
     saveChanges: 'Save Changes',
     savingChanges: 'Saving Changes...',
@@ -695,7 +695,7 @@ export const EditProfileScreen: React.FC<Props> = ({
   onNavigateTab,
 }) => {
   const activeLang = currentLanguage || 'te';
-  const uiTexts = (EDIT_PROFILE_TEXTS as any)[activeLang] || EDIT_PROFILE_TEXTS.en;
+  const uiTexts = EDIT_PROFILE_TEXTS.en;
 
   // --- Dynamic State (Strictly bound to authenticated currentUser) ---
   const formatInitialDob = (dateVal?: any): string => {
@@ -751,7 +751,10 @@ export const EditProfileScreen: React.FC<Props> = ({
   const [favoriteDeity, setFavoriteDeity] = useState(currentUser?.favoriteDeity || 'Lord Ayyappa (Swamiye Ayyappa)');
 
   // Profile Image
-  const [profileImageUrl, setProfileImageUrl] = useState<string | null>(currentUser?.profileImageUrl || null);
+  const [profileImageUrl, setProfileImageUrl] = useState<string | null>(
+    resolveProfileImageUrl(currentUser?.profileImageUrl)
+  );
+  const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
   // Status & Feedback
   const [saving, setSaving] = useState(false);
@@ -880,7 +883,10 @@ export const EditProfileScreen: React.FC<Props> = ({
               if (profile.district) setDistrict(profile.district);
               if (profile.city) setCity(profile.city);
               if (profile.pincode) setPincode(profile.pincode);
-              if (profile.profileImageUrl) setProfileImageUrl(profile.profileImageUrl);
+              if (profile.profileImageUrl) {
+                setProfileImageUrl(resolveProfileImageUrl(profile.profileImageUrl));
+                setImageLoadFailed(false);
+              }
               if (profile.devoteeSince) setDevoteeSince(profile.devoteeSince);
               if (profile.isVerifiedPhone !== undefined) setIsVerified(profile.isVerifiedPhone);
               setTempleUpdates(Boolean(profile.devotionalUpdatesEnabled));
@@ -931,20 +937,33 @@ export const EditProfileScreen: React.FC<Props> = ({
       });
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
-        setUploadingPhoto(true);
         const userId = currentUser?.id;
         if (!userId) {
           setToastMessage('Please sign in to update your profile photo.');
           return;
         }
+        setUploadingPhoto(true);
         const base64Data = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri;
         try {
-          const res = await ApiService.uploadDevoteePhoto(userId, base64Data);
-          const finalUrl = (typeof res === 'string' ? res : (res as any)?.profileImageUrl) || base64Data;
+          const res = await ApiService.uploadDevoteePhoto(Number(userId), base64Data, {
+            email: email || currentUser?.email,
+            phoneNumber: phoneNumber || currentUser?.phoneNumber,
+            fullName: fullName || currentUser?.fullName,
+          });
+          const resolved = resolveProfileImageUrl(
+            typeof res === 'string' ? res : (res as any)?.profileImageUrl
+          );
+          const finalUrl = resolved || base64Data;
           setProfileImageUrl(finalUrl);
+          setImageLoadFailed(false);
+          await StorageService.setStoredUser({
+            ...(currentUser || {}),
+            profileImageUrl: finalUrl,
+          });
           setToastMessage('Profile photo updated successfully!');
         } catch {
           setProfileImageUrl(base64Data);
+          setImageLoadFailed(false);
           setToastMessage('Photo selected. Tap Save Changes to apply.');
         } finally {
           setUploadingPhoto(false);
@@ -973,20 +992,33 @@ export const EditProfileScreen: React.FC<Props> = ({
       });
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
-        setUploadingPhoto(true);
         const userId = currentUser?.id;
         if (!userId) {
           setToastMessage('Please sign in to update your profile photo.');
           return;
         }
+        setUploadingPhoto(true);
         const base64Data = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri;
         try {
-          const res = await ApiService.uploadDevoteePhoto(userId, base64Data);
-          const finalUrl = (typeof res === 'string' ? res : (res as any)?.profileImageUrl) || base64Data;
+          const res = await ApiService.uploadDevoteePhoto(Number(userId), base64Data, {
+            email: email || currentUser?.email,
+            phoneNumber: phoneNumber || currentUser?.phoneNumber,
+            fullName: fullName || currentUser?.fullName,
+          });
+          const resolved = resolveProfileImageUrl(
+            typeof res === 'string' ? res : (res as any)?.profileImageUrl
+          );
+          const finalUrl = resolved || base64Data;
           setProfileImageUrl(finalUrl);
+          setImageLoadFailed(false);
+          await StorageService.setStoredUser({
+            ...(currentUser || {}),
+            profileImageUrl: finalUrl,
+          });
           setToastMessage('Profile photo captured successfully!');
         } catch {
           setProfileImageUrl(base64Data);
+          setImageLoadFailed(false);
           setToastMessage('Photo captured. Tap Save Changes to apply.');
         } finally {
           setUploadingPhoto(false);
@@ -1131,10 +1163,10 @@ export const EditProfileScreen: React.FC<Props> = ({
           showsVerticalScrollIndicator={false}
         >
           {/* =========================================================================
-              1. DEVOTIONAL HEADER
+              1. EXECUTIVE SPIRITUAL HEADER
              ========================================================================= */}
           <LinearGradient
-            colors={['#0C251E', '#173D32', '#173D32', '#A22833', '#173D32']}
+            colors={['#0C251E', '#173D32', '#0F2E25']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.headerContainer}
@@ -1145,14 +1177,6 @@ export const EditProfileScreen: React.FC<Props> = ({
             </View>
             <View style={styles.cornerTopRight}>
               <CornerFiligree flipped />
-            </View>
-
-            {/* Brass Hanging Bells */}
-            <View style={styles.hangingBellLeft}>
-              <HangingBell />
-            </View>
-            <View style={styles.hangingBellRight}>
-              <HangingBell />
             </View>
 
             {/* Back Button */}
@@ -1166,29 +1190,21 @@ export const EditProfileScreen: React.FC<Props> = ({
               <BackArrowIcon />
             </TouchableOpacity>
 
-            {/* Center Emblem & Titles */}
+            {/* Center Title */}
             <View style={styles.headerCenterColumn}>
-              <View style={styles.emblemRing}>
-                <Image
-                  source={AYYAPPA_EMBLEM}
-                  style={styles.emblemImage}
-                  resizeMode="cover"
-                />
-              </View>
-
-              <Text style={styles.brandSubtitle}>— Saranam Ayyappa —</Text>
               <Text style={styles.mainTitle}>{uiTexts.editProfile}</Text>
-
-              <View style={styles.titleDividerContainer}>
-                <HeaderSubtitleFiligree />
-              </View>
             </View>
           </LinearGradient>
 
           {/* =========================================================================
-              2. PROFILE SUMMARY CARD
+              2. EXECUTIVE SPIRITUAL PROFILE SUMMARY CARD
              ========================================================================= */}
-          <View style={styles.summaryCard}>
+          <LinearGradient
+            colors={['#0F352A', '#184A3C', '#0C2820']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.summaryCard}
+          >
             <View style={styles.summaryRow}>
               {/* Avatar with Camera Badge */}
               <TouchableOpacity
@@ -1198,11 +1214,16 @@ export const EditProfileScreen: React.FC<Props> = ({
               >
                 <View style={styles.avatarBorderGlow}>
                   {uploadingPhoto ? (
-                    <ActivityIndicator size="small" color="#D84315" />
-                  ) : profileImageUrl ? (
-                    <Image source={{ uri: profileImageUrl }} style={styles.avatarPhoto} />
+                    <ActivityIndicator size="small" color="#DFA62E" />
+                  ) : profileImageUrl && !imageLoadFailed ? (
+                    <Image
+                      source={{ uri: resolveProfileImageUrl(profileImageUrl) || profileImageUrl }}
+                      style={styles.avatarPhoto}
+                      resizeMode="cover"
+                      onError={() => setImageLoadFailed(true)}
+                    />
                   ) : (
-                    <Image source={DEVOTEE_DEFAULT_AVATAR} style={styles.avatarPhoto} />
+                    <Image source={DEVOTEE_DEFAULT_AVATAR} style={styles.avatarPhoto} resizeMode="cover" />
                   )}
                 </View>
                 <View style={styles.cameraBadgeCircle}>
@@ -1217,9 +1238,7 @@ export const EditProfileScreen: React.FC<Props> = ({
                 </Text>
 
                 <View style={styles.phoneVerifiedRow}>
-                  <Text style={styles.phoneIcon}>📞</Text>
-                  <Text style={styles.phoneNumberText}>{phoneNumber}</Text>
-                  <Text style={styles.pipeDivider}>|</Text>
+                  <Text style={styles.phoneNumberText} numberOfLines={1}>{phoneNumber}</Text>
                   {isVerified && (
                     <View style={styles.verifiedBadge}>
                       <VerifiedCheckIcon />
@@ -1229,16 +1248,15 @@ export const EditProfileScreen: React.FC<Props> = ({
                 </View>
 
                 <View style={styles.devoteeSinceRow}>
-                  <Text style={styles.calendarMiniIcon}>📅</Text>
                   <Text style={styles.devoteeSinceText}>{uiTexts.devoteeSince} {devoteeSince}</Text>
                 </View>
 
-                <Text style={styles.summaryHintText}>
+                <Text style={styles.summaryHintText} numberOfLines={2}>
                   {uiTexts.updateDetailsDesc}
                 </Text>
               </View>
             </View>
-          </View>
+          </LinearGradient>
 
           {/* =========================================================================
               3. PERSONAL INFORMATION CARD
@@ -1554,7 +1572,26 @@ export const EditProfileScreen: React.FC<Props> = ({
                   </View>
                   <Switch
                     value={templeUpdates}
-                    onValueChange={setTempleUpdates}
+                    onValueChange={async (val) => {
+                      setTempleUpdates(val);
+                      const uid = currentUser?.id;
+                      if (uid) {
+                        const ok = await ApiService.updatePreferences(Number(uid), {
+                          devotionalUpdatesEnabled: val,
+                        });
+                        await StorageService.setStoredUser({
+                          ...(currentUser || {}),
+                          devotionalUpdatesEnabled: val,
+                        });
+                        if (ok) {
+                          setToastMessage(
+                            val
+                              ? 'Latest Updates enabled. You will receive admin updates & flash alerts.'
+                              : 'Latest Updates turned OFF. Admin updates & flash alerts paused.'
+                          );
+                        }
+                      }
+                    }}
                     trackColor={{ false: '#D7CCC8', true: '#D84315' }}
                     thumbColor="#FFFFFF"
                     style={styles.toggleSwitch}
@@ -1648,15 +1685,22 @@ export const EditProfileScreen: React.FC<Props> = ({
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>Profile Photo</Text>
-              <Text style={styles.modalSubtitle}>Choose an image for your sacred profile</Text>
+              <Text style={styles.modalSubtitle}>Update your profile picture</Text>
 
               <TouchableOpacity style={styles.modalOptionBtn} onPress={handleCaptureCamera}>
-                <Text style={styles.modalOptionIcon}>📷</Text>
-                <Text style={styles.modalOptionText}>Take Photo with Camera</Text>
+                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" style={{ marginRight: 10 }}>
+                  <Path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" stroke="#143B30" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                  <Circle cx={12} cy={13} r={4} stroke="#143B30" strokeWidth={1.8} />
+                </Svg>
+                <Text style={styles.modalOptionText}>Take Photo</Text>
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.modalOptionBtn} onPress={handlePickFromGallery}>
-                <Text style={styles.modalOptionIcon}>🖼️</Text>
+                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" style={{ marginRight: 10 }}>
+                  <Rect x={3} y={3} width={18} height={18} rx={2.5} stroke="#143B30" strokeWidth={1.8} />
+                  <Circle cx={8.5} cy={8.5} r={1.5} fill="#143B30" />
+                  <Path d="M21 15l-5-5L5 21" stroke="#143B30" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                </Svg>
                 <Text style={styles.modalOptionText}>Choose from Gallery</Text>
               </TouchableOpacity>
 
@@ -1664,12 +1708,16 @@ export const EditProfileScreen: React.FC<Props> = ({
                 style={styles.modalOptionBtn}
                 onPress={() => {
                   setProfileImageUrl(null);
+                  setImageLoadFailed(false);
                   setPhotoModalOpen(false);
                   setToastMessage('Default avatar restored');
                 }}
               >
-                <Text style={styles.modalOptionIcon}>🪷</Text>
-                <Text style={styles.modalOptionText}>Use Devotional Default Avatar</Text>
+                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" style={{ marginRight: 10 }}>
+                  <Path d="M3 12a9 9 0 1 0 3-6.7L3 8" stroke="#143B30" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                  <Path d="M3 3v5h5" stroke="#143B30" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                </Svg>
+                <Text style={styles.modalOptionText}>Reset to Default</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -2126,10 +2174,10 @@ const styles = StyleSheet.create({
     paddingBottom: 36,
   },
 
-  // --- 1. DEVOTIONAL HEADER ---
+  // --- 1. EXECUTIVE SPIRITUAL HEADER ---
   headerContainer: {
-    paddingTop: Platform.OS === 'ios' ? 24 : 32,
-    paddingBottom: 24,
+    minHeight: 56,
+    paddingVertical: 10,
     paddingHorizontal: 16,
     position: 'relative',
     borderBottomWidth: 1.5,
@@ -2163,28 +2211,17 @@ const styles = StyleSheet.create({
   },
   backCircleBtn: {
     position: 'absolute',
-    left: 18,
-    top: Platform.OS === 'ios' ? 26 : 34,
+    left: 16,
+    top: 9,
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#FFF8EB',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
     borderWidth: 1,
-    borderColor: '#E6CE9F',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 3,
-      },
-      android: {
-        elevation: 3,
-      },
-    }),
+    borderColor: 'rgba(223, 166, 46, 0.5)',
   },
   headerCenterColumn: {
     alignItems: 'center',
@@ -2218,43 +2255,42 @@ const styles = StyleSheet.create({
   },
   brandSubtitle: {
     color: '#F4C95D',
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: '700',
-    letterSpacing: 0.8,
+    letterSpacing: 1.1,
     textTransform: 'uppercase',
     marginBottom: 2,
     fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
   },
   mainTitle: {
     color: '#FFFDF9',
-    fontSize: 24,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
   },
   titleDividerContainer: {
     marginTop: 4,
   },
 
-  // --- 2. PROFILE SUMMARY CARD ---
+  // --- 2. EXECUTIVE PROFILE SUMMARY CARD ---
   summaryCard: {
     marginHorizontal: 16,
     marginTop: 14,
-    marginBottom: 10,
-    backgroundColor: '#FFFDF9',
+    marginBottom: 14,
     borderRadius: 18,
-    borderWidth: 1.2,
-    borderColor: '#E6CE9F',
-    padding: 14,
+    borderWidth: 1.4,
+    borderColor: '#DFA62E',
+    padding: 16,
     ...Platform.select({
       ios: {
-        shadowColor: '#0C251E',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.08,
-        shadowRadius: 6,
+        shadowColor: '#071914',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
       },
       android: {
-        elevation: 2.5,
+        elevation: 6,
       },
     }),
   },
@@ -2298,16 +2334,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   devoteeNameText: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: '#173D32',
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFDF8',
     fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    marginBottom: 3,
+    marginBottom: 4,
   },
   phoneVerifiedRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 3,
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 4,
   },
   phoneIcon: {
     fontSize: 12,
@@ -2315,7 +2353,7 @@ const styles = StyleSheet.create({
   },
   phoneNumberText: {
     fontSize: 12.5,
-    color: '#4B382A',
+    color: '#D5E5DE',
     fontWeight: '500',
   },
   pipeDivider: {
@@ -2326,30 +2364,36 @@ const styles = StyleSheet.create({
   verifiedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: 'rgba(22, 163, 74, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(134, 239, 172, 0.45)',
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
+    borderRadius: 10,
   },
   verifiedText: {
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: '700',
-    color: '#16A34A',
+    color: '#86EFAC',
     marginLeft: 3,
   },
   devoteeSinceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 3,
+    marginBottom: 4,
   },
   calendarMiniIcon: {
-    fontSize: 11,
+    fontSize: 12,
     marginRight: 4,
   },
   devoteeSinceText: {
     fontSize: 11.5,
-    color: '#6B5441',
+    color: '#F5CF78',
+    fontWeight: '600',
   },
   summaryHintText: {
-    fontSize: 11,
-    color: '#8B6645',
-    fontStyle: 'italic',
+    fontSize: 11.5,
+    color: '#B8CEC5',
   },
 
   // --- 3 & 4 & 5. SECTION CARDS ---
@@ -2389,6 +2433,7 @@ const styles = StyleSheet.create({
   },
   sectionBadgeIcon: {
     fontSize: 12,
+    fontWeight: '700',
     marginRight: 5,
   },
   sectionBadgeText: {
@@ -2409,10 +2454,10 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#4B382A',
     marginBottom: 5,
-    fontFamily: Platform.select({ ios: 'Poppins-SemiBold', android: 'Poppins_600SemiBold', default: 'Poppins_600SemiBold' }),
+    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', default: 'Poppins_700Bold' }),
   },
   asterisk: {
     color: '#C62828',
@@ -2420,18 +2465,18 @@ const styles = StyleSheet.create({
   },
   optionalSubLabel: {
     color: '#8A5D18',
-    fontWeight: '500',
-    fontSize: 11,
+    fontWeight: '700',
+    fontSize: 12,
   },
   inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FCF7ED',
-    borderWidth: 1,
-    borderColor: '#D8C3A5',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    height: 40,
+    backgroundColor: '#FAF6ED',
+    borderWidth: 1.2,
+    borderColor: '#E2D0A8',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 44,
     justifyContent: 'space-between',
   },
   inputError: {
@@ -2445,14 +2490,14 @@ const styles = StyleSheet.create({
     color: '#173D32',
     paddingVertical: 0,
     paddingHorizontal: 8,
-    fontFamily: Platform.select({ ios: 'Poppins-Regular', android: 'Poppins_400Regular', default: 'Poppins_400Regular' }),
+    fontFamily: Platform.select({ ios: 'Poppins-SemiBold', android: 'Poppins_600SemiBold', default: 'Poppins_600SemiBold' }),
   },
   dropdownValueText: {
     flex: 1,
     fontSize: 12.5,
     color: '#173D32',
     paddingHorizontal: 8,
-    fontFamily: Platform.select({ ios: 'Poppins-Medium', android: 'Poppins_500Medium', default: 'Poppins_500Medium' }),
+    fontFamily: Platform.select({ ios: 'Poppins-SemiBold', android: 'Poppins_600SemiBold', default: 'Poppins_600SemiBold' }),
   },
 
   // Gender Radio Group (Formatted into matching input card)
@@ -2493,9 +2538,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#D84315',
   },
   genderLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
+    fontWeight: '700',
     color: '#345147',
-    fontFamily: Platform.select({ ios: 'Poppins-Regular', android: 'Poppins_400Regular', default: 'Poppins_400Regular' }),
+    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', default: 'Poppins_700Bold' }),
   },
   genderLabelSelected: {
     color: '#D84315',
@@ -2524,18 +2570,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   toggleTitleText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
     color: '#173D32',
     marginLeft: 6,
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', default: 'Poppins_700Bold' }),
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', default: 'Poppins_800ExtraBold' }),
   },
   toggleSubtitleText: {
-    fontSize: 10,
+    fontSize: 14,
+    fontWeight: '700',
     color: '#2E7561',
     marginLeft: 26,
     marginTop: 2,
-    fontFamily: Platform.select({ ios: 'Poppins-Regular', android: 'Poppins_400Regular', default: 'Poppins_400Regular' }),
+    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', default: 'Poppins_700Bold' }),
   },
   toggleSwitch: {
     transform: [{ scaleX: 0.85 }, { scaleY: 0.85 }],
@@ -2650,7 +2697,8 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   navTabLabel: {
-    fontSize: 10.5,
+    fontSize: 12,
+    fontWeight: '700',
     color: '#E8C5A5',
     marginTop: 2,
   },
@@ -2670,7 +2718,7 @@ const styles = StyleSheet.create({
   },
   activeProfileLabel: {
     color: '#FFFFFF',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     marginLeft: 6,
   },
@@ -2703,15 +2751,16 @@ const styles = StyleSheet.create({
     }),
   },
   modalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 21,
+    fontWeight: '800',
     color: '#173D32',
     textAlign: 'center',
     marginBottom: 4,
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
   },
   modalSubtitle: {
-    fontSize: 12,
+    fontSize: 16,
+    fontWeight: '700',
     color: '#2E7561',
     textAlign: 'center',
     marginBottom: 14,
@@ -2789,7 +2838,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   dobColLabel: {
-    fontSize: 11,
+    fontSize: 12,
+    fontWeight: '700',
     color: '#6B5441',
     marginBottom: 4,
   },

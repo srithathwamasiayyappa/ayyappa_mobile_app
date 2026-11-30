@@ -630,7 +630,7 @@ const styles = StyleSheet.create({
     borderColor: '#DFA62E',
   },
   roleBadgeText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#B37812',
     letterSpacing: 0.5,
@@ -642,9 +642,9 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   profileLocation: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#65776F',
-    fontWeight: '500',
+    fontWeight: '700',
   },
   switchRoleBtn: {
     marginTop: 8,
@@ -654,9 +654,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   switchRoleBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#0C251E',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   sectionHeaderBanner: {
     flexDirection: 'row',
@@ -668,14 +668,15 @@ const styles = StyleSheet.create({
     fontSize: 20,
   },
   bannerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#0C251E',
   },
   bannerSubtitle: {
-    fontSize: 11,
+    fontSize: 15,
+    fontWeight: '700',
     color: '#65776F',
-    lineHeight: 15,
+    lineHeight: 21,
     marginTop: 1,
   },
   statsRow: {
@@ -706,11 +707,11 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#55665D',
     textAlign: 'center',
-    fontWeight: '500',
-    lineHeight: 13,
+    fontWeight: '700',
+    lineHeight: 17,
     marginBottom: 2,
   },
   statValue: {
@@ -728,8 +729,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionTitleText: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 21,
+    fontWeight: '800',
     color: '#0C251E',
   },
   addTempleBtn: {
@@ -783,7 +784,7 @@ const styles = StyleSheet.create({
   },
   statusPublishedText: {
     color: '#1F6B4E',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   statusPending: {
@@ -793,7 +794,7 @@ const styles = StyleSheet.create({
   },
   statusPendingText: {
     color: '#B57D18',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   statusRejected: {
@@ -803,17 +804,17 @@ const styles = StyleSheet.create({
   },
   statusRejectedText: {
     color: '#9B1C1C',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   statusBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   templeCardSummary: {
-    fontSize: 12,
+    fontSize: 16,
     color: '#4B5C54',
-    lineHeight: 16,
+    lineHeight: 23,
     marginBottom: 10,
   },
   templeCardActions: {
@@ -830,9 +831,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3EFE6',
   },
   cardActionBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#0C251E',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   cardActionBtnPrimary: {
     backgroundColor: '#0C251E',
@@ -840,7 +841,7 @@ const styles = StyleSheet.create({
   },
   cardActionBtnPrimaryText: {
     color: '#FFFDF8',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   emptyCard: {
@@ -864,16 +865,17 @@ const styles = StyleSheet.create({
     borderColor: '#E8DEC9',
   },
   emptyTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 4,
   },
   emptyDesc: {
-    fontSize: 11,
+    fontSize: 15,
+    fontWeight: '700',
     color: '#65776F',
     textAlign: 'center',
-    lineHeight: 15,
+    lineHeight: 21,
     paddingHorizontal: 8,
     marginBottom: 10,
   },
@@ -936,14 +938,15 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   quickCardTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#0C251E',
   },
   quickCardDesc: {
-    fontSize: 11,
+    fontSize: 15,
+    fontWeight: '700',
     color: '#65776F',
-    lineHeight: 15,
+    lineHeight: 21,
     marginTop: 2,
   },
   editBtn: {
@@ -962,12 +965,13 @@ const styles = StyleSheet.create({
     borderColor: '#0C251E',
   },
   editBtnIcon: {
-    fontSize: 11,
+    fontSize: 12,
+    fontWeight: '700',
     color: '#0C251E',
   },
   editBtnText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#0C251E',
   },
   menuCard: {
@@ -992,7 +996,7 @@ const styles = StyleSheet.create({
   menuLabel: {
     flex: 1,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#1A332B',
   },
   menuChevron: {

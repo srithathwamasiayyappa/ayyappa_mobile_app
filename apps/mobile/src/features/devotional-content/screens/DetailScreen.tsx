@@ -21,6 +21,7 @@ import { ApiService, resolveMediaUrl } from '../../../services/api';
 import { StorageService } from '../../../services/storageService';
 import { DevotionalDialog, DevotionalDialogType } from '../../../components/common/DevotionalDialog';
 import { SacredHeader } from '../../../components/common/SacredHeader';
+import { SacredReadingFrame, SacredSectionBanner, SacredLotusDivider } from '../../../components/common/SacredReadingFrame';
 
 const { width: WINDOW_WIDTH, height: WINDOW_HEIGHT } = Dimensions.get('window');
 const { width: SCREEN_WIDTH_FULL, height: SCREEN_HEIGHT_FULL } = Dimensions.get('screen');
@@ -304,8 +305,8 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
 
             elements.push(
             <View key={tableKey} style={styles.tableCardContainer}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={true} style={styles.tableScroll}>
-                <View style={styles.tableCard}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ minWidth: '100%' }} style={styles.tableScroll}>
+                <View style={[styles.tableCard, { width: '100%' }]}>
                   <View style={styles.tableHeaderRow}>
                     {headers.map((col, colIdx) => (
                       <View
@@ -368,7 +369,27 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
     lines.forEach((line, idx) => {
       const trimmed = line.trim();
 
-            if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+            if (trimmed.startsWith('||') && trimmed.endsWith('||')) {
+        if (inTable) flushTable(`table-${idx}`);
+        const cleanColophon = trimmed.replace(/^\|+|\|+$/g, '').replace(/\s+/g, ' ').trim();
+        if (cleanColophon) {
+          elements.push(
+            <View key={`colophon-${idx}`} style={styles.sectionHeaderCard}>
+              <Text
+                style={[styles.tableHeaderText, { textAlign: 'center' }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.72}
+              >
+                {cleanColophon}
+              </Text>
+            </View>
+          );
+        }
+        return;
+      }
+
+      if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
         const rawCols = trimmed.slice(1, -1).split('|').map((c) => c.trim());
         const isDelimiter = rawCols.every((c) => /^[-:]+$/.test(c));
             if (!isDelimiter) {
@@ -387,12 +408,11 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
 
             // Section Headers [ శ్రీ మహాగణపతి ]
             if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-        const headerText = trimmed.slice(1, -1).trim();
+        const headerText = trimmed.slice(1, -1).replace(/\s+/g, ' ').trim();
             elements.push(
-            <View key={`sec-${idx}`} style={styles.sectionHeaderCard}>
-              <View style={styles.goldLine} />
-              <Text style={styles.sectionHeaderText}>❖ {headerText} ❖</Text>
-              <View style={styles.goldLine} />
+            <View key={`sec-${idx}`}>
+              <SacredLotusDivider />
+              <SacredSectionBanner title={headerText} />
             </View>
             );
             return;
@@ -485,10 +505,26 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
 
             return (
             <View style={styles.screenContainer}>
-              <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent />
+              <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent={false} />
 
               {/* ── 1. SACRED DARK GREEN HEADER ── */}
-              <SacredHeader title={displayTitle} onBack={handleBack} />
+              <SacredHeader
+                title={displayTitle}
+                onBack={handleBack}
+                rightElement={
+                  !(subcategories && subcategories.length > 0) ? (
+                    <TouchableOpacity
+                      style={[styles.cardHeaderSaveBtn, isSaved && styles.cardHeaderSaveBtnActive]}
+                      onPress={handleToggleSave}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel="Favorite"
+                    >
+                      <HeartFavoriteIcon isSaved={isSaved} />
+                    </TouchableOpacity>
+                  ) : undefined
+                }
+              />
 
               {/* ── 2. SERENE DEITY WATERMARK BACKGROUND ── */}
               <Image
@@ -497,13 +533,13 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
                 resizeMode="contain"
               />
 
-              <ScrollView
-                style={styles.scrollView}
-                contentContainerStyle={styles.scrollContent}
-                showsVerticalScrollIndicator={false}
-              >
-                {subcategories && subcategories.length > 0 ? (
-                  /* Subcategory / Child Items Listing */
+              {subcategories && subcategories.length > 0 ? (
+                <ScrollView
+                  style={styles.scrollView}
+                  contentContainerStyle={styles.scrollContent}
+                  showsVerticalScrollIndicator={false}
+                >
+                  {/* Subcategory / Child Items Listing */}
                   <View style={styles.subListCardsContainer}>
                     {subcategories.map((sub: any, idx: number) => {
                       const subMedallion = resolveMedallion(sub, isAyyappa ? 'ayyappa' : 'ganesha');
@@ -536,36 +572,27 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
                       );
                     })}
                   </View>
-                ) : (
-                  /* ── 3. SACRED WHITE READING CARD (EXACT STYLE MATCHING REFERENCE) ── */
-                  <View style={styles.readingCard}>
-                    {/* Card Header with Circular Medallion */}
-                    <View style={styles.readingCardHeader}>
-                      <View style={styles.readingMedallionWrapper}>
-                        <Image
-                          source={medallionSource}
-                          style={styles.readingMedallionImage}
-                          resizeMode="cover"
-                        />
-                      </View>
-                      <View style={styles.readingTitleContainer}>
-                        <Text style={styles.readingTitle}>{displayTitle}</Text>
-                        <Text style={styles.readingSubtitle}>
+                </ScrollView>
+              ) : (
+                /* ── 3. FIXED SACRED READING FRAME ── */
+                <SacredReadingFrame fixed>
+                  <ScrollView
+                    style={styles.scrollView}
+                    contentContainerStyle={{ paddingTop: 2, paddingBottom: 10, paddingHorizontal: 26 }}
+                    showsVerticalScrollIndicator={false}
+                  >
+                    {/* Card Header */}
+                    <View style={[styles.readingCardHeader, { justifyContent: 'center', marginBottom: 4 }]}>
+                      <View style={[styles.readingTitleContainer, { marginLeft: 0, alignItems: 'center' }]}>
+                        <Text style={[styles.readingTitle, { textAlign: 'center' }]}>{displayTitle}</Text>
+                        <Text style={[styles.readingSubtitle, { textAlign: 'center' }]}>
                           {isAyyappa ? 'ఓం స్వామియే శరణమయ్యప్ప 🙏' : '|| శుభం భూయాత్ ||'}
                         </Text>
                       </View>
-                      <TouchableOpacity
-                        style={styles.cardHeaderSaveBtn}
-                        style={[styles.cardHeaderSaveBtn, isSaved && styles.cardHeaderSaveBtnActive]}
-                        onPress={handleToggleSave}
-                        activeOpacity={0.7}
-                      >
-                        <HeartFavoriteIcon isSaved={isSaved} />
-                      </TouchableOpacity>
                     </View>
 
-                    {/* Subtle Golden Divider */}
-                    <View style={styles.readingDivider} />
+                    {/* Sacred Lotus Divider */}
+                    <SacredLotusDivider />
 
                     {/* Devotional Content Body */}
                     {loading ? (
@@ -694,9 +721,9 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
                         ) : null}
                       </View>
                     )}
-                  </View>
-                )}
-              </ScrollView>
+                  </ScrollView>
+                </SacredReadingFrame>
+              )}
               <DevotionalDialog
                 visible={devotionalDialog.visible}
                 title={devotionalDialog.title}
@@ -743,10 +770,10 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
             headerTitle: {
               flex: 1,
             color: '#E6B800',
-            fontSize: 18,
-            fontWeight: '700',
+            fontSize: 22,
+            fontWeight: '800',
             letterSpacing: 0.3,
-            fontFamily: Platform.select({ios: 'Poppins-Bold', android: 'Poppins_700Bold', default: 'serif' }),
+            fontFamily: Platform.select({ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', default: 'Poppins_800ExtraBold' }),
   },
             headerFiligreeWrapper: {
               marginLeft: 8,
@@ -791,9 +818,6 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
               width: 38,
             height: 38,
             borderRadius: 19,
-            backgroundColor: '#F7F3E9',
-            borderWidth: 1,
-            borderColor: '#E6C898',
             backgroundColor: '#FAF5EA',
             borderWidth: 1.2,
             borderColor: '#DFC48D',
@@ -824,16 +848,16 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
             marginLeft: 12,
   },
             readingTitle: {
-              fontSize: 17,
-            fontWeight: '700',
+              fontSize: 21,
+            fontWeight: '800',
             color: '#173D32',
             marginBottom: 3,
-            fontFamily: Platform.select({ios: 'Poppins-Bold', android: 'Poppins_700Bold', default: 'serif' }),
+            fontFamily: Platform.select({ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', default: 'Poppins_800ExtraBold' }),
   },
             readingSubtitle: {
-              fontSize: 12.5,
+              fontSize: 16.5,
             color: '#8A5A0A',
-            fontWeight: '600',
+            fontWeight: '700',
   },
             readingDivider: {
               height: 1.2,
@@ -854,10 +878,11 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
               marginTop: 4,
   },
             readingBodyText: {
-              fontSize: 15,
-            lineHeight: 25,
-            color: '#2C1D11',
-            fontWeight: '500',
+              fontSize: 16.5,
+            lineHeight: 27,
+            color: '#2A180B',
+            fontWeight: '600',
+            textAlign: 'center',
             marginBottom: 8,
             fontFamily: Platform.select({ios: 'Georgia', android: 'serif', default: 'serif' }),
   },
@@ -895,13 +920,14 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
             marginRight: 8,
   },
             subItemTitle: {
-              fontSize: 15,
-            fontWeight: '700',
+              fontSize: 19,
+            fontWeight: '800',
             color: '#173D32',
             marginBottom: 2,
   },
             subItemSubtitle: {
-              fontSize: 12,
+              fontSize: 16,
+              fontWeight: '700',
             color: '#6B4B3D',
   },
             playIconContainer: {
@@ -958,12 +984,12 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
               flex: 1,
   },
             bulletBody: {
-              fontSize: 14.5,
-            lineHeight: 22,
+              fontSize: 18.5,
+            lineHeight: 26,
             color: '#2C1D11',
   },
             bulletTitleBold: {
-              fontWeight: '700',
+              fontWeight: '800',
             color: '#173D32',
   },
             bulletTitleValue: {
@@ -1040,8 +1066,8 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
             borderTopColor: '#F0E6D8',
   },
             itemTitle: {
-              fontSize: 15,
-            fontWeight: '700',
+              fontSize: 19,
+            fontWeight: '800',
             color: '#173D32',
             marginBottom: 4,
   },
@@ -1091,6 +1117,7 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
   },
             tableCellText: {
               fontSize: 12.5,
+              fontWeight: '700',
             color: '#2C1D11',
   },
             tableCellCenter: {
@@ -1119,6 +1146,7 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
             lineHeight: 24,
             color: '#8B4513',
             fontWeight: '700',
+            textAlign: 'center',
   },
             stepCardItem: {
               flexDirection: 'row',
@@ -1144,14 +1172,15 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
             fontWeight: '700',
   },
             stepTitle: {
-              fontSize: 15,
-            fontWeight: '700',
+              fontSize: 19,
+            fontWeight: '800',
             color: '#173D32',
             marginBottom: 4,
+            textAlign: 'center',
   },
             sectionTitle: {
-              fontSize: 15,
-            fontWeight: '700',
+              fontSize: 19,
+            fontWeight: '800',
             marginBottom: 10,
   },
 });

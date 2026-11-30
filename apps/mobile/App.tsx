@@ -6,13 +6,108 @@ import { StatusBar } from 'expo-status-bar';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-// Global Poppins Typography Configuration for the entire application
+// Global Poppins Typography Configuration for the entire application (Bold default)
 const defaultAppFont = Platform.select({
-  ios: 'Poppins-Regular',
-  android: 'Poppins_400Regular',
+  ios: 'Poppins-Bold',
+  android: 'Poppins_700Bold',
   web: 'Poppins, sans-serif',
-  default: 'Poppins_400Regular',
+  default: 'Poppins_700Bold',
 });
+
+let isIndicFontActive = false;
+
+// Patch Text.render once so Indic languages (te, kn, hi, ta) always use NTR_400Regular
+// even when individual screens specify Poppins or serif in StyleSheet
+try {
+  const TextAny = Text as any;
+  const origTextRender = TextAny.render;
+  if (origTextRender && !TextAny.__ntrPatched) {
+    TextAny.__ntrPatched = true;
+    TextAny.render = function (...args: any[]) {
+      const origin = origTextRender.apply(this, args);
+      if (origin && origin.props) {
+        const flatStyle = StyleSheet.flatten(origin.props.style) || {};
+        const fw = String(flatStyle.fontWeight || '');
+        const isBoldWeight = fw === '800' || fw === '900' || fw === '1000' || fw === 'bold';
+        const isSemiBold = fw === '600';
+        const extractText = (c: any): string => {
+          if (typeof c === 'string' || typeof c === 'number') return String(c);
+          if (Array.isArray(c)) return c.map(extractText).join('');
+          return '';
+        };
+        const rawText = extractText(origin.props.children);
+        const hasIndicChars = /[\u0900-\u0D7F]/.test(rawText);
+
+        // On Android, custom @expo-google-fonts TTFs (Poppins_700Bold, Poppins_800ExtraBold)
+        // must NOT be paired with fontWeight:'700'/'800' or Android can ignore the TTF and fall back.
+        if (!isIndicFontActive || (!hasIndicChars && rawText.trim().length > 0)) {
+          if (Platform.OS === 'android') {
+            if (fw === '800' || fw === '900') {
+              return React.cloneElement(origin, {
+                style: [origin.props.style, { fontFamily: 'Poppins_800ExtraBold', fontWeight: undefined }],
+              });
+            }
+            if (fw === '700' || fw === 'bold') {
+              return React.cloneElement(origin, {
+                style: [origin.props.style, { fontFamily: 'Poppins_700Bold', fontWeight: undefined }],
+              });
+            }
+            if (isSemiBold) {
+              return React.cloneElement(origin, {
+                style: [origin.props.style, { fontFamily: 'Poppins_600SemiBold', fontWeight: undefined }],
+              });
+            }
+          }
+          return origin;
+        }
+
+        // Indic language active with Indic characters: strictly use SreeKrushnadevaraya_400Regular across all screens
+        const isBold = fw === '700' || fw === '800' || fw === '900' || fw === '1000' || fw === 'bold';
+        const isSemi = fw === '600';
+        const baseFontSize = typeof flatStyle.fontSize === 'number' ? flatStyle.fontSize : 14;
+        const sizeMultiplier = isBold ? 1.22 : isSemi ? 1.16 : 1.12;
+        const scaledFontSize = Math.round(baseFontSize * sizeMultiplier);
+
+        const indicStyle: any = {
+          fontFamily: 'SreeKrushnadevaraya_400Regular',
+          fontWeight: 'normal',
+          fontSize: scaledFontSize,
+          includeFontPadding: true,
+        };
+        if (isBold || isSemi) {
+          if (!flatStyle.textShadowColor) {
+            indicStyle.textShadowColor = typeof flatStyle.color === 'string' ? flatStyle.color : '#112620';
+            indicStyle.textShadowOffset = { width: isBold ? 0.65 : 0.4, height: isBold ? 0.25 : 0.15 };
+            indicStyle.textShadowRadius = isBold ? 0.7 : 0.4;
+          }
+        }
+        if (typeof flatStyle.lineHeight === 'number') {
+          indicStyle.lineHeight = Math.ceil(scaledFontSize * 1.5);
+        }
+        return React.cloneElement(origin, {
+          style: [origin.props.style, indicStyle],
+        });
+      }
+      return origin;
+    };
+  }
+  const TextInputAny = TextInput as any;
+  const origTextInputRender = TextInputAny.render;
+  if (origTextInputRender && !TextInputAny.__ntrPatched) {
+    TextInputAny.__ntrPatched = true;
+    TextInputAny.render = function (...args: any[]) {
+      const origin = origTextInputRender.apply(this, args);
+      if (isIndicFontActive && origin && origin.props) {
+        return React.cloneElement(origin, {
+          style: [origin.props.style, { fontFamily: 'SreeKrushnadevaraya_400Regular', fontWeight: 'normal', includeFontPadding: true }],
+        });
+      }
+      return origin;
+    };
+  }
+} catch (e) {
+  // Non-fatal
+}
 
 // Configure defaultProps so every <Text> and <TextInput> without explicit style uses Poppins
 try {
@@ -72,6 +167,8 @@ import { TempleProfileScreen } from './src/features/services/screens/TempleProfi
 import { FoodDonationScreen } from './src/features/services/screens/FoodDonationScreen';
 import { DonationsScreen } from './src/features/services/screens/DonationsScreen';
 import { BottomTabBar } from './src/components/navigation/BottomTabBar';
+import { FlashUpdateModal, FlashUpdatePayload } from './src/components/common/FlashUpdateModal';
+import { ApiService } from './src/services/api';
 import { StorageService, MobileScreen } from './src/services/storageService';
 import { LocationService, standardizeCityName } from './src/services/locationService';
 import { SupportedLanguage, MainTab, TempleItem } from './src/types';
@@ -84,6 +181,8 @@ import {
   Poppins_700Bold,
   Poppins_800ExtraBold,
 } from '@expo-google-fonts/poppins';
+// @ts-ignore
+import { SreeKrushnadevaraya_400Regular } from '@expo-google-fonts/sree-krushnadevaraya';
 
 interface DetailState {
   id: string;
@@ -159,6 +258,8 @@ export default function App() {
     'Poppins-Bold': Poppins_700Bold,
     'Poppins-ExtraBold': Poppins_800ExtraBold,
     Poppins: Poppins_400Regular,
+    SreeKrushnadevaraya_400Regular,
+    SreeKrushnadevaraya: SreeKrushnadevaraya_400Regular,
   });
 
   const [fontTimeoutPassed, setFontTimeoutPassed] = useState(false);
@@ -176,6 +277,24 @@ export default function App() {
   const [currentScreen, setCurrentScreen] = useState<MobileScreen>('splash');
   const [navHistory, setNavHistory] = useState<NavHistoryEntry[]>([]);
   const [selectedLanguage, setSelectedLanguage] = useState<SupportedLanguage>('en');
+
+  // Strictly apply SreeKrushnadevaraya_400Regular for Telugu, Kannada, Hindi, Tamil; Poppins for English
+  useEffect(() => {
+    const useIndic = ['te', 'kn', 'hi', 'ta'].includes(selectedLanguage);
+    isIndicFontActive = useIndic;
+    const activeFont = useIndic ? 'SreeKrushnadevaraya_400Regular' : defaultAppFont;
+    try {
+      const TextComponent = Text as any;
+      if (!TextComponent.defaultProps) TextComponent.defaultProps = {};
+      TextComponent.defaultProps.style = [{ fontFamily: activeFont, ...(useIndic ? { fontWeight: 'normal' } : {}) }];
+
+      const TextInputComponent = TextInput as any;
+      if (!TextInputComponent.defaultProps) TextInputComponent.defaultProps = {};
+      TextInputComponent.defaultProps.style = [{ fontFamily: activeFont, ...(useIndic ? { fontWeight: 'normal' } : {}) }];
+    } catch (e) {
+      // Non-fatal if platform runtime seals defaultProps
+    }
+  }, [selectedLanguage]);
   const [hasLanguageSelected, setHasLanguageSelected] = useState<boolean>(false);
 
   useEffect(() => {
@@ -183,7 +302,7 @@ export default function App() {
       .then((val) => {
         if (val === 'true') setHasLanguageSelected(true);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
   const [currentDeity, setCurrentDeity] = useState<any>(null);
   const [activeDetail, setActiveDetail] = useState<DetailState | null>(null);
@@ -194,6 +313,8 @@ export default function App() {
   const [isReady, setIsReady] = useState(false);
   const [currentLocation, setCurrentLocation] = useState<string>('Bengaluru');
   const [pendingServiceTarget, setPendingServiceTarget] = useState<{ id: string; title: string } | null>(null);
+  const [flashUpdate, setFlashUpdate] = useState<FlashUpdatePayload | null>(null);
+  const [flashVisible, setFlashVisible] = useState(false);
   const lastBackPressRef = useRef<number>(0);
 
   // Sync and restore unified location state
@@ -204,6 +325,34 @@ export default function App() {
       }
     });
   }, []);
+
+  // Fetch active Flash Latest Update when on Home (strictly respects devotionalUpdatesEnabled toggle)
+  useEffect(() => {
+    const uid = currentUser?.id ? Number(currentUser.id) : 0;
+    if (!uid || currentScreen !== 'home') {
+      return;
+    }
+    let cancelled = false;
+    const roleParam = selectedRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER';
+    ApiService.getFlashLatestUpdate(uid, roleParam).then(async (res) => {
+      if (cancelled) return;
+      if (!res.enabled || !res.flash) {
+        setFlashVisible(false);
+        return;
+      }
+      try {
+        const dismissedId = await AsyncStorage.getItem('@ayyappa_dismissed_flash_id');
+        if (dismissedId && Number(dismissedId) === Number(res.flash.id)) {
+          return;
+        }
+      } catch {}
+      setFlashUpdate(res.flash);
+      setFlashVisible(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, currentScreen, selectedRole]);
 
   const handleLocationChange = (city: string) => {
     const std = standardizeCityName(city);
@@ -347,7 +496,7 @@ export default function App() {
       require('./assets/deities/saranam_deity_emblem.png'),
       require('./assets/role_selection/role_customer.jpg'),
       require('./assets/role_selection/role_dharma_kartha.jpg'),
-    ]).catch(() => {});
+    ]).catch(() => { });
 
     async function loadPersistedState() {
       const restored = await StorageService.restoreState();
@@ -522,7 +671,7 @@ export default function App() {
   // After devotee selects their language -> Mark as selected and navigate to Home screen
   const handleLanguageSelect = (lang: SupportedLanguage) => {
     setHasLanguageSelected(true);
-    AsyncStorage.setItem('@ayyappa_language_selected', 'true').catch(() => {});
+    AsyncStorage.setItem('@ayyappa_language_selected', 'true').catch(() => { });
     setSelectedLanguage(lang);
     StorageService.setStoredLanguage(lang);
     setActiveDetail(null);
@@ -788,402 +937,402 @@ export default function App() {
       {/* Screen Body */}
       <View style={styles.body}>
         <AppErrorBoundary onReset={() => setCurrentScreen('home')}>
-        {currentScreen === 'splash' && (
-          <SplashScreen onFinish={handleSplashFinish} />
-        )}
+          {currentScreen === 'splash' && (
+            <SplashScreen onFinish={handleSplashFinish} />
+          )}
 
-        {currentScreen === 'onboarding' && (
-          <OnboardingScreen
-            onFinish={handleOnboardingFinish}
-          />
-        )}
+          {currentScreen === 'onboarding' && (
+            <OnboardingScreen
+              onFinish={handleOnboardingFinish}
+            />
+          )}
 
-        {currentScreen === 'role_selection' && (
-          <RoleSelectionScreen
-            initialRole={selectedRole}
-            onContinue={handleRoleContinue}
-            onBack={handleRoleBack}
-          />
-        )}
+          {currentScreen === 'role_selection' && (
+            <RoleSelectionScreen
+              initialRole={selectedRole}
+              onContinue={handleRoleContinue}
+              onBack={handleRoleBack}
+            />
+          )}
 
-        {currentScreen === 'choose_deity' && (
-          <ChooseDeityScreen
-            currentLanguage={selectedLanguage}
-            onContinue={handleDeityContinue}
-            onBack={handleDeityBack}
-          />
-        )}
+          {currentScreen === 'choose_deity' && (
+            <ChooseDeityScreen
+              currentLanguage={selectedLanguage}
+              onContinue={handleDeityContinue}
+              onBack={handleDeityBack}
+            />
+          )}
 
-        {currentScreen === 'auth' && (
-          <AuthScreen
-            currentLanguage={selectedLanguage}
-            selectedRole={selectedRole}
-            initialStep={authInitialStep}
-            onLoginSuccess={handleAuthSuccess}
-            onSkip={handleSkipAuth}
-            onBack={handleAuthBack}
-          />
-        )}
+          {currentScreen === 'auth' && (
+            <AuthScreen
+              currentLanguage={selectedLanguage}
+              selectedRole={selectedRole}
+              initialStep={authInitialStep}
+              onLoginSuccess={handleAuthSuccess}
+              onSkip={handleSkipAuth}
+              onBack={handleAuthBack}
+            />
+          )}
 
-        {currentScreen === 'complete_profile' && (
-          <CompleteProfileScreen
-            currentLanguage={selectedLanguage}
-            currentUser={currentUser}
-            onProfileSaved={handleProfileDone}
-            onSkip={() => handleProfileDone(currentUser)}
-            onBack={handleGoBack}
-          />
-        )}
+          {currentScreen === 'complete_profile' && (
+            <CompleteProfileScreen
+              currentLanguage={selectedLanguage}
+              currentUser={currentUser}
+              onProfileSaved={handleProfileDone}
+              onSkip={() => handleProfileDone(currentUser)}
+              onBack={handleGoBack}
+            />
+          )}
 
-        {currentScreen === 'language' && (
-          <LanguageSelectionScreen
-            currentLanguage={selectedLanguage}
-            currentUser={currentUser}
-            currentDeity={currentDeity}
-            onLanguageSelected={handleLanguageSelect}
-          />
-        )}
+          {currentScreen === 'language' && (
+            <LanguageSelectionScreen
+              currentLanguage={selectedLanguage}
+              currentUser={currentUser}
+              currentDeity={currentDeity}
+              onLanguageSelected={handleLanguageSelect}
+            />
+          )}
 
-        {currentScreen === 'home' && (
-          <HomeScreen
-            currentLanguage={selectedLanguage}
-            currentUser={currentUser}
-            currentDeity={currentDeity}
-            currentLocation={currentLocation}
-            onLocationChange={handleLocationChange}
-            onOpenLanguageScreen={handleOpenLanguage}
-            onOpenAboutScreen={handleOpenAbout}
-            onOpenContactScreen={handleOpenContact}
-            onOpenDetail={handleOpenDetail}
-            onOpenPanchangam={handleOpenPanchangam}
-            onOpenFestivals={handleOpenFestivals}
-            onNavigateToCategories={() => handleTabChange('categories')}
-            onOpenNotifications={() => navigateTo('notifications')}
-            onOpenProfile={() => navigateTo('profile')}
-            onOpenSearch={() => handleTabChange('categories')}
-          />
-        )}
+          {currentScreen === 'home' && (
+            <HomeScreen
+              currentLanguage={selectedLanguage}
+              currentUser={currentUser}
+              currentDeity={currentDeity}
+              currentLocation={currentLocation}
+              onLocationChange={handleLocationChange}
+              onOpenLanguageScreen={handleOpenLanguage}
+              onOpenAboutScreen={handleOpenAbout}
+              onOpenContactScreen={handleOpenContact}
+              onOpenDetail={handleOpenDetail}
+              onOpenPanchangam={handleOpenPanchangam}
+              onOpenFestivals={handleOpenFestivals}
+              onNavigateToCategories={() => handleTabChange('categories')}
+              onOpenNotifications={() => navigateTo('notifications')}
+              onOpenProfile={() => navigateTo('profile')}
+              onOpenSearch={() => handleTabChange('categories')}
+            />
+          )}
 
-        {currentScreen === 'categories' && (
-          <ServicesScreen
-            currentLanguage={selectedLanguage}
-            currentDeity={currentDeity}
-            onOpenDetail={handleOpenDetail}
-            onOpenPanchangam={handleOpenPanchangam}
-            onDeityChange={(deity) => {
-              setCurrentDeity(deity);
-              StorageService.setStoredDeity(deity);
-            }}
-            onBack={handleGoBack}
-          />
-        )}
+          {currentScreen === 'categories' && (
+            <ServicesScreen
+              currentLanguage={selectedLanguage}
+              currentDeity={currentDeity}
+              onOpenDetail={handleOpenDetail}
+              onOpenPanchangam={handleOpenPanchangam}
+              onDeityChange={(deity) => {
+                setCurrentDeity(deity);
+                StorageService.setStoredDeity(deity);
+              }}
+              onBack={handleGoBack}
+            />
+          )}
 
-        {currentScreen === 'profile' && (
-          <ProfileScreen
-            currentLanguage={selectedLanguage}
-            currentUser={currentUser}
-            currentDeity={currentDeity}
-            selectedRole={selectedRole}
-            userRole={selectedRole}
-            onRoleSwitch={(role) => {
-              setSelectedRole(role);
-              StorageService.setPendingRole(role);
-              if (currentUser) {
-                const u = { ...currentUser, role };
-                setCurrentUser(u);
-                StorageService.setStoredUser(u);
-              }
-            }}
-            onOpenEditProfile={() => navigateTo('edit_profile')}
-            onOpenNotifications={() => navigateTo('notifications')}
-            onOpenTerms={() => navigateTo('terms')}
-            onOpenPrivacyPolicy={() => navigateTo('privacy_policy')}
-            onOpenRefundPolicy={() => navigateTo('refund_policy')}
-            onOpenAbout={() => navigateTo('about')}
-            onOpenAuth={() => navigateTo('auth')}
-            onLanguageChange={(lang) => setSelectedLanguage(lang)}
-            onDeityChange={(deity) => {
-              setCurrentDeity(deity);
-              StorageService.setStoredDeity(deity);
-            }}
-            onLogout={handleLogout}
-            onBack={handleGoBack}
-            onOpenFestivals={handleOpenFestivals}
-            onNavigateDestination={(screen: string, detail?: { id: string; title: string }) => {
-              navigateTo(screen as MobileScreen, detail || null);
-            }}
-          />
-        )}
+          {currentScreen === 'profile' && (
+            <ProfileScreen
+              currentLanguage={selectedLanguage}
+              currentUser={currentUser}
+              currentDeity={currentDeity}
+              selectedRole={selectedRole}
+              userRole={selectedRole}
+              onRoleSwitch={(role) => {
+                setSelectedRole(role);
+                StorageService.setPendingRole(role);
+                if (currentUser) {
+                  const u = { ...currentUser, role };
+                  setCurrentUser(u);
+                  StorageService.setStoredUser(u);
+                }
+              }}
+              onOpenEditProfile={() => navigateTo('edit_profile')}
+              onOpenNotifications={() => navigateTo('notifications')}
+              onOpenTerms={() => navigateTo('terms')}
+              onOpenPrivacyPolicy={() => navigateTo('privacy_policy')}
+              onOpenRefundPolicy={() => navigateTo('refund_policy')}
+              onOpenAbout={() => navigateTo('about')}
+              onOpenAuth={() => navigateTo('auth')}
+              onLanguageChange={(lang) => setSelectedLanguage(lang)}
+              onDeityChange={(deity) => {
+                setCurrentDeity(deity);
+                StorageService.setStoredDeity(deity);
+              }}
+              onLogout={handleLogout}
+              onBack={handleGoBack}
+              onOpenFestivals={handleOpenFestivals}
+              onNavigateDestination={(screen: string, detail?: { id: string; title: string }) => {
+                navigateTo(screen as MobileScreen, detail || null);
+              }}
+            />
+          )}
 
-        {currentScreen === 'edit_profile' && (
-          <EditProfileScreen
-            currentLanguage={selectedLanguage}
-            currentUser={currentUser}
-            isOnboarding={false}
-            onBack={handleGoBack}
-            onProfileSaved={handleProfileSaved}
-            onLanguageChange={handleLanguageSelect}
-            onNavigateTab={(tab) => {
-              if (tab === 'home') navigateTo('home');
-              else if (tab === 'categories') navigateTo('categories');
-              else if (tab === 'profile') navigateTo('profile');
-            }}
-          />
-        )}
+          {currentScreen === 'edit_profile' && (
+            <EditProfileScreen
+              currentLanguage={selectedLanguage}
+              currentUser={currentUser}
+              isOnboarding={false}
+              onBack={handleGoBack}
+              onProfileSaved={handleProfileSaved}
+              onLanguageChange={handleLanguageSelect}
+              onNavigateTab={(tab) => {
+                if (tab === 'home') navigateTo('home');
+                else if (tab === 'categories') navigateTo('categories');
+                else if (tab === 'profile') navigateTo('profile');
+              }}
+            />
+          )}
 
-        {currentScreen === 'terms' && (
-          <TermsScreen
-            currentLanguage={selectedLanguage}
-            onBack={handleGoBack}
-          />
-        )}
-
-        {currentScreen === 'privacy_policy' && (
-          <PrivacyPolicyScreen
-            currentLanguage={selectedLanguage}
-            onBack={handleGoBack}
-          />
-        )}
-
-        {currentScreen === 'refund_policy' && (
-          <RefundPolicyScreen
-            currentLanguage={selectedLanguage}
-            onBack={handleGoBack}
-          />
-        )}
-
-        {currentScreen === 'about' && (
-          <AboutScreen
-            currentLanguage={selectedLanguage}
-            onBack={handleGoBack}
-            onNavigate={(screen, detail) => {
-              navigateTo(screen as MobileScreen, detail || null);
-            }}
-          />
-        )}
-
-        {currentScreen === 'contact' && (
-          <ContactScreen
-            currentLanguage={selectedLanguage}
-            onBack={handleBackToHome}
-          />
-        )}
-
-        {currentScreen === 'panchangam' && (
-          <PanchangamScreen
-            currentLanguage={selectedLanguage}
-            currentLocation={currentLocation}
-            onLocationChange={handleLocationChange}
-            onBack={handleGoBack}
-          />
-        )}
-
-        {currentScreen === 'festivals' && (
-          <FestivalsScreen
-            currentLanguage={selectedLanguage}
-            onBack={handleGoBack}
-          />
-        )}
-
-        {currentScreen === 'category_listing' && activeDetail && (
-          <CategoryListingScreen
-            categoryId={activeDetail.id}
-            categoryTitle={activeDetail.title}
-            currentLanguage={selectedLanguage}
-            initialDeity={activeDetail.deity || 'all'}
-            onSelectItem={(id, title, rawId, isCategoryWithTypes) => {
-              if (
-                isCategoryWithTypes ||
-                id === 'sri-vigneshwara-ashtottara' ||
-                id === 'sri-maha-ganapathi-pooja' ||
-                id === 'sri-subramanya-ashtottara' ||
-                id === 'sri-subrahmanya' ||
-                id === 'sri-subrahmanyeshwara' ||
-                id === 'sri-ayyappa-ashtottara' ||
-                id === 'sri-dharma-sastha-pooja' ||
-                id === 'sri-dharma-sastha' ||
-                rawId === '6' ||
-                rawId === '7' ||
-                rawId === '8' ||
-                rawId === '229' ||
-                (title && (
-                  title.includes('మహాగణపతి') ||
-                  title.toLowerCase().includes('mahaganapathi') ||
-                  title.includes('సుబ్రహ్మణ్య') ||
-                  title.toLowerCase().includes('subrahmanya') ||
-                  title.toLowerCase().includes('subramanya') ||
-                  title.includes('ధర్మ శాస్త') ||
-                  title.includes('ధర్మశాస్త') ||
-                  title.toLowerCase().includes('dharma sastha') ||
-                  title.toLowerCase().includes('dharmasastha')
-                ))
-              ) {
-                navigateTo('subcategory_types', { id, title, rawId, parentTitle: activeDetail.title });
-              } else if (
-                activeDetail.id === 'pooja-vidhanam' ||
-                id.includes('pooja') ||
-                id.includes('vratham') ||
-                id.includes('abhishekam')
-              ) {
-                navigateTo('pooja_detail', { id, title, rawId });
-              } else if (
-                activeDetail.id === 'bhajans' ||
-                activeDetail.id === 'songs' ||
-                activeDetail.id === 'harathis' ||
-                id === 'bhajans' ||
-                id === 'harathis' ||
-                id.includes('bhajan') ||
-                id.includes('harathi') ||
-                id.includes('keerthana') ||
-                id.includes('song')
-              ) {
-                navigateTo('sloka_detail', { id, title, rawId, category: 'bhajans', parentTitle: activeDetail.title });
-              } else if (
-                activeDetail.id === 'slokas' ||
-                activeDetail.id === 'astothrams' ||
-                activeDetail.id === 'stotras' ||
-                activeDetail.id === 'divine-stotras' ||
-                id.includes('sloka') ||
-                id.includes('stotram') ||
-                id.includes('astothram') ||
-                id.includes('ashtottaram') ||
-                id.includes('tandava') ||
-                id.includes('pancharatnam') ||
-                id.includes('gayatri') ||
-                id.includes('suprabhatam') ||
-                id.includes('ashtakam') ||
-                id.includes('chalisa') ||
-                id.includes('kavasam')
-              ) {
-                navigateTo('sloka_detail', { id, title, rawId });
-              } else {
-                navigateTo('detail', { id, title, rawId });
-              }
-            }}
-            onBack={handleGoBack}
-          />
-        )}
-
-        {currentScreen === 'subcategory_types' && activeDetail && (
-          <SubcategoryTypesScreen
-            subcategoryId={activeDetail.id}
-            subcategoryTitle={activeDetail.title}
-            parentCategoryTitle={activeDetail.parentTitle || 'Pooja Vidhanam'}
-            currentLanguage={selectedLanguage}
-            onSelectType={(type) => {
-              const lowerSlug = (type.slug || type.id || '').toLowerCase();
-              if (
-                lowerSlug.includes('pooja') ||
-                lowerSlug.includes('vratham') ||
-                lowerSlug.includes('abhishekam')
-              ) {
-                navigateTo('pooja_detail', { id: type.slug || type.id, title: type.title, rawId: type.id });
-              } else {
-                navigateTo('sloka_detail', { id: type.slug || type.id, title: type.title, rawId: type.id });
-              }
-            }}
-            onBack={handleGoBack}
-          />
-        )}
-
-        {currentScreen === 'bhajans_songs' && (
-          <BhajansSongsScreen
-            initialCategory={
-              activeDetail?.id === 'harathis'
-                ? 'harathis'
-                : activeDetail?.id === 'songs'
-                ? 'songs'
-                : 'bhajans'
-            }
-            currentLanguage={selectedLanguage}
-            currentDeity={currentDeity}
-            onBack={handleGoBack}
-            onOpenTrackDetail={(trackId, trackTitle) => {
-              navigateTo('sloka_detail', { id: trackId, title: trackTitle });
-            }}
-          />
-        )}
-
-        {currentScreen === 'live_streams' && (
-          <LiveStreamsScreen
-            currentLanguage={selectedLanguage}
-            currentDeity={currentDeity}
-            onBack={handleGoBack}
-            onOpenTempleDetail={(templeId, templeName) => {
-              navigateTo('temple_detail', { id: templeId, title: templeName });
-            }}
-          />
-        )}
-
-        {currentScreen === 'temples' && (
-          <TemplesListScreen
-            currentLanguage={selectedLanguage}
-            currentDeity={currentDeity?.name || currentDeity?.id}
-            onBack={handleGoBack}
-            onSelectTemple={(temple) => {
-              setActiveTempleData(temple);
-              navigateTo('temple_detail', { id: temple.id, title: temple.name });
-            }}
-          />
-        )}
-
-        {currentScreen === 'temple_detail' && activeDetail && (
-          <TempleProfileScreen
-            templeId={activeDetail.id}
-            templeData={activeTempleData}
-            currentLanguage={selectedLanguage}
-            onBack={handleGoBack}
-            onOpenLiveDarshan={(streamId, templeTitle) => {
-              navigateTo('live_streams', { id: streamId, title: templeTitle });
-            }}
-          />
-        )}
-
-        {(currentScreen === 'pooja_detail' ||
-          currentScreen === 'sloka_detail' ||
-          currentScreen === 'detail') &&
-          activeDetail && (
-            <DetailScreen
-              title={activeDetail.title}
-              itemId={activeDetail.id}
-              rawId={activeDetail.rawId}
+          {currentScreen === 'terms' && (
+            <TermsScreen
               currentLanguage={selectedLanguage}
               onBack={handleGoBack}
             />
           )}
 
-        {currentScreen === 'food_donation' && (
-          <FoodDonationScreen
-            currentLanguage={selectedLanguage}
-            initialTab={activeDetail?.id === 'contribute' ? 'contribute' : 'locations'}
-            onBack={handleGoBack}
-            onNavigateToDonations={() => navigateTo('donations')}
-          />
-        )}
+          {currentScreen === 'privacy_policy' && (
+            <PrivacyPolicyScreen
+              currentLanguage={selectedLanguage}
+              onBack={handleGoBack}
+            />
+          )}
 
-        {currentScreen === 'donations' && (
-          <DonationsScreen
-            currentLanguage={selectedLanguage}
-            currentUser={currentUser}
-            onBack={handleGoBack}
-            onNavigateToAnnadanam={() =>
-              navigateTo('food_donation', { id: 'contribute', title: 'Food Donation (Annadanam)' })
-            }
-            onNavigateToAuth={() => navigateTo('auth')}
-          />
-        )}
+          {currentScreen === 'refund_policy' && (
+            <RefundPolicyScreen
+              currentLanguage={selectedLanguage}
+              onBack={handleGoBack}
+            />
+          )}
 
-        {currentScreen === 'notifications' && (
-          <NotificationsScreen
-            currentLanguage={selectedLanguage}
-            currentUser={currentUser}
-            userRole={selectedRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER'}
-            onBack={handleGoBack}
-            onNavigateDestination={(screen: string, detail?: { id: string; title: string }) => {
-              navigateTo(screen as MobileScreen, detail || null);
-            }}
-          />
-        )}
+          {currentScreen === 'about' && (
+            <AboutScreen
+              currentLanguage={selectedLanguage}
+              onBack={handleGoBack}
+              onNavigate={(screen, detail) => {
+                navigateTo(screen as MobileScreen, detail || null);
+              }}
+            />
+          )}
+
+          {currentScreen === 'contact' && (
+            <ContactScreen
+              currentLanguage={selectedLanguage}
+              onBack={handleBackToHome}
+            />
+          )}
+
+          {currentScreen === 'panchangam' && (
+            <PanchangamScreen
+              currentLanguage={selectedLanguage}
+              currentLocation={currentLocation}
+              onLocationChange={handleLocationChange}
+              onBack={handleGoBack}
+            />
+          )}
+
+          {currentScreen === 'festivals' && (
+            <FestivalsScreen
+              currentLanguage={selectedLanguage}
+              onBack={handleGoBack}
+            />
+          )}
+
+          {currentScreen === 'category_listing' && activeDetail && (
+            <CategoryListingScreen
+              categoryId={activeDetail.id}
+              categoryTitle={activeDetail.title}
+              currentLanguage={selectedLanguage}
+              initialDeity={activeDetail.deity || 'all'}
+              onSelectItem={(id, title, rawId, isCategoryWithTypes) => {
+                if (
+                  isCategoryWithTypes ||
+                  id === 'sri-vigneshwara-ashtottara' ||
+                  id === 'sri-maha-ganapathi-pooja' ||
+                  id === 'sri-subramanya-ashtottara' ||
+                  id === 'sri-subrahmanya' ||
+                  id === 'sri-subrahmanyeshwara' ||
+                  id === 'sri-ayyappa-ashtottara' ||
+                  id === 'sri-dharma-sastha-pooja' ||
+                  id === 'sri-dharma-sastha' ||
+                  rawId === '6' ||
+                  rawId === '7' ||
+                  rawId === '8' ||
+                  rawId === '229' ||
+                  (title && (
+                    title.includes('మహాగణపతి') ||
+                    title.toLowerCase().includes('mahaganapathi') ||
+                    title.includes('సుబ్రహ్మణ్య') ||
+                    title.toLowerCase().includes('subrahmanya') ||
+                    title.toLowerCase().includes('subramanya') ||
+                    title.includes('ధర్మ శాస్త') ||
+                    title.includes('ధర్మశాస్త') ||
+                    title.toLowerCase().includes('dharma sastha') ||
+                    title.toLowerCase().includes('dharmasastha')
+                  ))
+                ) {
+                  navigateTo('subcategory_types', { id, title, rawId, parentTitle: activeDetail.title });
+                } else if (
+                  activeDetail.id === 'pooja-vidhanam' ||
+                  id.includes('pooja') ||
+                  id.includes('vratham') ||
+                  id.includes('abhishekam')
+                ) {
+                  navigateTo('pooja_detail', { id, title, rawId });
+                } else if (
+                  activeDetail.id === 'bhajans' ||
+                  activeDetail.id === 'songs' ||
+                  activeDetail.id === 'harathis' ||
+                  id === 'bhajans' ||
+                  id === 'harathis' ||
+                  id.includes('bhajan') ||
+                  id.includes('harathi') ||
+                  id.includes('keerthana') ||
+                  id.includes('song')
+                ) {
+                  navigateTo('sloka_detail', { id, title, rawId, category: 'bhajans', parentTitle: activeDetail.title });
+                } else if (
+                  activeDetail.id === 'slokas' ||
+                  activeDetail.id === 'astothrams' ||
+                  activeDetail.id === 'stotras' ||
+                  activeDetail.id === 'divine-stotras' ||
+                  id.includes('sloka') ||
+                  id.includes('stotram') ||
+                  id.includes('astothram') ||
+                  id.includes('ashtottaram') ||
+                  id.includes('tandava') ||
+                  id.includes('pancharatnam') ||
+                  id.includes('gayatri') ||
+                  id.includes('suprabhatam') ||
+                  id.includes('ashtakam') ||
+                  id.includes('chalisa') ||
+                  id.includes('kavasam')
+                ) {
+                  navigateTo('sloka_detail', { id, title, rawId });
+                } else {
+                  navigateTo('detail', { id, title, rawId });
+                }
+              }}
+              onBack={handleGoBack}
+            />
+          )}
+
+          {currentScreen === 'subcategory_types' && activeDetail && (
+            <SubcategoryTypesScreen
+              subcategoryId={activeDetail.id}
+              subcategoryTitle={activeDetail.title}
+              parentCategoryTitle={activeDetail.parentTitle || 'Pooja Vidhanam'}
+              currentLanguage={selectedLanguage}
+              onSelectType={(type) => {
+                const lowerSlug = (type.slug || type.id || '').toLowerCase();
+                if (
+                  lowerSlug.includes('pooja') ||
+                  lowerSlug.includes('vratham') ||
+                  lowerSlug.includes('abhishekam')
+                ) {
+                  navigateTo('pooja_detail', { id: type.slug || type.id, title: type.title, rawId: type.id });
+                } else {
+                  navigateTo('sloka_detail', { id: type.slug || type.id, title: type.title, rawId: type.id });
+                }
+              }}
+              onBack={handleGoBack}
+            />
+          )}
+
+          {currentScreen === 'bhajans_songs' && (
+            <BhajansSongsScreen
+              initialCategory={
+                activeDetail?.id === 'harathis'
+                  ? 'harathis'
+                  : activeDetail?.id === 'songs'
+                    ? 'songs'
+                    : 'bhajans'
+              }
+              currentLanguage={selectedLanguage}
+              currentDeity={currentDeity}
+              onBack={handleGoBack}
+              onOpenTrackDetail={(trackId, trackTitle) => {
+                navigateTo('sloka_detail', { id: trackId, title: trackTitle });
+              }}
+            />
+          )}
+
+          {currentScreen === 'live_streams' && (
+            <LiveStreamsScreen
+              currentLanguage={selectedLanguage}
+              currentDeity={currentDeity}
+              onBack={handleGoBack}
+              onOpenTempleDetail={(templeId, templeName) => {
+                navigateTo('temple_detail', { id: templeId, title: templeName });
+              }}
+            />
+          )}
+
+          {currentScreen === 'temples' && (
+            <TemplesListScreen
+              currentLanguage={selectedLanguage}
+              currentDeity={currentDeity?.name || currentDeity?.id}
+              onBack={handleGoBack}
+              onSelectTemple={(temple) => {
+                setActiveTempleData(temple);
+                navigateTo('temple_detail', { id: temple.id, title: temple.name });
+              }}
+            />
+          )}
+
+          {currentScreen === 'temple_detail' && activeDetail && (
+            <TempleProfileScreen
+              templeId={activeDetail.id}
+              templeData={activeTempleData}
+              currentLanguage={selectedLanguage}
+              onBack={handleGoBack}
+              onOpenLiveDarshan={(streamId, templeTitle) => {
+                navigateTo('live_streams', { id: streamId, title: templeTitle });
+              }}
+            />
+          )}
+
+          {(currentScreen === 'pooja_detail' ||
+            currentScreen === 'sloka_detail' ||
+            currentScreen === 'detail') &&
+            activeDetail && (
+              <DetailScreen
+                title={activeDetail.title}
+                itemId={activeDetail.id}
+                rawId={activeDetail.rawId}
+                currentLanguage={selectedLanguage}
+                onBack={handleGoBack}
+              />
+            )}
+
+          {currentScreen === 'food_donation' && (
+            <FoodDonationScreen
+              currentLanguage={selectedLanguage}
+              initialTab={activeDetail?.id === 'contribute' ? 'contribute' : 'locations'}
+              onBack={handleGoBack}
+              onNavigateToDonations={() => navigateTo('donations')}
+            />
+          )}
+
+          {currentScreen === 'donations' && (
+            <DonationsScreen
+              currentLanguage={selectedLanguage}
+              currentUser={currentUser}
+              onBack={handleGoBack}
+              onNavigateToAnnadanam={() =>
+                navigateTo('food_donation', { id: 'contribute', title: 'Food Donation (Annadanam)' })
+              }
+              onNavigateToAuth={() => navigateTo('auth')}
+            />
+          )}
+
+          {currentScreen === 'notifications' && (
+            <NotificationsScreen
+              currentLanguage={selectedLanguage}
+              currentUser={currentUser}
+              userRole={selectedRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER'}
+              onBack={handleGoBack}
+              onNavigateDestination={(screen: string, detail?: { id: string; title: string }) => {
+                navigateTo(screen as MobileScreen, detail || null);
+              }}
+            />
+          )}
         </AppErrorBoundary>
 
         {/* Sacred Devotional Watermark - Centered on Every Page Except Splash and Home Screens */}
@@ -1206,6 +1355,40 @@ export default function App() {
           language={selectedLanguage}
         />
       )}
+
+      {/* Flash Latest Update Modal (Strictly shown only if user opted in) */}
+      <FlashUpdateModal
+        visible={flashVisible}
+        flash={flashUpdate}
+        onDismiss={async () => {
+          setFlashVisible(false);
+          if (flashUpdate?.id) {
+            try {
+              await AsyncStorage.setItem('@ayyappa_dismissed_flash_id', String(flashUpdate.id));
+            } catch {}
+          }
+        }}
+        onAction={async (flash) => {
+          setFlashVisible(false);
+          if (flash?.id) {
+            try {
+              await AsyncStorage.setItem('@ayyappa_dismissed_flash_id', String(flash.id));
+            } catch {}
+          }
+          const target = (flash.deepLinkScreen || '').replace(/^app:\/\//, '').replace(/^\//, '').trim();
+          const title = flash.deepLinkTitle || flash.title || 'Details';
+          if (target === 'panchangam') navigateTo('panchangam');
+          else if (target === 'festivals') navigateTo('festivals');
+          else if (target === 'temples') navigateTo('temples');
+          else if (target === 'donations') navigateTo('donations');
+          else if (target === 'live-streams') navigateTo('live_streams');
+          else if (target === 'notifications') navigateTo('notifications');
+          else if (target === 'pooja-vidhanam') navigateTo('pooja_detail', { id: 'pooja-vidhanam', title });
+          else if (target === 'stotras' || target === 'slokas') navigateTo('sloka_detail', { id: target, title });
+          else if (target === 'bhajans_songs' || target === 'bhajans') navigateTo('bhajans_songs', { id: 'bhajans', title });
+          else if (target) navigateTo('detail', { id: target, title });
+        }}
+      />
     </View>
   );
 }

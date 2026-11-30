@@ -211,14 +211,42 @@ export class UsersService {
   /**
    * Upload Profile Photo (Base64 JPEG/PNG)
    */
-  async uploadProfilePhoto(userId: number, base64Image: string) {
+  async uploadProfilePhoto(
+    userId: number,
+    base64Image: string,
+    extra?: { email?: string; phoneNumber?: string; fullName?: string },
+  ) {
     if (!base64Image) {
       throw new BadRequestException('Image data is required.');
     }
 
-    let user = await this.prisma.appUser.findUnique({
-      where: { id: userId },
-    });
+    let user = userId > 0
+      ? await this.prisma.appUser.findUnique({ where: { id: userId } })
+      : null;
+
+    if (!user && (extra?.email || extra?.phoneNumber)) {
+      const cleanEmail = extra.email ? extra.email.trim().toLowerCase() : undefined;
+      const cleanPhone = extra.phoneNumber ? extra.phoneNumber.trim() : undefined;
+      user = await this.prisma.appUser.findFirst({
+        where: {
+          OR: [
+            ...(cleanEmail ? [{ email: cleanEmail }] : []),
+            ...(cleanPhone ? [{ phoneNumber: cleanPhone }] : []),
+          ],
+        },
+      });
+      if (!user) {
+        user = await this.prisma.appUser.create({
+          data: {
+            email: cleanEmail || null,
+            phoneNumber: cleanPhone || null,
+            fullName: extra.fullName ? extra.fullName.trim() : 'Devotee',
+            preferredLang: 'te',
+          },
+        });
+      }
+    }
+
     if (!user) {
       throw new BadRequestException('Devotee user not found.');
     }
@@ -228,7 +256,10 @@ export class UsersService {
     const cleanBase64 = base64Image.replace(/^data:image\/\w+;base64,/, '');
     const buffer = Buffer.from(cleanBase64, 'base64');
 
-    const uploadsDir = path.resolve(process.cwd(), 'uploads/profiles');
+    const uploadsRoot = fs.existsSync(path.join(process.cwd(), 'apps', 'api', 'uploads'))
+      ? path.join(process.cwd(), 'apps', 'api', 'uploads')
+      : path.resolve(process.cwd(), 'uploads');
+    const uploadsDir = path.join(uploadsRoot, 'profiles');
     if (!fs.existsSync(uploadsDir)) {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }

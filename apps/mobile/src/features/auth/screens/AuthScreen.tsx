@@ -826,17 +826,6 @@ export const AuthScreen: React.FC<Props> = ({
                 )}
               </View>
 
-              {/* Devotee / Tester Quick OTP Fallback */}
-              <TouchableOpacity
-                onPress={() => setOtpCode('123456')}
-                style={styles.testOtpHelperButton}
-                activeOpacity={0.75}
-              >
-                <Text style={styles.testOtpHelperText}>
-                  SMS not arriving? <Text style={styles.testOtpCodeHighlight}>Tap here to fill test code 123456</Text>
-                </Text>
-              </TouchableOpacity>
-
               <TouchableOpacity
                 style={styles.verifyCtaWrapper}
                 activeOpacity={0.88}
@@ -944,8 +933,8 @@ export const AuthScreen: React.FC<Props> = ({
                   <Text style={styles.panelSubtitleText}>
                     {currentStep === 'LOGIN'
                       ? (activeRole === 'DHARMA_KARTHA'
-                          ? 'Access temple management, events and devotional services'
-                          : 'Access your devotional services, bookings,\nupdates and more')
+                        ? 'Access temple management, events and devotional services'
+                        : 'Access your devotional services, bookings,\nupdates and more')
                       : 'Enter your mobile number to register your spiritual profile'}
                   </Text>
 
@@ -1335,29 +1324,29 @@ const styles = StyleSheet.create({
   },
   panelHeadingText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
     fontSize: SCREEN_HEIGHT < 700 ? 18 : 20,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#173D32',
     textAlign: 'center',
     letterSpacing: 0.2,
   },
   panelSubtitleText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_700Bold',
     }),
     fontSize: SCREEN_HEIGHT < 700 ? 11 : 12,
-    fontWeight: '400',
+    fontWeight: '700',
     color: '#55665D',
     textAlign: 'center',
-    lineHeight: 16,
+    lineHeight: 20,
     marginTop: 2,
     marginBottom: 10,
   },
@@ -1415,27 +1404,27 @@ const styles = StyleSheet.create({
   },
   roleCardTitle: {
     fontFamily: Platform.select({
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
+      web: 'Poppins, sans-serif',
+      default: 'Poppins_800ExtraBold',
+    }),
+    fontSize: 16.5,
+    fontWeight: '800',
+    color: '#173D32',
+    lineHeight: 23,
+  },
+  roleCardSubtitle: {
+    fontFamily: Platform.select({
       ios: 'Poppins-Bold',
       android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
       default: 'Poppins_700Bold',
     }),
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '700',
-    color: '#173D32',
-    lineHeight: 15,
-  },
-  roleCardSubtitle: {
-    fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
-      web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
-    }),
-    fontSize: 9.5,
-    fontWeight: '400',
     color: '#55665D',
-    lineHeight: 12,
+    lineHeight: 19,
   },
   roleRadioBadge: {
     marginLeft: 4,
@@ -1458,7 +1447,7 @@ const styles = StyleSheet.create({
   },
   radioCheckmarkText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     marginTop: -1,
   },
@@ -1556,7 +1545,7 @@ const styles = StyleSheet.create({
   phoneTextInput: {
     flex: 1,
     height: 44,
-    fontFamily: Platform.select({ ios: 'Poppins-Regular', android: 'Poppins_400Regular', default: 'Poppins_400Regular' }),
+    fontFamily: Platform.select({ ios: 'Poppins-SemiBold', android: 'Poppins_600SemiBold', default: 'Poppins_600SemiBold' }),
     fontSize: 14,
     color: '#173D32',
     paddingVertical: 0,
@@ -1594,15 +1583,15 @@ const styles = StyleSheet.create({
   },
   checkmarkIcon: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     marginTop: -1,
   },
   consentTextBody: {
     flex: 1,
-    fontSize: 10.5,
+    fontSize: 14.5,
     color: '#55665D',
-    lineHeight: 14,
+    lineHeight: 21,
   },
   consentLinkText: {
     color: '#075E2B',
@@ -1660,10 +1649,10 @@ const styles = StyleSheet.create({
   },
   orDividerText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Medium',
-      android: 'Poppins_500Medium',
+      ios: 'Poppins-SemiBold',
+      android: 'Poppins_600SemiBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_500Medium',
+      default: 'Poppins_600SemiBold',
     }),
     fontSize: 12.5,
     color: '#55665D',
@@ -1752,18 +1741,19 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   otpTitleText: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', default: 'Poppins_700Bold' }),
-    fontSize: 22,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', default: 'Poppins_800ExtraBold' }),
+    fontSize: 26,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 6,
     textAlign: 'center',
   },
   otpSubtitleText: {
-    fontSize: 14,
+    fontSize: 18,
+    fontWeight: '700',
     color: '#695147',
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: 25,
   },
   otpPhoneHighlight: {
     fontWeight: '700',
@@ -1875,24 +1865,24 @@ const styles = StyleSheet.create({
   },
   thathwamasiTitle: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 16,
+    fontSize: 20,
     fontWeight: '800',
     color: '#063E2D',
     letterSpacing: 0.5,
   },
   thathwamasiSubheader: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Medium',
-      android: 'Poppins_500Medium',
+      ios: 'Poppins-SemiBold',
+      android: 'Poppins_600SemiBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_500Medium',
+      default: 'Poppins_600SemiBold',
     }),
-    fontSize: 11,
+    fontSize: 12,
     color: '#8A7B6B',
     textAlign: 'center',
     marginTop: 1,
@@ -1918,12 +1908,12 @@ const styles = StyleSheet.create({
   thathwamasiBulletText: {
     flex: 1,
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-SemiBold',
+      android: 'Poppins_600SemiBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_600SemiBold',
     }),
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#263D33',
     lineHeight: 17,
   },
@@ -1945,15 +1935,15 @@ const styles = StyleSheet.create({
   },
   thathwamasiEssenceText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Medium',
-      android: 'Poppins_500Medium',
+      ios: 'Poppins-SemiBold',
+      android: 'Poppins_600SemiBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_500Medium',
+      default: 'Poppins_600SemiBold',
     }),
-    fontSize: 10.5,
+    fontSize: 12,
     color: '#65776E',
     textAlign: 'center',
     fontStyle: 'italic',
-    lineHeight: 15,
+    lineHeight: 17,
   },
 });

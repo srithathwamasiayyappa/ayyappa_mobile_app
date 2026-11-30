@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
   badge: {
     backgroundColor: '#D84315',
     color: '#FFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 'bold',
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -437,8 +437,8 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: 22,
+    fontWeight: '800',
   },
   closeBtn: {
     paddingHorizontal: 12,
@@ -449,7 +449,7 @@ const styles = StyleSheet.create({
   closeBtnText: {
     color: '#FFF',
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   tabsRow: {
     flexDirection: 'row',
@@ -469,7 +469,7 @@ const styles = StyleSheet.create({
   tabText: {
     color: '#888',
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   tabTextActive: {
     color: '#FF9800',
@@ -561,14 +561,14 @@ const styles = StyleSheet.create({
   },
   catTitle: {
     color: '#FFF',
-    fontSize: 15,
-    fontWeight: 'bold',
+    fontSize: 19,
+    fontWeight: '800',
     flex: 1,
   },
   audioPill: {
     backgroundColor: '#E65100',
     color: '#FFF',
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: 'bold',
     paddingHorizontal: 5,
     paddingVertical: 1,
@@ -577,7 +577,8 @@ const styles = StyleSheet.create({
   },
   catDesc: {
     color: '#999',
-    fontSize: 12,
+    fontSize: 16,
+    fontWeight: '700',
     marginTop: 2,
   },
   actionsRow: {
@@ -609,8 +610,8 @@ const styles = StyleSheet.create({
   },
   sectionHeading: {
     color: '#FFB74D',
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: 20,
+    fontWeight: '800',
     marginBottom: 6,
   },
   helperText: {
@@ -650,6 +651,7 @@ const styles = StyleSheet.create({
   statLabel: {
     color: '#888',
     fontSize: 12,
+    fontWeight: '700',
   },
   statValue: {
     color: '#FFF',
@@ -680,8 +682,8 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     color: '#FFB74D',
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: 20,
+    fontWeight: '800',
   },
   modalCloseText: {
     color: '#FFF',
@@ -694,7 +696,7 @@ const styles = StyleSheet.create({
   inputLabel: {
     color: '#CCC',
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     marginTop: 12,
     marginBottom: 4,
   },
@@ -741,6 +743,7 @@ const styles = StyleSheet.create({
   cancelBtnText: {
     color: '#AAA',
     fontSize: 14,
+    fontWeight: '700',
   },
   saveModalBtn: {
     backgroundColor: '#4CAF50',

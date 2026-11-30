@@ -93,13 +93,13 @@ const styles = StyleSheet.create({
   },
   labelText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Medium',
-      android: 'Poppins_500Medium',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_500Medium',
+      default: 'Poppins_700Bold',
     }),
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '700',
     color: '#FFF8E8',
     letterSpacing: 0.6,
     marginTop: 8,

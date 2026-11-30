@@ -661,7 +661,7 @@ const styles = StyleSheet.create({
   backBtnText: {
     fontSize: 14,
     color: '#0C251E',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   container: {
     flex: 1,
@@ -687,17 +687,18 @@ const styles = StyleSheet.create({
     borderColor: '#DFA62E',
   },
   mainHeading: {
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 26,
+    fontWeight: '800',
     color: '#0C251E',
     textAlign: 'center',
     marginBottom: 8,
   },
   subHeading: {
-    fontSize: 13,
+    fontSize: 17,
+    fontWeight: '800',
     color: '#55665D',
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 24,
     paddingHorizontal: 12,
   },
   formCard: {
@@ -713,14 +714,14 @@ const styles = StyleSheet.create({
     }),
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 14,
   },
   fieldLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#1B3B30',
     marginBottom: 6,
     marginTop: 10,
@@ -729,7 +730,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#71857C',
     marginBottom: 12,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   classificationDropdownContainer: {
     marginBottom: 14,
@@ -761,18 +762,19 @@ const styles = StyleSheet.create({
     fontSize: 20,
   },
   dropdownSelectedTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#1A332B',
   },
   dropdownSelectedDesc: {
-    fontSize: 11.5,
+    fontSize: 15.5,
+    fontWeight: '700',
     color: '#65776F',
     marginTop: 2,
-    lineHeight: 15,
+    lineHeight: 22,
   },
   dropdownChevron: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#B27F15',
     fontWeight: '700',
   },
@@ -802,18 +804,19 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   dropdownItemTitle: {
-    fontSize: 13.5,
-    fontWeight: '600',
+    fontSize: 17.5,
+    fontWeight: '800',
     color: '#1A332B',
   },
   dropdownItemTitleActive: {
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#B27F15',
   },
   dropdownItemDesc: {
-    fontSize: 11,
+    fontSize: 15,
+    fontWeight: '700',
     color: '#65776F',
-    lineHeight: 14,
+    lineHeight: 21,
     marginLeft: 22,
   },
   dropdownItemDescActive: {
@@ -875,7 +878,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   dropdownArrow: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#66776F',
     marginLeft: 6,
   },
@@ -896,7 +899,7 @@ const styles = StyleSheet.create({
   },
   cancelBtnText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#4B5C54',
   },
   submitBtn: {
@@ -936,8 +939,8 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 14,
     textAlign: 'center',
@@ -997,7 +1000,7 @@ const styles = StyleSheet.create({
   },
   imageModeBtnText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#65776F',
   },
   imageModeBtnTextActive: {

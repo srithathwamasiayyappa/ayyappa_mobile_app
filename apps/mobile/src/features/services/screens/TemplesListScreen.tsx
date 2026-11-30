@@ -80,7 +80,7 @@ const ChevronRightIcon = () => (
 // Multilingual translations for UI labels
 const UI_TRANSLATIONS: Record<string, Record<string, string>> = {
   screenTitle: {
-    en: 'Temples in India',
+    en: 'Hindu Temples',
     te: 'భారతదేశ ప్రముఖ దేవాలయాలు',
     kn: 'ಭಾರತದ ಪ್ರಸಿದ್ಧ ದೇವಾಲಯಗಳು',
     ta: 'இந்தியாவின் புகழ்பெற்ற கோயில்கள்',
@@ -278,7 +278,7 @@ export const TemplesListScreen: React.FC<Props> = ({
           {/* Screen Title */}
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerTitle} numberOfLines={1}>
-              {UI_TRANSLATIONS.screenTitle[langKey] || 'Temples in India'}
+              {UI_TRANSLATIONS.screenTitle[langKey] || 'Hindu Temples'}
             </Text>
           </View>
 
@@ -452,9 +452,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 54,
   },
   headerTitle: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 21,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 25,
+    fontWeight: '800',
     color: '#FFF8E7',
     textAlign: 'center',
     letterSpacing: 0.5,
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     marginLeft: 10,
-    fontFamily: Platform.select({ ios: 'Poppins-Regular', android: 'Poppins_400Regular', web: 'Poppins, sans-serif', default: 'Poppins_400Regular' }),
+    fontFamily: Platform.select({ ios: 'Poppins-SemiBold', android: 'Poppins_600SemiBold', web: 'Poppins, sans-serif', default: 'Poppins_600SemiBold' }),
     fontSize: 14.5,
     color: '#0C251E',
     paddingVertical: 0,
@@ -538,8 +538,9 @@ const styles = StyleSheet.create({
     borderColor: '#E8CD9C',
   },
   filterPillText: {
-    fontFamily: Platform.select({ ios: 'Poppins-Regular', android: 'Poppins_400Regular', web: 'Poppins, sans-serif', default: 'Poppins_400Regular' }),
+    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
     fontSize: 13.5,
+    fontWeight: '700',
   },
   filterPillTextSelected: {
     color: '#FFF8E7',
@@ -596,10 +597,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   templeLocationText: {
-    fontFamily: Platform.select({ ios: 'Poppins-Regular', android: 'Poppins_400Regular', web: 'Poppins, sans-serif', default: 'Poppins_400Regular' }),
+    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
     fontSize: 13,
     color: '#745348',
-    fontWeight: '400',
+    fontWeight: '700',
     marginTop: 2.5,
   },
   cardRightChevron: {
@@ -617,7 +618,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   emptyText: {
-    fontFamily: Platform.select({ ios: 'Poppins-Regular', android: 'Poppins_400Regular', web: 'Poppins, sans-serif', default: 'Poppins_400Regular' }),
+    fontFamily: Platform.select({ ios: 'Poppins-SemiBold', android: 'Poppins_600SemiBold', web: 'Poppins, sans-serif', default: 'Poppins_600SemiBold' }),
     fontSize: 15,
     color: '#745348',
     textAlign: 'center',

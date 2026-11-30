@@ -268,6 +268,8 @@ export const BottomTabBar: React.FC<Props> = ({
                     isActive && styles.tabLabelActive,
                   ]}
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
                 >
                   {tab.label}
                 </Text>
@@ -305,7 +307,8 @@ const styles = StyleSheet.create({
   },
   barContainer: {
     flexDirection: 'row',
-    height: 64,
+    minHeight: 68,
+    paddingVertical: 4,
     alignItems: 'center',
     justifyContent: 'space-around',
     paddingHorizontal: 6,
@@ -335,11 +338,11 @@ const styles = StyleSheet.create({
     transform: [{ scale: 1.05 }],
   },
   tabLabel: {
-    fontSize: 10.5,
-    fontWeight: '500',
+    fontSize: 12,
+    fontWeight: '700',
     marginTop: 2,
     letterSpacing: 0.2,
-    fontFamily: Platform.select({ ios: 'Poppins-Medium', android: 'Poppins-Medium', default: 'System' }),
+    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins-Bold', default: 'System' }),
   },
   tabLabelActive: {
     fontWeight: '700',

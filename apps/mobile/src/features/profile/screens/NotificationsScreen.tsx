@@ -410,8 +410,22 @@ export const NotificationsScreen: React.FC<Props> = ({
       prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n))
     );
 
-    // 3. Navigate to destination
+    // 3. Navigate to destination (supports both legacy destinationType and admin deep linkUrl)
     if (onNavigateDestination) {
+      const rawLink = ((item as any).linkUrl || (item as any).destination || '').replace(/^app:\/\//, '').replace(/^\//, '').trim();
+      if (rawLink) {
+        if (rawLink === 'panchangam') onNavigateDestination('panchangam', { id: 'today', title: 'Daily Panchangam' });
+        else if (rawLink === 'festivals') onNavigateDestination('festivals', { id: 'festivals', title: 'Festivals' });
+        else if (rawLink === 'temples') onNavigateDestination('temples', { id: 'temples', title: 'Sacred Temples' });
+        else if (rawLink === 'donations') onNavigateDestination('donations', { id: 'seva', title: 'Donations' });
+        else if (rawLink === 'live-streams') onNavigateDestination('live_streams', { id: 'sabarimala', title: 'Live Streams' });
+        else if (rawLink === 'pooja-vidhanam') onNavigateDestination('pooja_detail', { id: 'pooja-vidhanam', title: item.title || 'Pooja Vidhanam' });
+        else if (rawLink === 'stotras' || rawLink === 'slokas') onNavigateDestination('sloka_detail', { id: rawLink, title: item.title || 'Stotram' });
+        else if (rawLink === 'bhajans_songs' || rawLink === 'bhajans') onNavigateDestination('bhajans_songs', { id: 'bhajans', title: item.title || 'Bhajans' });
+        else if (rawLink !== 'notifications') onNavigateDestination('detail', { id: rawLink, title: item.title || 'Details' });
+        return;
+      }
+
       if (item.destinationType === 'live_streams') {
         onNavigateDestination('live_streams', { id: item.destinationId || 'sabarimala', title: 'Live Streams' });
       } else if (item.destinationType === 'temple_detail') {
@@ -506,9 +520,9 @@ export const NotificationsScreen: React.FC<Props> = ({
             <Text style={styles.headerTitle}>{t('screenTitle')}</Text>
           </View>
 
-          {/* Right Header Actions: Mark All Read & Settings */}
+          {/* Right Header Actions: Mark All Read */}
           <View style={styles.headerRightBox}>
-            {notifications.length > 0 && notifications.some((n) => !n.isRead && !readIds.includes(n.id)) && (
+            {notifications.length > 0 && notifications.some((n) => !n.isRead && !readIds.includes(n.id)) ? (
               <TouchableOpacity
                 style={styles.markAllHeaderBtn}
                 onPress={handleMarkAllRead}
@@ -519,15 +533,9 @@ export const NotificationsScreen: React.FC<Props> = ({
                   {markingAllRead ? '...' : t('markAllRead')}
                 </Text>
               </TouchableOpacity>
+            ) : (
+              <View style={{ width: 40 }} />
             )}
-            <TouchableOpacity
-              style={styles.headerIconBtn}
-              onPress={() => setSettingsOpen(true)}
-              activeOpacity={0.7}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            >
-              <GearSettingsIcon />
-            </TouchableOpacity>
           </View>
         </View>
 
@@ -792,15 +800,15 @@ const styles = StyleSheet.create({
     borderColor: '#DFA62E',
   },
   markAllHeaderText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#FFD700',
   },
   headerTitle: {
-    fontSize: 21,
-    fontWeight: '700',
+    fontSize: 25,
+    fontWeight: '800',
     color: '#FFFDF8',
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
     letterSpacing: 0.5,
   },
   goldSeparator: {
@@ -855,8 +863,8 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   itemTitle: {
-    fontSize: 15.5,
-    fontWeight: '600',
+    fontSize: 19.5,
+    fontWeight: '800',
     color: '#0C251E',
     flex: 1,
   },
@@ -884,7 +892,7 @@ const styles = StyleSheet.create({
     minWidth: 55,
   },
   timeText: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#8C6D58',
     fontWeight: '500',
   },
@@ -906,18 +914,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#0C251E',
     marginTop: 16,
     marginBottom: 6,
     textAlign: 'center',
   },
   emptyDesc: {
-    fontSize: 13,
+    fontSize: 17,
+    fontWeight: '700',
     color: '#215344',
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 24,
   },
 
   // Modal Styles
@@ -943,8 +952,8 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E8CD9C',
   },
   modalHeaderTitle: {
-    fontSize: 18.5,
-    fontWeight: '700',
+    fontSize: 22.5,
+    fontWeight: '800',
     color: '#0C251E',
   },
   modalCloseBtn: {
@@ -955,9 +964,10 @@ const styles = StyleSheet.create({
     paddingTop: 14,
   },
   modalDescription: {
-    fontSize: 13.5,
+    fontSize: 17.5,
+    fontWeight: '700',
     color: '#0C251E',
-    lineHeight: 19,
+    lineHeight: 25,
     marginBottom: 16,
   },
   preferenceRow: {
@@ -977,15 +987,16 @@ const styles = StyleSheet.create({
     paddingRight: 10,
   },
   preferenceTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
+    fontSize: 18.5,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 2,
   },
   preferenceSubtitle: {
-    fontSize: 12,
+    fontSize: 16,
+    fontWeight: '700',
     color: '#215344',
-    lineHeight: 16,
+    lineHeight: 23,
   },
   doneButton: {
     backgroundColor: '#173D32',

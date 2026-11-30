@@ -658,10 +658,10 @@ const styles = StyleSheet.create({
   // Card Typography
   cardHeadingTitle: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
     fontSize: SCREEN_HEIGHT < 700 ? 19 : 21.5,
     fontWeight: '800',
@@ -672,15 +672,16 @@ const styles = StyleSheet.create({
   },
   cardSubtitleText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_700Bold',
     }),
     fontSize: SCREEN_HEIGHT < 700 ? 11.5 : 12.5,
+    fontWeight: '700',
     color: '#38352E',
     textAlign: 'center',
-    lineHeight: 16.5,
+    lineHeight: 20.5,
     marginTop: 4,
     marginBottom: SCREEN_HEIGHT < 700 ? 12 : 16,
     paddingHorizontal: 8,
@@ -731,10 +732,10 @@ const styles = StyleSheet.create({
   },
   guideTitleText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
     fontSize: SCREEN_HEIGHT < 700 ? 15 : 16.5,
     fontWeight: '800',
@@ -744,14 +745,15 @@ const styles = StyleSheet.create({
   },
   guideDescText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_700Bold',
     }),
     fontSize: SCREEN_HEIGHT < 700 ? 10.5 : 11.5,
+    fontWeight: '700',
     color: '#38352E',
-    lineHeight: 15.5,
+    lineHeight: 19.5,
   },
 
   // Bottom Green Mountain & Temple Illustration

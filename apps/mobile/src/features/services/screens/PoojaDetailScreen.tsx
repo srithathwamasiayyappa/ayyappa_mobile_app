@@ -23,6 +23,8 @@ import { SupportedLanguage } from '../../../types';
 import { ApiService, resolveMediaUrl } from '../../../services/api';
 import { StorageService } from '../../../services/storageService';
 import { DevotionalDialog, DevotionalDialogType } from '../../../components/common/DevotionalDialog';
+import { SacredHeader } from '../../../components/common/SacredHeader';
+import { SacredReadingFrame, SacredSectionBanner, SacredLotusDivider } from '../../../components/common/SacredReadingFrame';
 
 const { width: WINDOW_WIDTH, height: WINDOW_HEIGHT } = Dimensions.get('window');
 const { width: SCREEN_WIDTH_FULL, height: SCREEN_HEIGHT_FULL } = Dimensions.get('screen');
@@ -694,32 +696,33 @@ export const PoojaDetailScreen: React.FC<Props> = ({
 
     return (
       <SafeAreaView style={styles.screenContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent />
+        <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent={false} />
 
         {/* Top Header with Back Arrow to return to sub-items list */}
-        <LinearGradient
-          colors={['#173D32', '#173D32', '#0C251E']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.padiHeaderBar}
-        >
-          <TouchableOpacity
-            style={styles.padiBackBtn}
-            onPress={() => setSelectedSubItem(null)}
-            activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            accessibilityRole="button"
-            accessibilityLabel="Back to list"
-          >
-            <Text style={styles.padiBackArrowText}>←</Text>
-          </TouchableOpacity>
-          <Text style={styles.padiHeaderTitle} numberOfLines={1}>
-            {currentTitle}
-          </Text>
-          <View style={styles.headerFiligreeWrapper}>
-            <HeaderCornerFiligree flipped />
-          </View>
-        </LinearGradient>
+        <SacredHeader
+          title={currentTitle}
+          onBack={() => setSelectedSubItem(null)}
+          rightElement={
+            <TouchableOpacity
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: isSaved ? '#FFF0F2' : '#FFFDF8',
+                borderWidth: 1.2,
+                borderColor: isSaved ? '#FDA4AF' : '#DFA62E',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              onPress={handleToggleSave}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Favorite"
+            >
+              <HeartFavoriteIcon isSaved={isSaved} />
+            </TouchableOpacity>
+          }
+        />
 
         {/* Serene Deity Watermark Background */}
         <Image
@@ -728,32 +731,25 @@ export const PoojaDetailScreen: React.FC<Props> = ({
           resizeMode="contain"
         />
 
-        <ScrollView
-          style={styles.subListScrollView}
-          contentContainerStyle={styles.detailScrollContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={loadingDetail}
-              onRefresh={() => handleSelectSubItem(selectedSubItem)}
-              colors={['#173D32', '#DFA62E']}
-              tintColor="#173D32"
-            />
-          }
-        >
-          <View style={styles.readingCard}>
-            {/* Card Header with Medallion */}
-            <View style={styles.readingCardHeader}>
-              <View style={styles.readingMedallionWrapper}>
-                <Image
-                  source={subItemMedallion}
-                  style={styles.readingMedallionImage}
-                  resizeMode="cover"
-                />
-              </View>
-              <View style={styles.readingTitleContainer}>
-                <Text style={styles.readingTitle}>{currentTitle}</Text>
-                <Text style={styles.readingSubtitle}>
+        <SacredReadingFrame fixed>
+          <ScrollView
+            style={styles.subListScrollView}
+            contentContainerStyle={{ paddingTop: 2, paddingBottom: 10, paddingHorizontal: 26 }}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={loadingDetail}
+                onRefresh={() => handleSelectSubItem(selectedSubItem)}
+                colors={['#173D32', '#DFA62E']}
+                tintColor="#173D32"
+              />
+            }
+          >
+            {/* Card Header */}
+            <View style={[styles.readingCardHeader, { justifyContent: 'center', marginBottom: 4 }]}>
+              <View style={[styles.readingTitleContainer, { marginLeft: 0, alignItems: 'center' }]}>
+                <Text style={[styles.readingTitle, { textAlign: 'center' }]}>{currentTitle}</Text>
+                <Text style={[styles.readingSubtitle, { textAlign: 'center' }]}>
                   {poojaContent.deityId === 'ayyappa'
                     ? 'ఓం స్వామియే శరణమయ్యప్ప 🙏'
                     : '|| శుభం భూయాత్ ||'}
@@ -761,7 +757,7 @@ export const PoojaDetailScreen: React.FC<Props> = ({
               </View>
             </View>
 
-            <View style={styles.readingDivider} />
+            <SacredLotusDivider />
 
             {/* Devotional Content Text */}
             {loadingDetail ? (
@@ -788,21 +784,23 @@ export const PoojaDetailScreen: React.FC<Props> = ({
                     const trimmed = paragraph.trim();
                     if (!trimmed) return null;
                     if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+                      const cleanHeading = trimmed.slice(1, -1).replace(/\s+/g, ' ').trim();
                       return (
-                        <View key={`heading-${pIdx}`} style={styles.sectionHeaderCard}>
-                          <Text style={styles.sectionHeaderText}>❖ {trimmed.slice(1, -1)} ❖</Text>
+                        <View key={`heading-${pIdx}`}>
+                          <SacredLotusDivider />
+                          <SacredSectionBanner title={cleanHeading} />
                         </View>
                       );
                     }
                     if (trimmed.startsWith('•') || trimmed.startsWith('*')) {
                       return (
-                        <Text key={`bullet-${pIdx}`} style={styles.readingBodyText}>
+                        <Text key={`bullet-${pIdx}`} style={[styles.readingBodyText, { marginBottom: 6 }]}>
                           {trimmed}
                         </Text>
                       );
                     }
                     return (
-                      <Text key={`p-${pIdx}`} style={styles.readingBodyText}>
+                      <Text key={`p-${pIdx}`} style={[styles.readingBodyText, { marginBottom: 6 }]}>
                         {trimmed}
                       </Text>
                     );
@@ -905,8 +903,8 @@ export const PoojaDetailScreen: React.FC<Props> = ({
                 ) : null}
               </View>
             )}
-          </View>
-        </ScrollView>
+          </ScrollView>
+        </SacredReadingFrame>
         <DevotionalDialog
           visible={devotionalDialog.visible}
           title={devotionalDialog.title}
@@ -925,32 +923,10 @@ export const PoojaDetailScreen: React.FC<Props> = ({
   // =========================================================================
   return (
     <SafeAreaView style={styles.screenContainer}>
-      <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent />
+      <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent={false} />
 
       {/* Sacred Header Bar */}
-      <LinearGradient
-        colors={['#173D32', '#173D32', '#0C251E']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.padiHeaderBar}
-      >
-        <TouchableOpacity
-          style={styles.padiBackBtn}
-          onPress={onBack}
-          activeOpacity={0.7}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Text style={styles.padiBackArrowText}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.padiHeaderTitle} numberOfLines={1}>
-          {displayTitle}
-        </Text>
-        <View style={styles.headerFiligreeWrapper}>
-          <HeaderCornerFiligree flipped />
-        </View>
-      </LinearGradient>
+      <SacredHeader title={displayTitle} onBack={onBack} />
 
       {/* Serene Deity Watermark Background */}
       <Image
@@ -1351,9 +1327,9 @@ const styles = StyleSheet.create({
   padiHeaderTitle: {
     flex: 1,
     color: '#FFD700',
-    fontSize: 18,
-    fontWeight: '700',
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', default: 'Poppins_700Bold' }),
+    fontSize: 22,
+    fontWeight: '800',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', default: 'Poppins_800ExtraBold' }),
     letterSpacing: 0.3,
   },
   headerFiligreeWrapper: {
@@ -1455,18 +1431,18 @@ const styles = StyleSheet.create({
     paddingRight: 6,
   },
   subItemCardTitle: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', default: 'Poppins_700Bold' }),
-    fontSize: 15.5,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', default: 'Poppins_800ExtraBold' }),
+    fontSize: 19.5,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 2,
     letterSpacing: 0.2,
   },
   subItemCardSubtitle: {
-    fontSize: 12,
+    fontSize: 16,
     color: '#6B4B3D',
-    fontWeight: '500',
-    lineHeight: 16,
+    fontWeight: '700',
+    lineHeight: 23,
   },
   subItemPlayIconWrapper: {
     width: 28,
@@ -1529,10 +1505,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   stepTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 2,
+    textAlign: 'center',
   },
   sectionHeaderText: {
     fontSize: 15,
@@ -1540,12 +1517,14 @@ const styles = StyleSheet.create({
     color: '#8B4513',
   },
   sectionHeaderCard: {
-    backgroundColor: '#FFF3E0',
+    width: '100%',
+    alignSelf: 'stretch',
+    backgroundColor: '#073D2B',
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderLeftWidth: 3,
-    borderLeftColor: '#DFA62E',
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#E8B84B',
     marginVertical: 8,
   },
   readingCard: {
@@ -1588,15 +1567,15 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   readingTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 21,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 3,
   },
   readingSubtitle: {
-    fontSize: 12.5,
+    fontSize: 16.5,
     color: '#8A5A0A',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   readingDivider: {
     height: 1.2,
@@ -1613,10 +1592,11 @@ const styles = StyleSheet.create({
     color: '#173D32',
   },
   readingBodyText: {
-    fontSize: 15.5,
-    lineHeight: 26,
-    color: '#2C1D11',
-    fontWeight: '500',
+    fontSize: 16.5,
+    lineHeight: 27,
+    color: '#2A180B',
+    fontWeight: '600',
+    textAlign: 'center',
     fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
   },
   instructionBadge: {
@@ -1647,6 +1627,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: '#8B4513',
     fontWeight: '700',
+    textAlign: 'center',
   },
 
   // Materials Tab View
@@ -1669,8 +1650,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   materialsHeaderTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#173D32',
   },
   saveHeaderBtn: {
@@ -1714,7 +1695,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: '#0C251E',
-    fontWeight: '600',
+    fontWeight: '800',
   },
   materialNameChecked: {
     textDecorationLine: 'line-through',
@@ -1734,14 +1715,14 @@ const styles = StyleSheet.create({
     borderColor: '#E6C898',
   },
   auspiciousTitle: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 4,
   },
   auspiciousBody: {
-    fontSize: 12.5,
-    lineHeight: 18,
+    fontSize: 16.5,
+    lineHeight: 23,
     color: '#6B4B3D',
   },
   downloadPdfButton: {

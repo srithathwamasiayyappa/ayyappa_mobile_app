@@ -1109,11 +1109,11 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: Platform.select({
-      ios: 'Georgia',
-      android: 'serif',
-      default: 'serif',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
+      default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 21,
+    fontSize: 25,
     fontWeight: '800',
     color: '#FFF8E7',
     textAlign: 'center',
@@ -1159,6 +1159,7 @@ const styles = StyleSheet.create({
   },
   locationPin: {
     fontSize: 13,
+    fontWeight: '700',
     marginRight: 4,
   },
   locationText: {
@@ -1308,7 +1309,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sunLabelText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#854D0E',
     marginBottom: 2,
@@ -1329,11 +1330,11 @@ const styles = StyleSheet.create({
   },
   sectionHeaderTitle: {
     fontFamily: Platform.select({
-      ios: 'Georgia',
-      android: 'serif',
-      default: 'serif',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
+      default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 15,
+    fontSize: 19,
     fontWeight: '800',
     color: '#0D382B',
     letterSpacing: 0.2,
@@ -1396,7 +1397,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   angaSubValue: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
     color: '#854D0E',
     textAlign: 'right',
@@ -1439,7 +1440,7 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   shubhaTitle: {
-    fontSize: 14,
+    fontSize: 18,
     fontWeight: '800',
     color: '#15803D',
   },
@@ -1451,7 +1452,7 @@ const styles = StyleSheet.create({
   },
   vijayaBadgeText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
@@ -1462,7 +1463,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   shubhaSubText: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#166534',
     fontStyle: 'italic',
   },
@@ -1537,16 +1538,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   specialHeading: {
-    fontSize: 14.5,
+    fontSize: 18.5,
     fontWeight: '800',
     color: '#0D382B',
     marginBottom: 3,
   },
   specialBody: {
-    fontSize: 13,
+    fontSize: 17,
     color: '#345147',
-    lineHeight: 18,
-    fontWeight: '600',
+    lineHeight: 24,
+    fontWeight: '700',
   },
 
   recalcLoader: {
@@ -1581,12 +1582,13 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F0E0CB',
   },
   modalTitle: {
-    fontSize: 17,
+    fontSize: 21,
     fontWeight: '800',
     color: '#0A271E',
   },
   modalSubTitle: {
-    fontSize: 11.5,
+    fontSize: 15.5,
+    fontWeight: '700',
     color: '#666',
     marginTop: 2,
   },
@@ -1633,13 +1635,14 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   liveGpsTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#0D382B',
     marginRight: 6,
   },
   liveGpsSubtitle: {
-    fontSize: 11,
+    fontSize: 15,
+    fontWeight: '700',
     color: '#555',
     marginTop: 2,
   },
@@ -1651,7 +1654,7 @@ const styles = StyleSheet.create({
   },
   activeLiveBadgeText: {
     color: '#FFF',
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.5,
   },

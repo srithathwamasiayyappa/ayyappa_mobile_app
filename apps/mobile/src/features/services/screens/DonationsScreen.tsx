@@ -1030,10 +1030,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 26,
+    fontWeight: '800',
     color: '#FFFDF8',
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
     letterSpacing: 0.5,
   },
   headerRightSpacer: {
@@ -1079,16 +1079,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cardTitle: {
-    fontSize: 16.5,
-    fontWeight: '700',
+    fontSize: 20.5,
+    fontWeight: '800',
     color: '#0C251E',
     letterSpacing: 0.2,
     marginBottom: 3,
   },
   cardSubtitle: {
-    fontSize: 13,
+    fontSize: 17,
+    fontWeight: '700',
     color: '#345147',
-    lineHeight: 18,
+    lineHeight: 24,
   },
   cardArrowContainer: {
     marginLeft: 8,
@@ -1136,8 +1137,8 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E8CD9C',
   },
   modalHeaderTitle: {
-    fontSize: 19,
-    fontWeight: '700',
+    fontSize: 23,
+    fontWeight: '800',
     color: '#173D32',
   },
   modalCloseButton: {
@@ -1148,9 +1149,10 @@ const styles = StyleSheet.create({
     paddingTop: 16,
   },
   modalDesc: {
-    fontSize: 14,
+    fontSize: 18,
+    fontWeight: '700',
     color: '#5C4A3A',
-    lineHeight: 20,
+    lineHeight: 25,
     marginBottom: 16,
   },
   sectionLabel: {
@@ -1219,8 +1221,8 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   trustCardTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 8,
   },
@@ -1238,8 +1240,8 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   gatewayNoticeTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 17.5,
+    fontWeight: '800',
     color: '#2E7D32',
     marginBottom: 4,
   },
@@ -1299,9 +1301,10 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   sevaDesc: {
-    fontSize: 13,
+    fontSize: 17,
+    fontWeight: '700',
     color: '#5C4A3A',
-    lineHeight: 18,
+    lineHeight: 24,
     marginBottom: 10,
   },
   sevaBookBtn: {
@@ -1330,7 +1333,7 @@ const styles = StyleSheet.create({
   // Nitya Pooja
   inputFieldLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#173D32',
     marginBottom: 4,
   },
@@ -1362,8 +1365,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   tierTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#173D32',
   },
   tierAmount: {
@@ -1382,12 +1385,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   userSummaryName: {
-    fontSize: 16,
+    fontSize: 20,
     fontWeight: '700',
     color: '#173D32',
   },
   userSummaryPhone: {
-    fontSize: 13,
+    fontSize: 17,
     color: '#7A6B5D',
     marginTop: 2,
   },
@@ -1401,16 +1404,17 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   emptyTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 6,
   },
   emptySubtitle: {
-    fontSize: 13,
+    fontSize: 17,
+    fontWeight: '700',
     color: '#7A6B5D',
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 24,
   },
   guestPromptCard: {
     backgroundColor: '#FFFDF9',
@@ -1422,16 +1426,17 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   guestPromptTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 8,
   },
   guestPromptDesc: {
-    fontSize: 13.5,
+    fontSize: 17.5,
+    fontWeight: '700',
     color: '#7A6B5D',
     textAlign: 'center',
-    lineHeight: 19,
+    lineHeight: 25,
     marginBottom: 16,
   },
 });

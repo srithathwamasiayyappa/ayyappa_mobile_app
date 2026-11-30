@@ -638,11 +638,11 @@ export const HomeScreen: React.FC<Props> = ({
                 activeOpacity={0.9}
                 onPress={() => (onOpenSearch ? onOpenSearch() : onNavigateToCategories?.())}
                 accessibilityRole="button"
-                accessibilityLabel={HOME_UI_TEXTS[currentLanguage]?.searchPlaceholder || 'Search for a service'}
+                accessibilityLabel="Search for a service"
               >
                 <HeaderSearchIcon size={14} color="#718096" />
                 <Text style={styles.unifiedSearchPlaceholder}>
-                  {HOME_UI_TEXTS[currentLanguage]?.searchPlaceholder || 'Search for a service'}
+                  Search for a service...
                 </Text>
               </TouchableOpacity>
 
@@ -677,11 +677,11 @@ export const HomeScreen: React.FC<Props> = ({
 
                     <View style={styles.heroContentLeft}>
                       <Text style={styles.heroGreetingTop}>
-                        {HOME_UI_TEXTS[currentLanguage]?.heroGreeting || 'Thathwamasi'}
+                        Thathwamasi
                       </Text>
                       <HeroGoldDivider />
                       <Text style={styles.heroDevotionalDesc} numberOfLines={3}>
-                        {HOME_UI_TEXTS[currentLanguage]?.heroDesc || 'Your daily poojas, panchangam, temples & spiritual guidance.'}
+                        Your daily poojas, panchangam, temples & spiritual guidance.
                       </Text>
                       <TouchableOpacity
                         style={styles.heroExploreBtn}
@@ -695,7 +695,7 @@ export const HomeScreen: React.FC<Props> = ({
                           style={styles.heroExploreGradient}
                         >
                           <Text style={styles.heroExploreText}>
-                            {HOME_UI_TEXTS[currentLanguage]?.heroExplore || 'Explore Now  →'}
+                            Explore Now  →
                           </Text>
                         </LinearGradient>
                       </TouchableOpacity>
@@ -762,7 +762,7 @@ export const HomeScreen: React.FC<Props> = ({
                       <TouchableOpacity
                         style={styles.heroExploreBtn}
                         activeOpacity={0.85}
-                        onPress={() => onOpenDetail?.('live-streams', 'Live Darshan')}
+                        onPress={() => onOpenDetail?.('live-streams', 'Events')}
                       >
                         <LinearGradient
                           colors={['#F5C249', '#E7B844']}
@@ -1160,12 +1160,12 @@ const styles = StyleSheet.create({
   },
   headerTopTitle: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.2,
@@ -1178,13 +1178,14 @@ const styles = StyleSheet.create({
   },
   headerLocationText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_700Bold',
     }),
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.78)',
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.85)',
     flexShrink: 1,
   },
   headerRightActions: {
@@ -1218,7 +1219,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    height: 32,
+    minHeight: 38,
+    paddingVertical: 6,
     paddingHorizontal: 12,
     marginTop: 5,
     marginBottom: 7,
@@ -1231,10 +1233,10 @@ const styles = StyleSheet.create({
   },
   unifiedSearchPlaceholder: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-SemiBold',
+      android: 'Poppins_600SemiBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_600SemiBold',
     }),
     fontSize: 12,
     color: '#718096',
@@ -1284,23 +1286,24 @@ const styles = StyleSheet.create({
   },
   locationModalTitle: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 17,
+    fontSize: 21,
     fontWeight: '800',
     color: '#0F382C',
   },
   locationModalSubtitle: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_700Bold',
     }),
-    fontSize: 11.5,
+    fontSize: 15.5,
+    fontWeight: '700',
     color: '#718096',
     marginTop: 2,
   },
@@ -1327,23 +1330,24 @@ const styles = StyleSheet.create({
   },
   locationGpsBtnTitle: {
     fontFamily: Platform.select({
-      ios: 'Poppins-SemiBold',
-      android: 'Poppins_600SemiBold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_600SemiBold',
+      default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '800',
     color: '#0F382C',
   },
   locationGpsBtnSub: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_700Bold',
     }),
-    fontSize: 10.5,
+    fontSize: 12,
+    fontWeight: '700',
     color: '#4A5568',
     marginTop: 1,
   },
@@ -1355,12 +1359,12 @@ const styles = StyleSheet.create({
   },
   locationSelectedBadgeText: {
     fontFamily: Platform.select({
-      ios: 'Poppins-SemiBold',
-      android: 'Poppins_600SemiBold',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_600SemiBold',
+      default: 'Poppins_700Bold',
     }),
-    fontSize: 10,
+    fontSize: 12,
     color: '#FFFFFF',
     fontWeight: '700',
   },
@@ -1379,6 +1383,7 @@ const styles = StyleSheet.create({
   locationSearchInput: {
     flex: 1,
     fontSize: 12.5,
+    fontWeight: '700',
     color: '#1A202C',
     paddingVertical: 0,
   },
@@ -1400,13 +1405,13 @@ const styles = StyleSheet.create({
   },
   locationListName: {
     fontFamily: Platform.select({
-      ios: 'Poppins-SemiBold',
-      android: 'Poppins_600SemiBold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_600SemiBold',
+      default: 'Poppins_800ExtraBold',
     }),
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '800',
     color: '#2D3748',
   },
   locationListNameActive: {
@@ -1415,12 +1420,13 @@ const styles = StyleSheet.create({
   },
   locationListDetails: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_700Bold',
     }),
-    fontSize: 11,
+    fontSize: 12,
+    fontWeight: '700',
     color: '#718096',
     marginTop: 1,
   },
@@ -1434,7 +1440,7 @@ const styles = StyleSheet.create({
   },
   locationCheckMark: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   heroExploreLink: {
@@ -1519,12 +1525,12 @@ const styles = StyleSheet.create({
   },
   headerAppTitle: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 18,
+    fontSize: 22,
     fontWeight: '800',
     color: '#FFF9ED',
     letterSpacing: 0.3,
@@ -1542,12 +1548,12 @@ const styles = StyleSheet.create({
   },
   headerAppSubtitle: {
     fontFamily: Platform.select({
-      ios: 'Poppins-SemiBold',
-      android: 'Poppins_600SemiBold',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_600SemiBold',
+      default: 'Poppins_700Bold',
     }),
-    fontSize: 8.5,
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#E7B844',
     letterSpacing: 1.6,
@@ -1624,10 +1630,10 @@ const styles = StyleSheet.create({
   },
   heroDeityForegroundWrapper: {
     position: 'absolute',
-    right: -2,
-    bottom: 0,
-    width: BANNER_WIDTH * 0.48,
-    height: '100%',
+    right: 2,
+    bottom: 4,
+    width: BANNER_WIDTH * 0.42,
+    height: '84%',
     justifyContent: 'flex-end',
     alignItems: 'flex-end',
   },
@@ -1637,7 +1643,7 @@ const styles = StyleSheet.create({
   },
   heroContentLeft: {
     position: 'absolute',
-    top: 10,
+    top: 12,
     left: 14,
     width: BANNER_WIDTH * 0.58,
     justifyContent: 'flex-start',
@@ -1650,7 +1656,7 @@ const styles = StyleSheet.create({
       web: 'Poppins, sans-serif',
       default: 'Poppins_700Bold',
     }),
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '800',
     color: '#FFF8E8',
     letterSpacing: 0.3,
@@ -1672,14 +1678,15 @@ const styles = StyleSheet.create({
   },
   heroDevotionalDesc: {
     fontFamily: Platform.select({
-      ios: 'Poppins-Regular',
-      android: 'Poppins_400Regular',
+      ios: 'Poppins-Bold',
+      android: 'Poppins_700Bold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_400Regular',
+      default: 'Poppins_700Bold',
     }),
-    fontSize: 10.5,
+    fontSize: 12.5,
+    fontWeight: '700',
     color: '#EDE8DE',
-    lineHeight: 15,
+    lineHeight: 18,
     marginBottom: 8,
   },
   heroExploreBtn: {
@@ -1693,8 +1700,8 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   heroExploreGradient: {
-    paddingHorizontal: 12,
-    paddingVertical: 4.5,
+    paddingHorizontal: 14,
+    paddingVertical: 6.5,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1706,7 +1713,8 @@ const styles = StyleSheet.create({
       web: 'Poppins, sans-serif',
       default: 'Poppins_700Bold',
     }),
-    fontSize: 11,
+    fontSize: 13.5,
+    lineHeight: 19,
     fontWeight: '800',
     color: '#002F25',
   },
@@ -1814,11 +1822,11 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   serviceCardText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#0C251E',
     textAlign: 'center',
-    lineHeight: 12,
+    lineHeight: 17,
     paddingHorizontal: 2,
   },
 
@@ -1861,9 +1869,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   panchangamHeading: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 14,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 18,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 2,
   },
@@ -1874,7 +1882,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   panchangamDetailsText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#345147',
     fontWeight: '500',
   },
@@ -1906,16 +1914,16 @@ const styles = StyleSheet.create({
     borderBottomColor: '#DFA62E',
   },
   drawerHeaderTitle: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 20,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 24,
+    fontWeight: '800',
     color: '#FFF8EB',
     marginBottom: 4,
   },
   drawerHeaderSubtitle: {
-    fontSize: 12,
+    fontSize: 16,
     color: '#F9DCAC',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   drawerMenuContent: {
     paddingVertical: 14,
@@ -1976,9 +1984,9 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   notificationsTitle: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 16.5,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 20.5,
+    fontWeight: '800',
     color: '#173D32',
   },
   notificationItem: {
@@ -1990,19 +1998,20 @@ const styles = StyleSheet.create({
     marginVertical: 6,
   },
   notificationItemTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 4,
   },
   notificationItemDesc: {
-    fontSize: 12.5,
+    fontSize: 16.5,
+    fontWeight: '700',
     color: '#345147',
-    lineHeight: 18,
+    lineHeight: 23,
     marginBottom: 4,
   },
   notificationItemTime: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#9E7A58',
   },

@@ -93,6 +93,23 @@ export const resolveMediaUrl = (url?: string | null): string => {
   return `https://saranamayyappa.in${cleanPath}`;
 };
 
+export const resolveProfileImageUrl = (url?: string | null): string | null => {
+  if (!url || typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('file:') ||
+    trimmed.startsWith('content:')
+  ) {
+    return trimmed;
+  }
+  const cleanPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return `${getActiveHost()}${cleanPath}`;
+};
+
 export interface HomeLogoData {
   success: boolean;
   logoUrl: string;
@@ -340,7 +357,7 @@ export const ApiService = {
             }));
           }
         }
-      } catch {}
+      } catch { }
 
       // 2. Try admin category-services
       const adminRes = await fetch(`${baseUrl}/admin/category-services`);
@@ -407,7 +424,7 @@ export const ApiService = {
             }));
           }
         }
-      } catch (_) {}
+      } catch (_) { }
 
       // 2. Try admin /admin/subcategories endpoint
       try {
@@ -422,7 +439,7 @@ export const ApiService = {
             }));
           }
         }
-      } catch (_) {}
+      } catch (_) { }
 
       return [];
     };
@@ -430,12 +447,12 @@ export const ApiService = {
     try {
       const data = await fetchFrom(API_BASE_URL);
       if (data && data.length > 0) return data;
-    } catch {}
+    } catch { }
 
     try {
       const data = await fetchFrom(PRODUCTION_BASE_URL);
       if (data && data.length > 0) return data;
-    } catch {}
+    } catch { }
 
     return [];
   },
@@ -448,7 +465,7 @@ export const ApiService = {
       if (Array.isArray(res) && res.length > 0) {
         return res.sort((a, b) => (Number(a.displayOrder || 0) - Number(b.displayOrder || 0)));
       }
-    } catch {}
+    } catch { }
 
     // Fallback search by slug
     try {
@@ -456,7 +473,7 @@ export const ApiService = {
       if (Array.isArray(res) && res.length > 0) {
         return res.sort((a, b) => (Number(a.displayOrder || 0) - Number(b.displayOrder || 0)));
       }
-    } catch {}
+    } catch { }
 
     return [];
   },
@@ -477,7 +494,7 @@ export const ApiService = {
             };
           }
         }
-      } catch {}
+      } catch { }
 
       // 2. Try admin subcategory detail
       try {
@@ -492,7 +509,7 @@ export const ApiService = {
             };
           }
         }
-      } catch {}
+      } catch { }
 
       // 3. Try stotra detail
       try {
@@ -507,7 +524,7 @@ export const ApiService = {
             };
           }
         }
-      } catch {}
+      } catch { }
 
       // 4. Try category detail
       try {
@@ -522,7 +539,7 @@ export const ApiService = {
             };
           }
         }
-      } catch {}
+      } catch { }
 
       return null;
     };
@@ -530,12 +547,12 @@ export const ApiService = {
     try {
       const detail = await fetchFrom(API_BASE_URL);
       if (detail) return detail;
-    } catch {}
+    } catch { }
 
     try {
       const detail = await fetchFrom(PRODUCTION_BASE_URL);
       if (detail) return detail;
-    } catch {}
+    } catch { }
 
     return null;
   },
@@ -617,7 +634,7 @@ export const ApiService = {
           };
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     const found = MASTER_TEMPLES.find(
       (t) =>
@@ -856,7 +873,7 @@ export const ApiService = {
       if (res.ok) {
         return await res.json();
       }
-    } catch {}
+    } catch { }
 
     if (activeBase !== PRODUCTION_BASE_URL) {
       const res = await fetch(`${PRODUCTION_BASE_URL}/contact/inquiry`, {
@@ -881,7 +898,7 @@ export const ApiService = {
         const json = await res.json();
         if (json) return json;
       }
-    } catch {}
+    } catch { }
 
     if (activeBase !== PRODUCTION_BASE_URL) {
       try {
@@ -890,7 +907,7 @@ export const ApiService = {
           const json = await res.json();
           if (json) return json;
         }
-      } catch {}
+      } catch { }
     }
 
     return null;
@@ -902,13 +919,13 @@ export const ApiService = {
     try {
       const res = await fetch(`${activeBase}/contact?lang=${lang}`);
       if (res.ok) return await res.json();
-    } catch {}
+    } catch { }
 
     if (activeBase !== PRODUCTION_BASE_URL) {
       try {
         const res = await fetch(`${PRODUCTION_BASE_URL}/contact?lang=${lang}`);
         if (res.ok) return await res.json();
-      } catch {}
+      } catch { }
     }
 
     return null;
@@ -936,7 +953,7 @@ export const ApiService = {
         const json = await res.json();
         if (json.data && Array.isArray(json.data)) return json.data;
       }
-    } catch {}
+    } catch { }
     // Offline Vedic Fallback
     const RASHI_FALLBACKS: Record<SupportedLanguage, string[]> = {
       te: ['మేషం (Mesha)', 'వృషభం (Vrishabha)', 'మిథునం (Mithuna)', 'కర్కాటకం (Karkataka)', 'సింహం (Simha)', 'కన్య (Kanya)', 'తుల (Tula)', 'వృశ్చికం (Vrischika)', 'ధనుస్సు (Dhanus)', 'మకరం (Makara)', 'కుంభం (Kumbha)', 'మీనం (Meena)'],
@@ -961,7 +978,7 @@ export const ApiService = {
         const json = await res.json();
         if (json.data && Array.isArray(json.data)) return json.data;
       }
-    } catch {}
+    } catch { }
     // Offline Vedic Fallback
     const NAKSHATRA_NAMES = [
       'Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra',
@@ -986,7 +1003,7 @@ export const ApiService = {
         const json = await res.json();
         if (json.data && Array.isArray(json.data) && json.data.length > 0) return json.data;
       }
-    } catch {}
+    } catch { }
     const defaultStates = [
       'Andhra Pradesh', 'Telangana', 'Kerala', 'Tamil Nadu', 'Karnataka',
       'Maharashtra', 'Gujarat', 'Odisha', 'Delhi', 'Uttar Pradesh'
@@ -1005,7 +1022,7 @@ export const ApiService = {
         const json = await res.json();
         if (json.data && Array.isArray(json.data) && json.data.length > 0) return json.data;
       }
-    } catch {}
+    } catch { }
     const defaultDistricts: Record<string, string[]> = {
       'Andhra Pradesh': [
         'Visakhapatnam', 'Vijayawada (NTR)', 'Guntur', 'Tirupati', 'Kurnool',
@@ -1057,10 +1074,13 @@ export const ApiService = {
       const res = await fetch(url, { headers });
       if (res.ok) {
         const json = await res.json();
+        const items = Array.isArray(json.notifications) ? json.notifications : (Array.isArray(json.data) ? json.data : []);
         return {
-          data: Array.isArray(json.data) ? json.data : [],
-          total: json.total || (Array.isArray(json.data) ? json.data.length : 0),
-        };
+          data: items,
+          total: json.total || items.length,
+          unreadCount: json.unreadCount,
+          devotionalUpdatesEnabled: json.devotionalUpdatesEnabled !== false,
+        } as any;
       }
     } catch (e) {
       console.warn('[Notifications] API fetch note:', e);
@@ -1084,8 +1104,49 @@ export const ApiService = {
         const json = await res.json();
         return json.unreadCount || 0;
       }
-    } catch {}
+    } catch { }
     return 0;
+  },
+
+  // 14.4b Flash Latest Update (Strictly respects user's Receive Latest Updates toggle)
+  async getFlashLatestUpdate(
+    userId: number,
+    role: 'CUSTOMER' | 'DHARMA_KARTHA' = 'CUSTOMER'
+  ): Promise<{ enabled: boolean; flash: any | null }> {
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/notifications/flash?userId=${userId}&role=${encodeURIComponent(role)}`,
+        { headers: { 'x-user-id': String(userId) } }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          enabled: json.enabled !== false,
+          flash: json.flash || null,
+        };
+      }
+    } catch { }
+    return { enabled: false, flash: null };
+  },
+
+  // 14.4c Update User Notification / Language Preferences immediately
+  async updatePreferences(
+    userId: number,
+    prefs: { preferredLang?: string; devotionalUpdatesEnabled?: boolean }
+  ): Promise<boolean> {
+    try {
+      const res = await fetch(`${API_BASE_URL}/users/me/preferences?userId=${userId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-id': String(userId),
+        },
+        body: JSON.stringify(prefs),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
   },
 
   // 14.5 Notifications: Mark Single Notification as Read dynamically via API
@@ -1130,9 +1191,15 @@ export const ApiService = {
       const res = await fetch(`${API_BASE_URL}/users/me/profile?userId=${userId}&lang=${lang}`);
       if (res.ok) {
         const json = await res.json();
-        return json.data || null;
+        if (json.data) {
+          return {
+            ...json.data,
+            profileImageUrl: resolveProfileImageUrl(json.data.profileImageUrl),
+          };
+        }
+        return null;
       }
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1151,7 +1218,13 @@ export const ApiService = {
       if (!res.ok) {
         throw new Error(json.message || 'Failed to update profile');
       }
-      return json.data || null;
+      if (json.data) {
+        return {
+          ...json.data,
+          profileImageUrl: resolveProfileImageUrl(json.data.profileImageUrl),
+        };
+      }
+      return null;
     } catch (err: any) {
       console.warn('updateDevoteeProfile error:', err.message);
       throw err;
@@ -1159,7 +1232,11 @@ export const ApiService = {
   },
 
   // 17. Devotee Profile: Upload Photo
-  async uploadDevoteePhoto(userId: number, imageBase64: string): Promise<string | null> {
+  async uploadDevoteePhoto(
+    userId: number,
+    imageBase64: string,
+    extra?: { email?: string; phoneNumber?: string; fullName?: string }
+  ): Promise<string | null> {
     try {
       const res = await fetch(`${API_BASE_URL}/users/me/profile/photo?userId=${userId}`, {
         method: 'POST',
@@ -1167,13 +1244,19 @@ export const ApiService = {
           'Content-Type': 'application/json',
           'x-user-id': String(userId),
         },
-        body: JSON.stringify({ userId, imageBase64 }),
+        body: JSON.stringify({
+          userId,
+          imageBase64,
+          email: extra?.email,
+          phoneNumber: extra?.phoneNumber,
+          fullName: extra?.fullName,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
         throw new Error(json.message || 'Failed to upload photo');
       }
-      return json.profileImageUrl || null;
+      return resolveProfileImageUrl(json.profileImageUrl || json.relativeUrl);
     } catch (err: any) {
       console.warn('uploadDevoteePhoto error:', err.message);
       throw err;
@@ -1368,7 +1451,7 @@ export const ApiService = {
         const json = await res.json();
         return json.data;
       }
-    } catch {}
+    } catch { }
     return {
       appName: 'Saranam Ayyappa',
       tagline: 'Swamiye Saranam Ayyappa',
@@ -1430,7 +1513,7 @@ export const ApiService = {
         const json = await res.json();
         if (json) return normalizeLogo(json, PRODUCTION_BASE_URL);
       }
-    } catch {}
+    } catch { }
 
     return DEFAULT_HOME_LOGO;
   },
@@ -1997,7 +2080,7 @@ export const ApiService = {
         if (Array.isArray(json?.data)) return json.data;
         if (Array.isArray(json)) return json;
       }
-    } catch {}
+    } catch { }
 
     try {
       const url2 = `${API_BASE_URL}/dharma-kartha/festivals?templeId=${encodeURIComponent(String(templeIdOrSlug))}`;
@@ -2008,7 +2091,7 @@ export const ApiService = {
         if (Array.isArray(json2?.data)) return json2.data;
         if (Array.isArray(json2)) return json2;
       }
-    } catch {}
+    } catch { }
 
     return [];
   },
@@ -2025,7 +2108,7 @@ export const ApiService = {
         if (Array.isArray(json?.data)) return json.data;
         if (Array.isArray(json)) return json;
       }
-    } catch {}
+    } catch { }
 
     try {
       const url2 = `${API_BASE_URL}/dharma-kartha/media?templeId=${encodeURIComponent(String(templeIdOrSlug))}`;
@@ -2037,7 +2120,7 @@ export const ApiService = {
         if (Array.isArray(json2?.data)) return json2.data;
         if (Array.isArray(json2)) return json2;
       }
-    } catch {}
+    } catch { }
 
     return [];
   },

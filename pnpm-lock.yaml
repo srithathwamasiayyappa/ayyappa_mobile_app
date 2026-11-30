@@ -111,6 +111,9 @@ importers:
       '@babel/runtime':
         specifier: ^7.25.0
         version: 7.29.13
+      '@expo-google-fonts/ntr':
+        specifier: ^0.4.1
+        version: 0.4.1
       '@expo-google-fonts/poppins':
         specifier: ^0.4.1
         version: 0.4.1
@@ -1138,6 +1141,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@expo-google-fonts/ntr@0.4.1':
+    resolution: {integrity: sha512-j9fHO31oFxdFxdCYzf7L/kBcseLgrKPmIDc5kVPRSamaB/UP2BlyWTgspvjkQtrPe8AJl6X4KKWLsT9Oms9ACg==}
 
   '@expo-google-fonts/poppins@0.4.1':
     resolution: {integrity: sha512-LiX5oEryJqDt3UmWwr4oqf11hGMz/JEffkkNcZ3UtGwyoMFzXmBmTwcrAWrEttxypxmLNmPykDg+CY2VjKve9A==}
@@ -7008,6 +7014,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.25.12':
     optional: true
+
+  '@expo-google-fonts/ntr@0.4.1': {}
 
   '@expo-google-fonts/poppins@0.4.1': {}
 

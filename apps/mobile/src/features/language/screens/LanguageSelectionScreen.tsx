@@ -520,10 +520,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#063E2D',
     fontFamily: Platform.select({
-      ios: 'Poppins-Bold',
-      android: 'Poppins_700Bold',
+      ios: 'Poppins-ExtraBold',
+      android: 'Poppins_800ExtraBold',
       web: 'Poppins, sans-serif',
-      default: 'Poppins_700Bold',
+      default: 'Poppins_800ExtraBold',
     }),
     letterSpacing: 0.4,
     marginHorizontal: 8,
@@ -531,6 +531,7 @@ const styles = StyleSheet.create({
   },
   subtitleText: {
     fontSize: SCREEN_HEIGHT < 700 ? 11 : 12,
+    fontWeight: '700',
     color: '#3A4B43',
     textAlign: 'center',
     lineHeight: SCREEN_HEIGHT < 700 ? 15 : 17,
@@ -548,13 +549,14 @@ const styles = StyleSheet.create({
   },
   stateLoadingTitle: {
     marginTop: 12,
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#063E2D',
   },
   stateLoadingSubtitle: {
     marginTop: 4,
-    fontSize: 11,
+    fontSize: 15,
+    fontWeight: '700',
     color: '#7D8D84',
   },
   stateErrorIcon: {
@@ -562,14 +564,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   stateErrorTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#8A1F11',
     textAlign: 'center',
     marginBottom: 4,
   },
   stateErrorMessage: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#555555',
     textAlign: 'center',
     paddingHorizontal: 16,
@@ -667,7 +669,7 @@ const styles = StyleSheet.create({
   },
   englishLabelText: {
     fontSize: SCREEN_HEIGHT < 700 ? 12 : 13,
-    fontWeight: '500',
+    fontWeight: '700',
     color: '#2E4C3B',
     marginLeft: 6,
   },
@@ -726,7 +728,7 @@ const styles = StyleSheet.create({
 
   // Information Notice
   settingsNoticeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontStyle: 'italic',
     color: '#4A5B52',
     textAlign: 'center',

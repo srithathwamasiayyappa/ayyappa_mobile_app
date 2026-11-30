@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   inactiveTabText: {
     color: '#0C251E',
     fontSize: 14.5,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: 0.2,
     marginLeft: 7,
   },

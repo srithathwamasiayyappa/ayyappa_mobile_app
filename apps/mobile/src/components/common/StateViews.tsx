@@ -59,8 +59,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   errorTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#B71C1C',
     textAlign: 'center',
   },

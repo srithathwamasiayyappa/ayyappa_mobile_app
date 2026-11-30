@@ -412,8 +412,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   titleText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     letterSpacing: 0.2,
     marginBottom: 2,
     fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif-medium',
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
   messageText: {
     fontSize: 12.5,
     fontWeight: '500',
-    lineHeight: 17,
+    lineHeight: 18,
     letterSpacing: 0.15,
     opacity: 0.95,
   },
@@ -436,8 +436,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   demoCodeLabel: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     color: 'rgba(255, 255, 255, 0.7)',
     marginRight: 5,
   },

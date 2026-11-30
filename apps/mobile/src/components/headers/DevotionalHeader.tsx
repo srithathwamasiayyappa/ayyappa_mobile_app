@@ -40,8 +40,8 @@ const styles = StyleSheet.create({
   },
   title: {
     color: COLORS.textLight,
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontSize: 24,
+    fontWeight: '800',
   },
   right: {
     flexDirection: 'row',

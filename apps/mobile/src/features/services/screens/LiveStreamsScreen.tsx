@@ -245,7 +245,7 @@ const UI_TRANSLATIONS: Record<string, {
     headerTitle: 'Live Streams',
     liveNow: 'Live Now',
     moreLiveStreams: 'More Live Streams',
-    liveDarshan: 'Live Darshan',
+    liveDarshan: 'Events',
     watchLive: 'Watch Live',
     offlineMsg: 'Live darshan is currently offline for this temple. Next broadcast scheduled soon.',
     viewTemple: 'View Temple Details & History',
@@ -726,9 +726,9 @@ const styles = StyleSheet.create({
     zIndex: 12,
   },
   headerTitle: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 22,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 26,
+    fontWeight: '800',
     color: '#FFFDF8',
     letterSpacing: 0.5,
     textAlign: 'center',
@@ -753,9 +753,9 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   sectionHeadingLiveNow: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 18,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 22,
+    fontWeight: '800',
     color: '#345147',
     marginLeft: 8,
   },
@@ -804,7 +804,7 @@ const styles = StyleSheet.create({
     paddingRight: 10,
   },
   featuredTempleName: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
     fontSize: 20,
     fontWeight: '700',
     color: '#FFFFFF',
@@ -812,8 +812,8 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   featuredSubtitle: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: '700',
     color: '#E8D5B5',
   },
   liveBadgeRed: {
@@ -840,9 +840,9 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   sectionHeadingMore: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 17.5,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 21.5,
+    fontWeight: '800',
     color: '#345147',
   },
 
@@ -890,9 +890,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   templeCardTitle: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 15.5,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 19.5,
+    fontWeight: '800',
     color: '#0C251E',
     marginBottom: 4,
   },
@@ -936,9 +936,9 @@ const styles = StyleSheet.create({
   },
   playerHeaderTitle: {
     flex: 1,
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 17,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 21,
+    fontWeight: '800',
     color: '#FFFDF8',
     textAlign: 'center',
     marginHorizontal: 8,
@@ -989,7 +989,7 @@ const styles = StyleSheet.create({
   },
   playerLiveText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
@@ -1004,7 +1004,7 @@ const styles = StyleSheet.create({
   },
   playerOfflineText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   playerCenterPlayButton: {
@@ -1037,7 +1037,7 @@ const styles = StyleSheet.create({
   },
   liveFeedNote: {
     color: '#E8D5B5',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
 
@@ -1060,16 +1060,16 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   playerTempleTitle: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 20,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 24,
+    fontWeight: '800',
     color: '#345147',
     marginBottom: 2,
   },
   playerSubtitle: {
-    fontSize: 14,
+    fontSize: 18,
     color: '#173D32',
-    fontWeight: '600',
+    fontWeight: '700',
     marginBottom: 8,
   },
   detailsDivider: {
@@ -1092,8 +1092,9 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   templeDescText: {
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 17.5,
+    fontWeight: '700',
+    lineHeight: 25,
     color: '#345147',
     marginBottom: 14,
   },
@@ -1119,8 +1120,8 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   otherStreamsHeading: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#173D32',
     marginBottom: 8,
   },
@@ -1142,7 +1143,7 @@ const styles = StyleSheet.create({
   },
   otherPillText: {
     fontSize: 12.5,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#345147',
   },
   otherPillTextActive: {

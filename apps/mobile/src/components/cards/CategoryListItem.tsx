@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 16.5,
-    fontWeight: 'bold',
+    fontWeight: '800',
     color: '#000000',
     lineHeight: 22,
     letterSpacing: 0.1,

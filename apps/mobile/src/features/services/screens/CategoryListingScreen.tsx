@@ -554,7 +554,7 @@ export const CategoryListingScreen: React.FC<Props> = ({
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent />
+      <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent={false} />
 
       {/* =========================================================
           1. SACRED MAROON HEADER WITH BACK ARROW & CORNER FILIGREE
@@ -801,9 +801,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitleText: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 21,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
+    fontSize: 25,
+    fontWeight: '800',
     color: '#FFF8EB',
     letterSpacing: 0.5,
   },
@@ -916,16 +916,17 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
     fontSize: 15.5,
+    lineHeight: 21,
     fontWeight: '700',
     color: '#0C251E',
     marginBottom: 4,
     letterSpacing: 0.2,
   },
   cardDescription: {
-    fontSize: 12,
+    fontSize: 12.5,
     color: '#6B4B3D',
-    lineHeight: 16,
-    fontWeight: '500',
+    lineHeight: 17,
+    fontWeight: '600',
   },
   playIconContainer: {
     width: 28,
