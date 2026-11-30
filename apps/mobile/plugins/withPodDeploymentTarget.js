@@ -29,6 +29,21 @@ module.exports = function withPodDeploymentTarget(config) {
         if current.nil? || current.to_s.empty? || Gem::Version.new(current.to_s) < Gem::Version.new('15.1')
           build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.1'
         end
+        defs = build_config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] || ['$(inherited)']
+        defs = [defs] if defs.is_a?(String)
+        unless defs.include?('FMT_USE_CONSTEVAL=0')
+          defs << 'FMT_USE_CONSTEVAL=0'
+        end
+        build_config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = defs
+      end
+    end
+
+    fmt_base = File.join(installer.sandbox.root, 'fmt', 'include', 'fmt', 'base.h')
+    if File.exist?(fmt_base)
+      fmt_content = File.read(fmt_base)
+      if fmt_content.include?('FMT_USE_CONSTEVAL 1')
+        File.chmod(0644, fmt_base)
+        File.write(fmt_base, fmt_content.gsub('# define FMT_USE_CONSTEVAL 1', '# define FMT_USE_CONSTEVAL 0').gsub('#define FMT_USE_CONSTEVAL 1', '#define FMT_USE_CONSTEVAL 0'))
       end
     end`;
 
