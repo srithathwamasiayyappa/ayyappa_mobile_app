@@ -37,6 +37,7 @@
         "buildType": "app-bundle"
       },
       "ios": {
+        "image": "latest",
         "autoIncrement": true
       }
     }
