@@ -3,70 +3,59 @@ import { PrismaService } from '../../database/prisma.service';
 
 const SERVICE_LOCALIZATIONS: Record<string, Record<string, { title: string; sub: string }>> = {
   te: {
-    pooja: { title: 'పూజా విధానము', sub: 'దశలవారీగా పవిత్ర పూజా విధానాలు' },
-    stotras: { title: 'దివ్య స్తోత్రాలు', sub: 'పవిత్ర స్తోత్రాలు & కవచాలు' },
-    slokas: { title: 'నిత్య శ్లోకాలు', sub: 'ధ్యానం & ప్రార్థన శ్లోకాలు' },
-    bhajans: { title: 'భజనలు & కీర్తనలు', sub: 'భక్తి కీర్తనలు & గీతాలు' },
-    darshan: { title: 'ప్రత్యక్ష దర్శనం', sub: 'నిత్య ఆలయ ప్రత్యక్ష ప్రసారాలు' },
-    panchangam: { title: 'పంచాంగం', sub: 'శుభ సమయాలు & ముహూర్తాలు' },
-    festivals: { title: 'ఆలయ ఉత్సవాలు', sub: 'వార్షిక ఉత్సవాలు & వేడుకలు' },
-    temples: { title: 'పుణ్యక్షేత్రాలు', sub: 'ప్రసిద్ధ క్షేత్రాలు & దర్శనీయ స్థలాలు' },
-    annadanam: { title: 'అన్నదాన సేవ', sub: 'నిత్యాన్నదానం & సమర్పణ' },
+    pooja: { title: 'పూజా విధానం', sub: 'దశలవారీగా పవిత్ర పూజా విధానాలు, సామగ్రి, మంత్రములు & నియమాలు' },
+    stotras: { title: 'దివ్య స్తోత్రాలు', sub: 'పవిత్ర స్తోత్రాలు, అష్టకములు, కవచములు & సహస్రనామములు' },
+    slokas: { title: 'నిత్య శ్లోకాలు', sub: 'దైనందిన ప్రార్థనలు, పవిత్ర శ్లోకములు, గురు వందనం & శాంతి మంత్రములు' },
+    songs: { title: 'భజనలు & కీర్తనలు', sub: 'సంప్రదాయ భజనలు, అన్నమయ్య, త్యాగరాజు, రామదాసు కీర్తనలు & దివ్య హారతులు' },
+    bhajans: { title: 'భజనలు & కీర్తనలు', sub: 'సంప్రదాయ భజనలు, అన్నమయ్య, త్యాగరాజు, రామదాసు కీర్తనలు & దివ్య హారతులు' },
+    'pooja-vidhanam': { title: 'పూజా విధానం', sub: 'దశలవారీగా పవిత్ర పూజా విధానాలు, సామగ్రి, మంత్రములు & నియమాలు' },
+    'divine-stotras': { title: 'దివ్య స్తోత్రాలు', sub: 'పవిత్ర స్తోత్రాలు, అష్టకములు, కవచములు & సహస్రనామములు' },
+    'daily-slokas': { title: 'నిత్య శ్లోకాలు', sub: 'దైనందిన ప్రార్థనలు, పవిత్ర శ్లోకములు, గురు వందనం & శాంతి మంత్రములు' },
+    'bhajans-songs': { title: 'భజనలు & కీర్తనలు', sub: 'సంప్రదాయ భజనలు, అన్నమయ్య, త్యాగరాజు, రామదాసు కీర్తనలు & దివ్య హారతులు' },
   },
   kn: {
-    pooja: { title: 'ಪೂಜಾ ವಿಧಾನ', sub: 'ಹಂತ-ಹಂತದ ಪವಿತ್ರ ವಿಧಿವಿಧಾನಗಳು' },
-    stotras: { title: 'ದಿವ್ಯ ಸ್ತೋತ್ರಗಳು', sub: 'ಪವಿತ್ರ ಸ್ತೋತ್ರಗಳು & ಕವಚಗಳು' },
-    slokas: { title: 'ನಿತ್ಯ ಶ್ಲೋಕಗಳು', sub: 'ಧ್ಯಾನ & ಪ್ರಾರ್ಥನಾ ಶ್ಲೋಕಗಳು' },
-    bhajans: { title: 'ಭಜನೆಗಳು & ಕೀರ್ತನೆಗಳು', sub: 'ಭಕ್ತಿ ಗೀತೆಗಳು & ಸಂಕೀರ್ತನೆ' },
-    darshan: { title: 'ಲೈವ್ ದರ್ಶನ', sub: 'ದೈನಂದಿನ ದೇವಾಲಯ ನೇರಪ್ರಸಾರ' },
-    panchangam: { title: 'ಪಂಚಾಂಗ', sub: 'ಶುಭ ಮುಹೂರ್ತಗಳು & ತಿಥಿಗಳು' },
-    festivals: { title: 'ದೇವಾಲಯ ಉತ್ಸವಗಳು', sub: 'ವಾರ್ಷಿಕ ಹಬ್ಬಗಳು & ಆಚರಣೆಗಳು' },
-    temples: { title: 'ಪುಣ್ಯಕ್ಷೇತ್ರಗಳು', sub: 'ಪವಿತ್ರ ದೇವಾಲಯಗಳು & ಯಾತ್ರೆಗಳು' },
-    annadanam: { title: 'ಅನ್ನದಾನ ಸೇವೆ', sub: 'ಅನ್ನದಾನ ಅರ್ಪಣೆ & ಸೇವೆ' },
+    pooja: { title: 'ಪೂಜಾ ವಿಧಾನ', sub: 'ಹಂತ-ಹಂತದ ಪವಿತ್ರ ವಿಧಿವಿಧಾನಗಳು, ಮಂತ್ರಗಳು & ಪೂಜಾ ನಿಯಮಗಳು' },
+    stotras: { title: 'ದಿವ್ಯ ಸ್ತೋತ್ರಗಳು', sub: 'ಪವಿತ್ರ ಸ್ತೋತ್ರಗಳು, ಅಷ್ಟಕಗಳು, ಕವಚಗಳು & ಸಹಸ್ರನಾಮಗಳು' },
+    slokas: { title: 'ನಿತ್ಯ ಶ್ಲೋಕಗಳು', sub: 'ದೈನಂದಿನ ಪ್ರಾರ್ಥನೆಗಳು, ಪವಿತ್ರ ಶ್ಲೋಕಗಳು, ಗುರು ವಂದನೆ & ಶಾಂತಿ ಮಂತ್ರಗಳು' },
+    songs: { title: 'ಭಜನೆಗಳು & ಕೀರ್ತನೆಗಳು', sub: 'ಸಾಂಪ್ರದಾಯಿಕ ಭಜನೆಗಳು, ಕೀರ್ತನೆಗಳು, ಭಕ್ತಿಗೀತೆಗಳು & ಮಂಗಳಾರತಿ' },
+    bhajans: { title: 'ಭಜನೆಗಳು & ಕೀರ್ತನೆಗಳು', sub: 'ಸಾಂಪ್ರದಾಯಿಕ ಭಜನೆಗಳು, ಕೀರ್ತನೆಗಳು, ಭಕ್ತಿಗೀತೆಗಳು & ಮಂಗಳಾರತಿ' },
+    'pooja-vidhanam': { title: 'ಪೂಜಾ ವಿಧಾನ', sub: 'ಹಂತ-ಹಂತದ ಪವಿತ್ರ ವಿಧಿವಿಧಾನಗಳು, ಮಂತ್ರಗಳು & ಪೂಜಾ ನಿಯಮಗಳು' },
+    'divine-stotras': { title: 'ದಿವ್ಯ ಸ್ತೋತ್ರಗಳು', sub: 'ಪವಿತ್ರ ಸ್ತೋತ್ರಗಳು, ಅಷ್ಟಕಗಳು, ಕವಚಗಳು & ಸಹಸ್ರನಾಮಗಳು' },
+    'daily-slokas': { title: 'ನಿತ್ಯ ಶ್ಲೋಕಗಳು', sub: 'ದೈನಂದಿನ ಪ್ರಾರ್ಥನೆಗಳು, ಪವಿತ್ರ ಶ್ಲೋಕಗಳು, ಗುರು ವಂದನೆ & ಶಾಂತಿ ಮಂತ್ರಗಳು' },
+    'bhajans-songs': { title: 'ಭಜನೆಗಳು & ಕೀರ್ತನೆಗಳು', sub: 'ಸಾಂಪ್ರದಾಯಿಕ ಭಜನೆಗಳು, ಕೀರ್ತನೆಗಳು, ಭಕ್ತಿಗೀತೆಗಳು & ಮಂಗಳಾರತಿ' },
   },
   ta: {
-    pooja: { title: 'பூஜா விதானம்', sub: 'படிப்படியான புனித வழிபாட்டு முறைகள்' },
-    stotras: { title: 'திவ்ய ஸ்தோத்திரங்கள்', sub: 'புனித துதிகள் & கவசங்கள்' },
-    slokas: { title: 'நித்ய ஸ்லோகங்கள்', sub: 'தியானம் & பிரார்த்தனை சுலோகங்கள்' },
-    bhajans: { title: 'பஜனைகள் & பாடல்கள்', sub: 'பக்திப் பாடல்கள் & கீர்த்தனைகள்' },
-    darshan: { title: 'நேரலை தரிசனம்', sub: 'தினசரி கோயில் நேரலை ஒளிபரப்பு' },
-    panchangam: { title: 'பஞ்சாங்கம்', sub: 'சுப நேரங்கள் & திதிகள்' },
-    festivals: { title: 'திருவிழாக்கள்', sub: 'ஆண்டு திருவிழாக்கள் & கொண்டாட்டங்கள்' },
-    temples: { title: 'புண்ணிய தலங்கள்', sub: 'புனித கோயில்கள் & யாத்திரைகள்' },
-    annadanam: { title: 'அன்னதான சேவை', sub: 'அன்னதான அர்ப்பணிப்பு & சேவை' },
+    pooja: { title: 'பூஜா விதானம்', sub: 'படிப்படியான புனித வழிபாட்டு முறைகள், மந்திரங்கள் & பூஜா நெறிகள்' },
+    stotras: { title: 'திவ்ய ஸ்தோத்திரங்கள்', sub: 'புனித ஸ்தோத்திரங்கள், அஷ்டகங்கள், கவசங்கள் & சகஸ்ரநாமங்கள்' },
+    slokas: { title: 'நித்ய ஸ்லோகங்கள்', sub: 'தினசரி பிரார்த்தனைகள், புனித சுலோகங்கள், குரு வந்தனம் & சாந்தி மந்திரங்கள்' },
+    songs: { title: 'பஜனைகள் & பாடல்கள்', sub: 'பாரம்பரிய பஜனைகள், கீர்த்தனைகள், பக்திப் பாடல்கள் & ஆரத்திகள்' },
+    bhajans: { title: 'பஜனைகள் & பாடல்கள்', sub: 'பாரம்பரிய பஜனைகள், கீர்த்தனைகள், பக்திப் பாடல்கள் & ஆரத்திகள்' },
+    'pooja-vidhanam': { title: 'பூஜா விதானம்', sub: 'படிப்படியான புனித வழிபாட்டு முறைகள், மந்திரங்கள் & பூஜா நெறிகள்' },
+    'divine-stotras': { title: 'திவ்ய ஸ்தோத்திரங்கள்', sub: 'புனித ஸ்தோத்திரங்கள், அஷ்டகங்கள், கவசங்கள் & சகஸ்ரநாமங்கள்' },
+    'daily-slokas': { title: 'நித்ய ஸ்லோகங்கள்', sub: 'தினசரி பிரார்த்தனைகள், புனித சுலோகங்கள், குரு வந்தனம் & சாந்தி மந்திரங்கள்' },
+    'bhajans-songs': { title: 'பஜனைகள் & பாடல்கள்', sub: 'பாரம்பரிய பஜனைகள், கீர்த்தனைகள், பக்திப் பாடல்கள் & ஆரத்திகள்' },
   },
   hi: {
-    pooja: { title: 'पूजा विधान', sub: 'चरणबद्ध पवित्र अनुष्ठान एवं पूजा' },
-    stotras: { title: 'दिव्य स्तोत्र', sub: 'पवित्र स्तोत्र एवं मंत्र' },
-    slokas: { title: 'नित्य श्लोक', sub: 'ध्यान एवं प्रार्थना श्लोक' },
-    bhajans: { title: 'भजन एवं कीर्तन', sub: 'भक्ति संगीत एवं आरतियां' },
-    darshan: { title: 'लाइव दर्शन', sub: 'दैनिक मंदिर लाइव प्रसारण' },
-    panchangam: { title: 'पंचांग', sub: 'शुभ मुहूर्त एवं तिथियां' },
-    festivals: { title: 'मंदिर उत्सव', sub: 'वार्षिक उत्सव एवं पर्व' },
-    temples: { title: 'पुण्य क्षेत्र व मंदिर', sub: 'पवित्र तीर्थ स्थल एवं धाम' },
-    annadanam: { title: 'अन्नदान सेवा', sub: 'भोजन सेवा एवं दान' },
-  },
-  ml: {
-    pooja: { title: 'പൂജാ വിധി', sub: 'ഘട്ടം ഘട്ടമായുള്ള വിശുദ്ധ കർമ്മങ്ങൾ' },
-    stotras: { title: 'ദിവ്യ സ്തോത്രങ്ങൾ', sub: 'വിശുദ്ധ സ്തോത്രങ്ങൾ & കീർത്തനങ്ങൾ' },
-    slokas: { title: 'നിത്യ ശ്ലോകങ്ങൾ', sub: 'പ്രാർത്ഥനാ ശ്ലോകങ്ങൾ' },
-    bhajans: { title: 'ഭജനകളും ഗാനങ്ങളും', sub: 'ഭക്തിഗാനങ്ങൾ' },
-    darshan: { title: 'തത്സമയ ദർശനം', sub: 'ദിവസേനയുള്ള തത്സമയ സംപ്രേക്ഷണം' },
-    panchangam: { title: 'പഞ്ചാംഗം', sub: 'ശുഭ മുഹൂർത്തങ്ങൾ' },
-    festivals: { title: 'ക്ഷേത്രോത്സവങ്ങൾ', sub: 'വാർഷിക ആഘോഷങ്ങൾ' },
-    temples: { title: 'പുണ്യക്ഷേത്രങ്ങൾ', sub: 'തീർത്ഥാടന കേന്ദ്രങ്ങൾ' },
-    annadanam: { title: 'അന്നദാന സേവ', sub: 'അന്നദാന സമർപ്പണം' },
+    pooja: { title: 'पूजा विधान', sub: 'चरणबद्ध पवित्र अनुष्ठान, पूजन सामग्री, मंत्र एवं नियम' },
+    stotras: { title: 'दिव्य स्तोत्र', sub: 'पवित्र स्तोत्र, अष्टक, कवच, सहस्रनाम एवं स्तुतियां' },
+    slokas: { title: 'नित्य श्लोक', sub: 'दैनिक प्रार्थनाएं, पवित्र श्लोक, गुरु वंदना, शांति मंत्र एवं ध्यान' },
+    songs: { title: 'भजन एवं कीर्तन', sub: 'पारंपरिक भजन, कीर्तन, संकीर्तन, भक्ति गीत एवं मंगला आरती' },
+    bhajans: { title: 'भजन एवं कीर्तन', sub: 'पारंपरिक भजन, कीर्तन, संकीर्तन, भक्ति गीत एवं मंगला आरती' },
+    'pooja-vidhanam': { title: 'पूजा विधान', sub: 'चरणबद्ध पवित्र अनुष्ठान, पूजन सामग्री, मंत्र एवं नियम' },
+    'divine-stotras': { title: 'दिव्य स्तोत्र', sub: 'पवित्र स्तोत्र, अष्टक, कवच, सहस्रनाम एवं स्तुतियां' },
+    'daily-slokas': { title: 'नित्य श्लोक', sub: 'दैनिक प्रार्थनाएं, पवित्र श्लोक, गुरु वंदना, शांति मंत्र एवं ध्यान' },
+    'bhajans-songs': { title: 'भजन एवं कीर्तन', sub: 'पारंपरिक भजन, कीर्तन, संकीर्तन, भक्ति गीत एवं मंगला आरती' },
   },
   en: {
-    pooja: { title: 'Pooja Vidhanam', sub: 'Step-by-step sacred rituals' },
-    stotras: { title: 'Divine Stotras', sub: 'Sacred Hymns & Chants' },
-    slokas: { title: 'Daily Slokas', sub: 'Verses for Meditation' },
-    bhajans: { title: 'Bhajans & Songs', sub: 'Devotional Melodies' },
-    darshan: { title: 'Live Darshan', sub: 'Daily Temple Streams' },
-    panchangam: { title: 'Panchangam', sub: 'Auspicious Timings' },
-    festivals: { title: 'Temple Festivals', sub: 'Annual Celebrations' },
-    temples: { title: 'Sacred Temples', sub: 'Shrines & Pilgrimages' },
-    annadanam: { title: 'Annadanam Seva', sub: 'Meal Offering & Seva' },
+    pooja: { title: 'Pooja Vidhanam', sub: 'Detailed Hindu worship procedures, rituals, materials, mantras & step-by-step instructions' },
+    stotras: { title: 'Divine Stotras', sub: 'Comprehensive collection of sacred Hindu hymns, stotras, ashtakams, sahasranamams & devotional prayers' },
+    slokas: { title: 'Daily Slokas', sub: 'Daily Hindu prayers, sacred verses and devotional chants for morning, evening and everyday spiritual practice' },
+    songs: { title: 'Bhajans & Songs', sub: 'A comprehensive Hindu devotional music collection featuring traditional bhajans, keerthanas, devotional songs & spiritual compositions' },
+    bhajans: { title: 'Bhajans & Songs', sub: 'A comprehensive Hindu devotional music collection featuring traditional bhajans, keerthanas, devotional songs & spiritual compositions' },
+    'pooja-vidhanam': { title: 'Pooja Vidhanam', sub: 'Detailed Hindu worship procedures, rituals, materials, mantras & step-by-step instructions' },
+    'divine-stotras': { title: 'Divine Stotras', sub: 'Comprehensive collection of sacred Hindu hymns, stotras, ashtakams, sahasranamams & devotional prayers' },
+    'daily-slokas': { title: 'Daily Slokas', sub: 'Daily Hindu prayers, sacred verses and devotional chants for morning, evening and everyday spiritual practice' },
+    'bhajans-songs': { title: 'Bhajans & Songs', sub: 'A comprehensive Hindu devotional music collection featuring traditional bhajans, keerthanas, devotional songs & spiritual compositions' },
   },
 };
 
@@ -140,7 +129,23 @@ export class CategoriesController {
     }
 
     // 2. Standard multi-lingual devotional keywords mapping to DB deity records
-    if (/ganesh|vignesh|vighnesh|vinayak|ganapath|modak|గణపతి|వినాయక|విఘ్నేశ్వర|విఘ్నేశ|గణేశ|గణప|మోదక/.test(text)) {
+    if (/ayyap|sastha|harivarasanam|shabarimala|uthara|sannidhanam|padi|maaladharan|sharanu|harathi|irumudi|kettu|kattu|poorvaang|పూర్వాంగ|మాలాధారణ|అయ్యప్ప|శాస్తా|శాస్త|శబరిమల|మాలాధారణ|హరివరాసనం|శరణం|హారతి|ఇరుముడి|పడి/.test(text)) {
+      const ayyappa = dbDeities.find((d) => d.id === 'ayyappa');
+      return {
+        deityId: 'ayyappa',
+        deityName: ayyappa?.name || 'Lord Ayyappa',
+        deityTelugu: ayyappa?.nameTe || 'శ్రీ అయ్యప్ప స్వామి',
+      };
+    }
+    if (/shiva|linga|bilva|rudra|natara|mrityunjaya|kedar|vishwanath|shankara|renuka|శివ|లింగ|బిల్వ|రుద్ర|మృత్యుంజయ|ఈశ్వర|కేదారేశ్వర|నటరాజ|విశ్వనాథ|శంకర|శఙ్కర|రేణుక/.test(text)) {
+      const shiva = dbDeities.find((d) => d.id === 'shiva');
+      return {
+        deityId: 'shiva',
+        deityName: shiva?.name || 'Lord Shiva',
+        deityTelugu: shiva?.nameTe || 'పరమశివుడు',
+      };
+    }
+    if (/ganesh|vignesh|vinayak|ganapath|modak|గణపతి|వినాయక|విఘ్నేశ్వర|గణేశ|గణప|మోదక/.test(text)) {
       const ganesha = dbDeities.find((d) => d.id === 'ganesha');
       return {
         deityId: 'ganesha',
@@ -148,12 +153,12 @@ export class CategoriesController {
         deityTelugu: ganesha?.nameTe || 'శ్రీ మహాగణపతి',
       };
     }
-    if (/subrahmanya|subramanya|murugan|kartikeya|saravana|shanmukha|vel|skanda|kanda|sashti|kavasam|pazhani|palani|సుబ్రహ్మణ్య|మురుగన్|కార్తికేయ|షణ్ముఖ|స్కంద|షష్ఠి|కవచం|పళని/.test(text)) {
-      const murugan = dbDeities.find((d) => d.id === 'murugan');
+    if (/devi|durga|lakshmi|lalitha|kanakadhara|mahalakshmi|meenakshi|kamakshi|saraswathi|gomatha|kamadhenu|vasavi|akhiland|kanyaka|దేవి|లక్ష్మి|దుర్గ|లలిత|సరస్వతి|గోమాత|కామధేను|వరలక్ష్మి|మాళికాపురత్తమ్మ|వాసవి|వాసవీ|అఖిలాండ|కన్యక/.test(text)) {
+      const devi = dbDeities.find((d) => d.id === 'devi');
       return {
-        deityId: 'murugan',
-        deityName: murugan?.name || 'Lord Murugan',
-        deityTelugu: murugan?.nameTe || 'శ్రీ సుబ్రహ్మణ్యేశ్వర స్వామి',
+        deityId: 'devi',
+        deityName: devi?.name || 'Goddess Lakshmi / Durga',
+        deityTelugu: devi?.nameTe || 'శ్రీ లక్ష్మీ దుర్గా దేవి',
       };
     }
     if (/venkates|vishnu|koodalmanikya|achyuta|govinda|narayana|perumal|satyanarayana|guruvayoor|ramanuja|వేంకట|వెంకట|విష్ణు|సత్యనారాయణ|గోవింద|నారాయణ|శ్రీనివాస|గురువాయూరప్ప|రామానుజ/.test(text)) {
@@ -164,14 +169,6 @@ export class CategoriesController {
         deityTelugu: venk?.nameTe || 'శ్రీ వేంకటేశ్వర స్వామి',
       };
     }
-    if (/devi|durga|lakshmi|lalitha|kanakadhara|mahalakshmi|meenakshi|kamakshi|saraswathi|gomatha|kamadhenu|vasavi|akhiland|kanyaka|varalakshmi|దేవి|లక్ష్మి|దుర్గ|లలిత|సరస్వతి|గోమాత|కామధేను|వరలక్ష్మి|మాళికాపురత్తమ్మ|వాసవి|వాసవీ|అఖిలాండ|కన్యక/.test(text)) {
-      const devi = dbDeities.find((d) => d.id === 'devi');
-      return {
-        deityId: 'devi',
-        deityName: devi?.name || 'Goddess Lakshmi / Durga',
-        deityTelugu: devi?.nameTe || 'శ్రీ లక్ష్మీ దుర్గా దేవి',
-      };
-    }
     if (/hanuman|anjaneya|maruti|bajrang|sundarakanda|హనుమాన్|ఆంజనేయ|మారుతి|రామదూత/.test(text)) {
       const hanuman = dbDeities.find((d) => d.id === 'hanuman');
       return {
@@ -180,20 +177,12 @@ export class CategoriesController {
         deityTelugu: hanuman?.nameTe || 'శ్రీ హనుమాన్',
       };
     }
-    if (/shiva|linga|bilva|rudra|natara|mrityunjaya|kedar|vishwanath|shankara|renuka|someshwara|mallikarjuna|శివ|లింగ|బిల్వ|రుద్ర|మృత్యుంజయ|పరమశివ|కేదార|నటరాజ|విశ్వనాథ|శంకర|శఙ్కర|రేణుక/.test(text)) {
-      const shiva = dbDeities.find((d) => d.id === 'shiva');
+    if (/subrahmanya|murugan|kartikeya|saravana|shanmukha|vel|skanda|pazhani|సుబ్రహ్మణ్య|మురుగన్|కార్తికేయ|షణ్ముఖ|స్కంద|పళని/.test(text)) {
+      const murugan = dbDeities.find((d) => d.id === 'murugan');
       return {
-        deityId: 'shiva',
-        deityName: shiva?.name || 'Lord Shiva',
-        deityTelugu: shiva?.nameTe || 'పరమశివుడు',
-      };
-    }
-    if (/ayyap|sastha|harivarasanam|shabarimala|uthara|sannidhanam|padi|maaladharan|sharanu|harathi|irumudi|kettu|kattu|poorvaang|poorvang|dharmasastha|dharma sastha|మాలాధారణ|పూర్వాంగ|శబరి|అయ్యప్ప|శాస్తా|శాస్త|శబరిమల|హరివరాసనం|శరణం|హారతి|ఇరుముడి|పడి|మణికంఠ|manikanta/.test(text)) {
-      const ayyappa = dbDeities.find((d) => d.id === 'ayyappa');
-      return {
-        deityId: 'ayyappa',
-        deityName: ayyappa?.name || 'Lord Ayyappa',
-        deityTelugu: ayyappa?.nameTe || 'శ్రీ అయ్యప్ప స్వామి',
+        deityId: 'murugan',
+        deityName: murugan?.name || 'Lord Murugan',
+        deityTelugu: murugan?.nameTe || 'శ్రీ సుబ్రహ్మణ్యేశ్వర స్వామి',
       };
     }
 
@@ -205,11 +194,18 @@ export class CategoriesController {
     };
   }
 
-  // 1. Devotional Services & Categories Endpoint (Direct from MySQL with server-side search and multi-language support)
+  // 1. Devotional Services & Categories Endpoint (Direct from MySQL with server-side search, status filter, pagination and multi-language support)
   @Get('services')
-  async getCategoryServices(@Query('search') search?: string, @Query('lang') lang?: string) {
+  async getCategoryServices(
+    @Query('search') search?: string,
+    @Query('lang') lang?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('status') status?: string,
+  ) {
     const q = search && search.trim() !== '' ? search.trim().toLowerCase() : null;
     const targetLang = (lang || 'en').toLowerCase().trim();
+    let allItems: any[] = [];
 
     // Load category translations from content_categories table in DB
     let dbCategoryTranslations: Record<string, { title: string; desc: string }> = {};
@@ -288,7 +284,6 @@ export class CategoriesController {
                 serviceId: item.serviceId,
                 title: localized.title,
                 sub: localized.sub,
-                icon: item.icon || 'Sparkles',
                 url: item.url || '/subcategories',
                 artwork: item.artwork || item.image || '',
                 displayOrder: item.displayOrder,
@@ -305,11 +300,7 @@ export class CategoriesController {
           }
 
           if (mapped.length > 0) {
-            return {
-              success: true,
-              data: mapped,
-              count: mapped.length,
-            };
+            allItems = mapped;
           }
         }
       }
@@ -333,11 +324,7 @@ export class CategoriesController {
               (s.serviceId && s.serviceId.toLowerCase().includes(q))
             );
           }
-          return {
-            success: true,
-            data: filtered,
-            count: filtered.length,
-          };
+          allItems = filtered;
         }
       }
     } catch (err: any) {
@@ -360,27 +347,127 @@ export class CategoriesController {
             serviceId: cat.slug,
             title: trans?.title || cat.slug,
             sub: trans?.description || '',
-            icon: 'Sparkles',
             url: '/subcategories',
             artwork: '',
             displayOrder: cat.displayOrder,
             isActive: true,
           };
         });
-        return {
-          success: true,
-          data: mapped,
-          count: mapped.length,
-        };
+        allItems = mapped;
       }
     } catch (err: any) {
       console.warn('[Categories] content_categories fallback notice:', err?.message || err);
     }
 
+    // Apply status filter if provided
+    let finalItems = allItems.filter((item: any) => {
+      const sId = (item.serviceId || item.id || '').toLowerCase().trim();
+      return ['pooja', 'stotras', 'slokas', 'songs', 'bhajans', 'pooja-vidhanam', 'divine-stotras', 'daily-slokas', 'bhajans-songs'].includes(sId);
+    });
+
+    // Attach dynamic subcategoriesCount from MySQL DB before pagination
+    try {
+      const allSubs = await this.prisma.contentCategory.findMany({
+        where: { parentId: { not: null }, isArchived: false },
+        select: { id: true, slug: true, parentId: true }
+      });
+
+      const rootFamilyMap: { [id: number]: string } = {
+        113: 'pooja', 25: 'pooja', 120: 'pooja', 130: 'pooja', 26: 'pooja', 27: 'pooja', 28: 'pooja', 3: 'pooja', 117: 'pooja', 7: 'pooja', 6: 'pooja', 122: 'pooja', 229: 'pooja',
+        114: 'stotras', 21: 'stotras', 52: 'stotras', 4: 'stotras',
+        115: 'slokas',
+        116: 'bhajans', 2311: 'bhajans', 11: 'bhajans', 93: 'bhajans',
+        2312: 'darshan',
+        2313: 'festivals',
+        2314: 'temples',
+        2315: 'annadanam'
+      };
+
+      const countsMap: Record<string, number> = {
+        pooja: 0,
+        stotras: 0,
+        slokas: 0,
+        bhajans: 0,
+        darshan: 0,
+        panchangam: 0,
+        festivals: 0,
+        temples: 0,
+        annadanam: 0
+      };
+
+      for (const item of allSubs) {
+        const pid = Number(item.parentId);
+        const slug = (item.slug || '').toLowerCase();
+        if (rootFamilyMap[pid]) {
+          countsMap[rootFamilyMap[pid]] = (countsMap[rootFamilyMap[pid]] || 0) + 1;
+        } else if (pid === 113 || slug.includes('pooja') || slug.includes('vratham')) {
+          countsMap['pooja'] = (countsMap['pooja'] || 0) + 1;
+        } else if (pid === 114 || slug.includes('stotra') || slug.includes('ashtottar')) {
+          countsMap['stotras'] = (countsMap['stotras'] || 0) + 1;
+        } else if (pid === 115 || slug.includes('sloka')) {
+          countsMap['slokas'] = (countsMap['slokas'] || 0) + 1;
+        } else if (pid === 116 || pid === 2311 || slug.includes('song') || slug.includes('bhajan') || slug.includes('gosha') || slug.includes('harathi')) {
+          countsMap['bhajans'] = (countsMap['bhajans'] || 0) + 1;
+        } else if (pid === 2312 || slug.includes('darshan') || slug.includes('stream')) {
+          countsMap['darshan'] = (countsMap['darshan'] || 0) + 1;
+        } else if (pid === 6 || slug.includes('panchang')) {
+          countsMap['panchangam'] = (countsMap['panchangam'] || 0) + 1;
+        } else if (pid === 2313 || slug.includes('festiv')) {
+          countsMap['festivals'] = (countsMap['festivals'] || 0) + 1;
+        } else if (pid === 2314 || slug.includes('temple')) {
+          countsMap['temples'] = (countsMap['temples'] || 0) + 1;
+        } else if (pid === 2315 || slug.includes('annadan') || slug.includes('donat')) {
+          countsMap['annadanam'] = (countsMap['annadanam'] || 0) + 1;
+        }
+      }
+      countsMap['songs'] = countsMap['bhajans'];
+      countsMap['live-streams'] = countsMap['darshan'];
+      countsMap['donations'] = countsMap['annadanam'];
+
+      for (const s of finalItems) {
+        const k = (s.serviceId || s.id || '').toLowerCase();
+        s.subcategoriesCount = countsMap[k] ?? 0;
+      }
+    } catch (e) {
+      console.warn('[Categories] Failed to compute subcategoriesCount:', e);
+    }
+
+    if (status && status !== 'all') {
+      if (status === 'active') {
+        finalItems = finalItems.filter((i: any) => (i.status === 'active' || (!i.status && i.isActive !== false)));
+      } else if (status === 'coming_soon') {
+        finalItems = finalItems.filter((i: any) => i.status === 'coming_soon');
+      } else if (status === 'inactive') {
+        finalItems = finalItems.filter((i: any) => (i.status === 'inactive' || (!i.status && i.isActive === false)));
+      }
+    }
+
+    const totalCount = finalItems.length;
+    const pageNum = page ? Math.max(1, parseInt(page, 10) || 1) : 1;
+    const limitNum = limit ? Math.max(1, parseInt(limit, 10) || 10) : (page ? 10 : (totalCount || 10));
+    const totalPages = Math.ceil(totalCount / limitNum) || 1;
+
+    let pagedData = finalItems;
+    if (page || limit) {
+      const startIndex = (pageNum - 1) * limitNum;
+      pagedData = finalItems.slice(startIndex, startIndex + limitNum);
+    }
+
+    pagedData.forEach((item: any) => {
+      delete item.icon;
+    });
+
     return {
       success: true,
-      data: [],
-      count: 0,
+      data: pagedData,
+      count: pagedData.length,
+      total: totalCount,
+      meta: {
+        page: pageNum,
+        limit: limitNum,
+        totalRecords: totalCount,
+        totalPages: totalPages
+      }
     };
   }
 
@@ -396,6 +483,7 @@ export class CategoriesController {
         message: `Devotional service '${id}' not found.`,
       };
     }
+    delete service.icon;
     return {
       success: true,
       data: service,
@@ -760,76 +848,33 @@ export class CategoriesController {
             const itemD = (item.deityId || '').toLowerCase().replace(/^(lord-|goddess-)/, '');
             const itemSlug = (item.slug || '').toLowerCase();
             const itemTitle = (item.title || '').toLowerCase();
-            const text = `${itemSlug} ${itemTitle}`;
             const pSlug = (item.parentSlug || '').toLowerCase();
+            const pTitle = (item.parentTitle || '').toLowerCase();
 
-            // Universal all-deity daily slokas (ONLY applies under slokas category)
-            const isSlokaCategory = pSlug.includes('sloka');
-            const isUniversalSloka =
-              isSlokaCategory &&
-              (itemSlug.includes('nithya-paarayana') ||
-                itemSlug.includes('morning-prayers') ||
-                itemSlug.includes('meal-prayers') ||
-                itemSlug.includes('night-prayers'));
+            // Universal all-deity daily slokas (like Morning, Meal, Night Prayers, Nithya Paarayana)
+            const isUniversal =
+              itemSlug.includes('nithya-paarayana') ||
+              itemSlug.includes('morning-prayers') ||
+              itemSlug.includes('meal-prayers') ||
+              itemSlug.includes('night-prayers') ||
+              itemD === 'all' ||
+              itemSlug === 'nithya-paarayana-shlokamulu';
 
-            if (isUniversalSloka) return true;
-
-            const isGanesha =
-              itemD === 'ganesha' ||
-              /ganesh|vinayak|vignesh|vighnesh|ganapath|modak|గణపతి|వినాయక|విఘ్నేశ్వర|విఘ్నేశ|గణేశ|మోదక/.test(text);
-
-            const isMurugan =
-              itemD === 'murugan' ||
-              /subrahmanya|subramanya|murugan|kartikeya|saravana|shanmukha|vel|skanda|kanda|sashti|kavasam|pazhani|palani|సుబ్రహ్మణ్య|మురుగన్|కార్తికేయ|షణ్ముఖ|స్కంద|షష్ఠి|కవచం|పళని/.test(text);
-
-            const isVenkateswara =
-              itemD === 'venkateswara' ||
-              /venkates|vishnu|koodalmanikya|achyuta|govinda|narayana|perumal|satyanarayana|guruvayoor|ramanuja|వేంకట|వెంకట|విష్ణు|సత్యనారాయణ|గోవింద|నారాయణ|శ్రీనివాస|గురువాయూరప్ప|రామానుజ/.test(text);
-
-            const isDevi =
-              itemD === 'devi' ||
-              /devi|durga|lakshmi|lalitha|kanakadhara|mahalakshmi|meenakshi|kamakshi|saraswathi|gomatha|kamadhenu|vasavi|akhiland|kanyaka|varalakshmi|దేవి|లక్ష్మి|దుర్గ|లలిత|సరస్వతి|గోమాత|కామధేను|వరలక్ష్మి|మాళికాపురత్తమ్మ|వాసవి|వాసవీ|అఖిలాండ|కన్యక/.test(text);
-
-            const isHanuman =
-              itemD === 'hanuman' ||
-              /hanuman|anjaneya|maruti|bajrang|sundarakanda|హనుమాన్|ఆంజనేయ|మారుతి|రామదూత/.test(text);
-
-            const isShiva =
-              itemD === 'shiva' ||
-              /shiva|linga|bilva|rudra|natara|mrityunjaya|kedar|vishwanath|shankara|renuka|someshwara|mallikarjuna|శివ|లింగ|బిల్వ|రుద్ర|మృత్యుంజయ|పరమశివ|కేదార|నటరాజ|విశ్వనాథ|శంకర/.test(text);
-
-            const isAyyappa =
-              itemD === 'ayyappa' ||
-              /ayyap|sastha|harivarasanam|shabarimala|uthara|sannidhanam|padi|maaladharan|sharanu|harathi|irumudi|kettu|kattu|poorvaang|poorvang|dharmasastha|dharma sastha|మాలాధారణ|పూర్వాంగ|శబరి|అయ్యప్ప|శాస్తా|శాస్త|శబరిమల|హరివరాసనం|శరణం|హారతి|ఇరుముడి|పడి|మణికంఠ|manikanta/.test(text);
-
-            if (normDeity === 'ganesha') {
-              return isGanesha;
-            }
-            if (normDeity === 'murugan') {
-              return isMurugan;
-            }
-            if (normDeity === 'venkateswara' || normDeity === 'vishnu') {
-              return isVenkateswara;
-            }
-            if (normDeity === 'devi') {
-              return isDevi;
-            }
-            if (normDeity === 'hanuman') {
-              return isHanuman;
-            }
-            if (normDeity === 'shiva') {
-              // Shiva must not match Ganesha (Vighneshwara), Murugan (Subrahmanya), or Ayyappa
-              return isShiva && !isGanesha && !isMurugan && !isAyyappa;
-            }
-            if (normDeity === 'ayyappa') {
-              // Strictly Ayyappa: MUST NOT match Vinayaka, Kedareswara, Varalakshmi, Hanuman, or Murugan
-              if (isGanesha || isMurugan || isDevi || isHanuman || (isShiva && !/poorvaang|పూర్వాంగ|sastha|శాస్త|ayyap|అయ్యప్ప/.test(text))) {
-                return false;
-              }
-              return isAyyappa;
-            }
-
-            return itemD === normDeity;
+            return (
+              isUniversal ||
+              itemD === normDeity ||
+              itemSlug.includes(normDeity) ||
+              itemTitle.includes(normDeity) ||
+              pSlug.includes(normDeity) ||
+              pTitle.includes(normDeity) ||
+              (normDeity === 'ayyappa' && (itemSlug.includes('poorvaang') || itemTitle.includes('పూర్వాంగ') || itemSlug.includes('maaladharan') || itemTitle.includes('మాలాధారణ') || itemSlug.includes('ayyap') || itemTitle.includes('అయ్యప్ప') || itemSlug.includes('harivarasanam') || itemTitle.includes('హరివరాసనం') || itemSlug.includes('padi') || itemTitle.includes('పడి') || itemSlug.includes('sastha') || itemTitle.includes('శాస్త') || itemSlug.includes('suprabatham') || itemTitle.includes('సుప్రభాతం') || itemD === 'ayyappa')) ||
+              ((normDeity === 'vishnu' || normDeity === 'venkateswara') && (itemD === 'venkateswara' || itemSlug.includes('satyanarayana') || itemTitle.includes('సత్యనారాయణ') || itemSlug.includes('venkat') || itemTitle.includes('వేంకట') || itemSlug.includes('suprabhat') || itemSlug.includes('guruvayoor') || itemTitle.includes('గురువాయూరప్ప') || itemSlug.includes('tulasi') || itemTitle.includes('తులసి'))) ||
+              (normDeity === 'ganesha' && (itemD === 'ganesha' || itemSlug.includes('vinayak') || itemTitle.includes('వినాయక') || itemSlug.includes('ganapathi') || itemTitle.includes('గణపతి') || itemSlug.includes('pancharatnam') || itemSlug.includes('vignesh') || itemSlug.includes('vighnesh') || itemTitle.includes('విఘ్నేశ్వర') || itemTitle.includes('మహాగణపతి') || itemSlug.includes('mahaganapathi'))) ||
+              (normDeity === 'devi' && (itemD === 'devi' || itemSlug.includes('varalakshmi') || itemTitle.includes('వరలక్ష్మి') || itemSlug.includes('lakshmi') || itemTitle.includes('లక్ష్మి') || itemSlug.includes('devi') || itemTitle.includes('దేవి') || itemSlug.includes('karagre') || itemSlug.includes('dandaal') || itemTitle.includes('దండాల') || itemSlug.includes('akhiland') || itemTitle.includes('అఖిలాండ') || itemSlug.includes('amba') || itemTitle.includes('అంబ'))) ||
+              (normDeity === 'shiva' && (itemD === 'shiva' || itemSlug.includes('kedar') || itemTitle.includes('కేదార') || itemSlug.includes('rudra') || itemTitle.includes('రుద్ర') || itemSlug.includes('shiva') || itemTitle.includes('శివ') || itemSlug.includes('linga') || itemSlug.includes('tandava') || itemSlug.includes('umamaheshwara') || itemTitle.includes('ఉమామహేశ్వర'))) ||
+              (normDeity === 'hanuman' && (itemD === 'hanuman' || itemSlug.includes('hanuman') || itemTitle.includes('హనుమాన్') || itemSlug.includes('chalisa') || itemSlug.includes('anjaneya') || itemTitle.includes('ఆంజనేయ'))) ||
+              (normDeity === 'murugan' && (itemD === 'murugan' || itemSlug.includes('murugan') || itemSlug.includes('subrahmanya') || itemSlug.includes('subramanya') || itemTitle.includes('సుబ్రహ్మణ్య') || itemSlug.includes('kanda') || itemSlug.includes('sashti') || itemTitle.includes('స్కంద') || itemTitle.includes('షష్ఠి') || itemSlug.includes('kartikeya') || itemTitle.includes('కార్తికేయ') || itemSlug.includes('pazhani') || itemSlug.includes('palani') || itemTitle.includes('పళని') || itemSlug.includes('udipi') || itemTitle.includes('ఉడిపి')))
+            );
           });
         }
 
@@ -1231,6 +1276,60 @@ export class CategoriesController {
       console.warn('[Categories] getDeitiesList DB error:', err);
     }
     return { success: true, data: [] };
+  }
+
+  
+  // ── CONTENT TYPES DIRECTORY ──
+  @Get('content-types')
+  async getContentTypes(
+    @Query('category') category?: string,
+    @Query('lang') lang = 'en'
+  ) {
+    const targetLang = (lang || 'en').toLowerCase().trim();
+    try {
+      let where: any = { isActive: true };
+      if (category) {
+        const cat = await this.prisma.contentCategory.findFirst({
+          where: {
+            OR: [
+              { slug: category },
+              { slug: category.toLowerCase().trim() },
+              { id: parseInt(category, 10) || 0 }
+            ]
+          },
+          select: { id: true }
+        });
+        if (cat) {
+          where.categoryId = cat.id;
+        }
+      }
+
+      if ((this.prisma as any).devotionalContentType) {
+        const items = await (this.prisma as any).devotionalContentType.findMany({
+          where,
+          orderBy: { displayOrder: 'asc' },
+          include: { category: true }
+        });
+        return {
+          success: true,
+          data: items.map((t: any) => ({
+            id: t.id,
+            slug: t.slug,
+            name: targetLang === 'te' ? (t.nameTe || t.name) :
+                  targetLang === 'kn' ? (t.nameKn || t.name) :
+                  targetLang === 'ta' ? (t.nameTa || t.name) :
+                  targetLang === 'hi' ? (t.nameHi || t.name) : t.name,
+            categoryId: t.categoryId,
+            categorySlug: t.category?.slug,
+            displayOrder: t.displayOrder
+          })),
+          count: items.length
+        };
+      }
+    } catch (err: any) {
+      console.warn('[Categories] getContentTypes error:', err?.message || err);
+    }
+    return { success: true, data: [], count: 0 };
   }
 
   @Get(':id')
