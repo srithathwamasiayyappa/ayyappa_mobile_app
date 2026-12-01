@@ -368,19 +368,33 @@ export class UsersService {
         },
       });
     } catch (updateErr: any) {
-      // Fallback: mark isDeleted if Prisma schema/DB column mismatch occurs
+      // Fallback: update MySQL columns directly via raw SQL if cPanel Prisma Client is out of sync
       try {
-        updated = await this.prisma.appUser.update({
-          where: { id: userId },
-          data: {
-            isDeleted: true,
-            deletedAt: now,
-          },
-        });
-      } catch (fallbackErr: any) {
-        throw new BadRequestException(
-          updateErr?.message || fallbackErr?.message || 'Unable to process account deletion request.'
+        await this.prisma.$executeRawUnsafe(
+          'UPDATE `app_users` SET `deletion_requested` = 1, `deletion_requested_at` = ?, `deletion_reason` = ? WHERE `id` = ?',
+          now,
+          safeReason,
+          userId,
         );
+        updated = {
+          ...user,
+          deletionRequested: true,
+          deletionRequestedAt: now,
+          deletionReason: safeReason,
+        };
+      } catch (rawErr: any) {
+        try {
+          updated = await this.prisma.appUser.update({
+            where: { id: userId },
+            data: {
+              isSuspended: true,
+            },
+          });
+        } catch (fallbackErr: any) {
+          throw new BadRequestException(
+            'Unable to process account deletion request at this time. Please try again.'
+          );
+        }
       }
     }
 
