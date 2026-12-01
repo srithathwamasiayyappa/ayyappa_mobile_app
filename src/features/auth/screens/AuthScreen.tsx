@@ -17,6 +17,8 @@ import {
   BackHandler,
   Dimensions,
   NativeModules,
+  Linking,
+  Alert,
 } from 'react-native';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -160,6 +162,22 @@ const DevoteeUserIcon = ({ color = '#173D32', size = 20 }: { color?: string; siz
   </Svg>
 );
 
+// 10. Email Support Question Mark Icon (Red Support Button)
+const SupportQuestionIcon = ({ color = '#FFFFFF', size = 20 }: { color?: string; size?: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="9.5" stroke={color} strokeWidth={2} />
+    <Path
+      d="M9.5 9.25C9.5 7.9 10.6 7 12 7C13.4 7 14.5 7.9 14.5 9.25C14.5 10.4 13.5 11.05 12.6 11.6C12.1 11.9 12 12.2 12 13"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+    <Circle cx="12" cy="16.2" r="1.15" fill={color} />
+  </Svg>
+);
+
+const SUPPORT_EMAIL = 'support@saranamayyappa.in';
+
 export const AuthScreen: React.FC<Props> = ({
   onLoginSuccess,
   onSkip,
@@ -225,6 +243,47 @@ export const AuthScreen: React.FC<Props> = ({
       setToastTitle(title);
       setToastVisible(true);
     }, 40);
+  };
+
+  const handleOpenSupportEmail = async () => {
+    const subject = encodeURIComponent('Account Support Request - Saranam Ayyappa App');
+    const body = encodeURIComponent('Swamiye Saranam Ayyappa,\n\nI need help regarding my account.');
+    const mailtoUrl = `mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`;
+    try {
+      const canOpen = await Linking.canOpenURL(mailtoUrl);
+      await Linking.openURL(canOpen ? mailtoUrl : `mailto:${SUPPORT_EMAIL}`);
+    } catch {
+      Alert.alert(
+        'Email Support',
+        `Please email us at ${SUPPORT_EMAIL} for assistance.`,
+        [{ text: 'OK' }]
+      );
+    }
+  };
+
+  const handleBlockedAccountResponse = (check: any): boolean => {
+    if (!check) return false;
+    const blocked =
+      Boolean(check.isDeletionRequested) ||
+      Boolean(check.isDeleted) ||
+      Boolean(check.isSuspended) ||
+      ['DELETION_REQUESTED', 'DEACTIVATED', 'SUSPENDED'].includes(check.navigationAction);
+
+    if (!blocked) return false;
+
+    setLoading(false);
+    const title = check.isDeletionRequested || check.navigationAction === 'DELETION_REQUESTED'
+      ? 'Deletion Request Pending'
+      : check.isDeleted || check.navigationAction === 'DEACTIVATED'
+        ? 'Account Deactivated'
+        : 'Account Suspended';
+    const msg = check.message || `Access restricted. Please contact ${SUPPORT_EMAIL}.`;
+    showToast(msg, 'error', title);
+    Alert.alert(title, msg, [
+      { text: 'Email Support', onPress: handleOpenSupportEmail },
+      { text: 'OK', style: 'cancel' },
+    ]);
+    return true;
   };
 
   // Hardware Back Button
@@ -360,6 +419,10 @@ export const AuthScreen: React.FC<Props> = ({
         console.warn('Check-phone network warning:', checkErr?.message);
       }
 
+      if (handleBlockedAccountResponse(check)) {
+        return;
+      }
+
       if (check && check.isRegistered) {
         setLoading(false);
         showToast(
@@ -368,15 +431,6 @@ export const AuthScreen: React.FC<Props> = ({
         );
         setLoginPhone(clean10);
         setCurrentStep('LOGIN');
-        return;
-      }
-
-      if (check && check.isSuspended) {
-        setLoading(false);
-        showToast(
-          check.message || 'This devotee account is currently suspended. Please contact temple administration.',
-          'error'
-        );
         return;
       }
 
@@ -458,6 +512,10 @@ export const AuthScreen: React.FC<Props> = ({
         console.warn('Check-phone network warning:', err?.message);
       }
 
+      if (handleBlockedAccountResponse(check)) {
+        return;
+      }
+
       if (check && !check.isRegistered) {
         setLoading(false);
         showToast(
@@ -466,15 +524,6 @@ export const AuthScreen: React.FC<Props> = ({
         );
         setRegPhone(clean10);
         setCurrentStep('REGISTER');
-        return;
-      }
-
-      if (check && check.isSuspended) {
-        setLoading(false);
-        showToast(
-          check.message || 'This devotee account is currently suspended. Please contact temple administration.',
-          'error'
-        );
         return;
       }
 
@@ -618,7 +667,14 @@ export const AuthScreen: React.FC<Props> = ({
 
       throw new Error(res?.message || 'Authentication could not be verified.');
     } catch (err: any) {
-      showToast(err?.message || 'Verification failed. Please check the code and retry.', 'error');
+      const msg = err?.message || 'Verification failed. Please check the code and retry.';
+      showToast(msg, 'error');
+      if (/deletion|deactivated|suspended/i.test(msg)) {
+        Alert.alert('Account Access Restricted', msg, [
+          { text: 'Email Support', onPress: handleOpenSupportEmail },
+          { text: 'OK', style: 'cancel' },
+        ]);
+      }
     } finally {
       setLoading(false);
     }
@@ -649,7 +705,15 @@ export const AuthScreen: React.FC<Props> = ({
           photoUrl: googleUser.photoUrl,
         });
       } catch (apiErr: any) {
-        console.log('[Google Auth] API exchange note:', apiErr?.message);
+        const msg = apiErr?.message || '';
+        if (/deletion|deactivated|suspended|support@/i.test(msg)) {
+          throw new Error(msg);
+        }
+        console.log('[Google Auth] API exchange note:', msg);
+      }
+
+      if (res && res.error) {
+        throw new Error(res.message || res.error);
       }
 
       const verifiedUser = (res && res.user) ? res.user : {
@@ -668,7 +732,14 @@ export const AuthScreen: React.FC<Props> = ({
         onLoginSuccess(verifiedUser);
       }, 700);
     } catch (err: any) {
-      showToast(err?.message || 'Google sign-in could not be completed.', 'error');
+      const msg = err?.message || 'Google sign-in could not be completed.';
+      showToast(msg, 'error');
+      if (/deletion|deactivated|suspended/i.test(msg)) {
+        Alert.alert('Account Access Restricted', msg, [
+          { text: 'Email Support', onPress: handleOpenSupportEmail },
+          { text: 'OK', style: 'cancel' },
+        ]);
+      }
     } finally {
       setLoading(false);
     }
@@ -767,16 +838,30 @@ export const AuthScreen: React.FC<Props> = ({
             />
 
             <SafeAreaView style={styles.otpFloatingHeader}>
-              <TouchableOpacity
-                style={styles.headerBackButton}
-                onPress={() => setCurrentStep(otpIntent === 'login' ? 'LOGIN' : 'REGISTER')}
-                activeOpacity={0.75}
-                hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
-                accessibilityRole="button"
-                accessibilityLabel="Back to form"
-              >
-                <Text style={styles.headerBackArrow}>←</Text>
-              </TouchableOpacity>
+              <View style={styles.otpFloatingHeaderRow}>
+                <TouchableOpacity
+                  style={styles.headerBackButton}
+                  onPress={() => setCurrentStep(otpIntent === 'login' ? 'LOGIN' : 'REGISTER')}
+                  activeOpacity={0.75}
+                  hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Back to form"
+                >
+                  <Text style={styles.headerBackArrow}>←</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.supportIconBtn}
+                  activeOpacity={0.82}
+                  onPress={handleOpenSupportEmail}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Email Support"
+                >
+                  <SupportQuestionIcon color="#FFFFFF" size={20} />
+                  <Text style={styles.supportIconLabel}>Support</Text>
+                </TouchableOpacity>
+              </View>
             </SafeAreaView>
           </View>
 
@@ -878,7 +963,7 @@ export const AuthScreen: React.FC<Props> = ({
           imageStyle={styles.backgroundImageStyle}
           resizeMode="cover"
         >
-          {/* Top Floating Circular Back Button */}
+          {/* Top Floating Circular Back Button & Email Support Button */}
           <SafeAreaView style={styles.topNavSafeArea} pointerEvents="box-none">
             <View style={styles.topNavRow}>
               <TouchableOpacity
@@ -896,6 +981,18 @@ export const AuthScreen: React.FC<Props> = ({
                 accessibilityLabel="Back"
               >
                 <Text style={styles.headerBackArrow}>←</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.supportIconBtn}
+                activeOpacity={0.82}
+                onPress={handleOpenSupportEmail}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Email Support"
+              >
+                <SupportQuestionIcon color="#FFFFFF" size={20} />
+                <Text style={styles.supportIconLabel}>Support</Text>
               </TouchableOpacity>
             </View>
           </SafeAreaView>
@@ -1239,8 +1336,32 @@ const styles = StyleSheet.create({
   topNavRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 14) + 6 : 8,
+  },
+  supportIconBtn: {
+    backgroundColor: '#D62828',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minWidth: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+  },
+  supportIconLabel: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 2,
+    letterSpacing: 0.2,
   },
   headerBackButton: {
     width: 40,
@@ -1738,6 +1859,11 @@ const styles = StyleSheet.create({
     right: 0,
     paddingHorizontal: 16,
     paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 14) + 6 : 8,
+  },
+  otpFloatingHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   otpBottomContent: {
     flexGrow: 1,
