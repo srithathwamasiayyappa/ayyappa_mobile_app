@@ -45,6 +45,7 @@ import { TodaysPanchangamCard } from '../components/TodaysPanchangamCard';
 import { FeaturedTemplesSection } from '../components/FeaturedTemplesSection';
 import { DailyInspirationSection } from '../components/DailyInspirationSection';
 import { AnnadanamSupportSection } from '../components/AnnadanamSupportSection';
+import { PLATFORM_FEATURES } from '../../../config/platformFeatures';
 
 const { width: WINDOW_WIDTH, height: WINDOW_HEIGHT } = Dimensions.get('window');
 const { width: SCREEN_WIDTH_FULL, height: SCREEN_HEIGHT_FULL } = Dimensions.get('screen');
@@ -715,10 +716,12 @@ export const HomeScreen: React.FC<Props> = ({
           />
 
           {/* SECTION 5: ANNADANAM & TEMPLE SUPPORT */}
-          <AnnadanamSupportSection
-            language={currentLanguage}
-            onOpenDetail={onOpenDetail}
-          />
+          {PLATFORM_FEATURES.donations && (
+            <AnnadanamSupportSection
+              language={currentLanguage}
+              onOpenDetail={onOpenDetail}
+            />
+          )}
         </View>
       </ScrollView>
 

@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.saranam.ayyappa",
+      "bundleIdentifier": "in.saranamayyappa.app",
       "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {

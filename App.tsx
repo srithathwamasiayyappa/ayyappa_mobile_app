@@ -70,6 +70,7 @@ import { TemplesListScreen } from './src/features/services/screens/TemplesListSc
 import { TempleProfileScreen } from './src/features/services/screens/TempleProfileScreen';
 import { FoodDonationScreen } from './src/features/services/screens/FoodDonationScreen';
 import { DonationsScreen } from './src/features/services/screens/DonationsScreen';
+import { PLATFORM_FEATURES, isRouteAllowedOnPlatform } from './src/config/platformFeatures';
 import { BottomTabBar } from './src/components/navigation/BottomTabBar';
 import { StorageService, MobileScreen } from './src/services/storageService';
 import { LocationService, standardizeCityName } from './src/services/locationService';
@@ -214,6 +215,9 @@ export default function App() {
 
   // Unified navigator: pushes previous screen to history stack
   const navigateTo = (screen: MobileScreen, detail: DetailState | null = null) => {
+    if (!isRouteAllowedOnPlatform(screen)) {
+      return;
+    }
     if (screen !== currentScreen || detail?.id !== activeDetail?.id) {
       setNavHistory((prev) => [...prev, { screen: currentScreen, detail: activeDetail }]);
     }
@@ -1200,7 +1204,7 @@ export default function App() {
             />
           )}
 
-        {currentScreen === 'food_donation' && (
+        {PLATFORM_FEATURES.donations && currentScreen === 'food_donation' && (
           <FoodDonationScreen
             currentLanguage={selectedLanguage}
             initialTab={activeDetail?.id === 'contribute' ? 'contribute' : 'locations'}
@@ -1209,7 +1213,7 @@ export default function App() {
           />
         )}
 
-        {currentScreen === 'donations' && (
+        {PLATFORM_FEATURES.donations && currentScreen === 'donations' && (
           <DonationsScreen
             currentLanguage={selectedLanguage}
             currentUser={currentUser}

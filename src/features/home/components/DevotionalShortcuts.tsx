@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PLATFORM_FEATURES } from '../../../config/platformFeatures';
 import {
   BrassDiyaIcon,
   GreenCalendarIcon,
@@ -270,7 +271,13 @@ export const DevotionalShortcuts: React.FC<Props> = ({
 
   // Display top 6 devotional shortcuts from database in 3x2 grid
   const displayItems = useMemo(() => {
-    const list = dbServices.slice(0, 6);
+    const filtered = PLATFORM_FEATURES.donations
+      ? dbServices
+      : dbServices.filter((item) => {
+          const raw = `${item.key || ''} ${item.title || ''} ${item.icon || ''}`.toLowerCase();
+          return !raw.includes('donation') && !raw.includes('annadanam') && !raw.includes('heart');
+        });
+    const list = filtered.slice(0, 6);
     return list.map((item) => resolveCardData(item, t, language, onOpenDetail, onOpenPanchangam));
   }, [dbServices, t, language, onOpenDetail, onOpenPanchangam]);
 
