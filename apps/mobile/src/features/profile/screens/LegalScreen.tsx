@@ -316,9 +316,17 @@ export const LegalScreen: React.FC<Props> = ({
   onBack,
 }) => {
   const activeTab = initialTab;
-  const [cmsContent, setCmsContent] = useState<string | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
-  const [loadingCms, setLoadingCms] = useState<boolean>(true);
+  const initialSlug =
+    activeTab === 'terms'
+      ? 'terms_conditions'
+      : activeTab === 'privacy'
+        ? 'privacy_policy'
+        : 'refund_policy';
+  const initialCached = ApiService.getCachedCmsDocument(initialSlug, currentLanguage);
+
+  const [cmsContent, setCmsContent] = useState<string | null>(initialCached?.content || null);
+  const [updatedAt, setUpdatedAt] = useState<string | null>(initialCached?.updatedAt || null);
+  const [loadingCms, setLoadingCms] = useState<boolean>(!initialCached && !DEFAULT_LEGAL_DOCS[initialSlug]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedSectionId, setSelectedSectionId] = useState<string>('all');
 
@@ -331,34 +339,36 @@ export const LegalScreen: React.FC<Props> = ({
     return key;
   };
 
-  // Fetch dynamic CMS document strictly from DB via API response
+  // Show preloaded/cached content immediately and refresh from DB in background
   useEffect(() => {
     let isMounted = true;
     const slug =
       activeTab === 'terms'
         ? 'terms_conditions'
         : activeTab === 'privacy'
-        ? 'privacy_policy'
-        : 'refund_policy';
+          ? 'privacy_policy'
+          : 'refund_policy';
 
-    setLoadingCms(true);
+    const cached = ApiService.getCachedCmsDocument(slug, currentLanguage);
+    if (cached?.content) {
+      setCmsContent(cached.content);
+      setUpdatedAt(cached.updatedAt || null);
+      setLoadingCms(false);
+    } else {
+      // Show bundled default content immediately instead of blocking with a spinner
+      setLoadingCms(false);
+    }
     setSearchQuery('');
     setSelectedSectionId('all');
 
     ApiService.getCmsDocument(slug, currentLanguage)
       .then((doc) => {
-        if (isMounted) {
-          if (doc && doc.content) {
-            setCmsContent(doc.content);
-            setUpdatedAt(doc.updatedAt || null);
-          } else {
-            setCmsContent(null);
-          }
+        if (isMounted && doc && doc.content) {
+          setCmsContent(doc.content);
+          setUpdatedAt(doc.updatedAt || null);
         }
       })
-      .catch(() => {
-        if (isMounted) setCmsContent(null);
-      })
+      .catch(() => { })
       .finally(() => {
         if (isMounted) setLoadingCms(false);
       });
@@ -382,9 +392,9 @@ export const LegalScreen: React.FC<Props> = ({
     const raw =
       cmsContent ||
       DEFAULT_LEGAL_DOCS[
-        activeTab === 'terms'
-          ? 'terms_conditions'
-          : activeTab === 'privacy'
+      activeTab === 'terms'
+        ? 'terms_conditions'
+        : activeTab === 'privacy'
           ? 'privacy_policy'
           : 'refund_policy'
       ];
@@ -417,22 +427,22 @@ export const LegalScreen: React.FC<Props> = ({
     activeTab === 'terms'
       ? t('termsTab')
       : activeTab === 'privacy'
-      ? t('privacyTab')
-      : t('refundTab');
+        ? t('privacyTab')
+        : t('refundTab');
 
   const activeDocTitle =
     activeTab === 'terms'
       ? t('termsTitle')
       : activeTab === 'privacy'
-      ? t('privacyTitle')
-      : t('refundTitle');
+        ? t('privacyTitle')
+        : t('refundTitle');
 
   const formattedDate = updatedAt
     ? new Date(updatedAt).toLocaleDateString('en-US', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
     : t('lastUpdated');
 
   return (

@@ -34,6 +34,7 @@ import { ApiService, resolveProfileImageUrl } from '../../../services/api';
 import { StorageService } from '../../../services/storageService';
 import { SupportedLanguage, RashiItem, NakshatraItem, DevoteeProfile, DeityItem } from '../../../types';
 import { Toast } from '../../../components/common/Toast';
+import { SacredHeader } from '../../../components/common/SacredHeader';
 
 const EDIT_PROFILE_TEXTS: Record<string, {
   editProfile: string;
@@ -1151,8 +1152,18 @@ export const EditProfileScreen: React.FC<Props> = ({
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0C251E" />
+    <View style={styles.safeArea}>
+      <StatusBar barStyle="light-content" backgroundColor="#173D32" translucent={false} />
+
+      {/* =========================================================================
+          1. SHARED SACRED HEADER (Matches all other app screens)
+         ========================================================================= */}
+      <SacredHeader
+        title={uiTexts.editProfile}
+        onBack={onBack}
+        showBack={Boolean(onBack)}
+      />
+
       <KeyboardAvoidingView
         style={styles.keyboardContainer}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -1162,39 +1173,6 @@ export const EditProfileScreen: React.FC<Props> = ({
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* =========================================================================
-              1. EXECUTIVE SPIRITUAL HEADER
-             ========================================================================= */}
-          <LinearGradient
-            colors={['#0C251E', '#173D32', '#0F2E25']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.headerContainer}
-          >
-            {/* Corner Filigree */}
-            <View style={styles.cornerTopLeft}>
-              <CornerFiligree />
-            </View>
-            <View style={styles.cornerTopRight}>
-              <CornerFiligree flipped />
-            </View>
-
-            {/* Back Button */}
-            <TouchableOpacity
-              style={styles.backCircleBtn}
-              onPress={onBack}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Back to Profile"
-            >
-              <BackArrowIcon />
-            </TouchableOpacity>
-
-            {/* Center Title */}
-            <View style={styles.headerCenterColumn}>
-              <Text style={styles.mainTitle}>{uiTexts.editProfile}</Text>
-            </View>
-          </LinearGradient>
 
           {/* =========================================================================
               2. EXECUTIVE SPIRITUAL PROFILE SUMMARY CARD
@@ -2153,7 +2131,7 @@ export const EditProfileScreen: React.FC<Props> = ({
           />
         )}
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -2176,8 +2154,9 @@ const styles = StyleSheet.create({
 
   // --- 1. EXECUTIVE SPIRITUAL HEADER ---
   headerContainer: {
-    minHeight: 56,
-    paddingVertical: 10,
+    minHeight: Platform.OS === 'android' ? 56 + Math.max(StatusBar.currentHeight ?? 0, 38) : 56,
+    paddingTop: Platform.OS === 'android' ? Math.max(StatusBar.currentHeight ?? 0, 38) + 10 : 10,
+    paddingBottom: 12,
     paddingHorizontal: 16,
     position: 'relative',
     borderBottomWidth: 1.5,
@@ -2212,7 +2191,7 @@ const styles = StyleSheet.create({
   backCircleBtn: {
     position: 'absolute',
     left: 16,
-    top: 9,
+    top: Platform.OS === 'android' ? Math.max(StatusBar.currentHeight ?? 0, 38) + 9 : 9,
     width: 38,
     height: 38,
     borderRadius: 19,

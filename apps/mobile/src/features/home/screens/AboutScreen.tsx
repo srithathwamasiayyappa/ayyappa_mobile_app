@@ -906,14 +906,14 @@ export const AboutScreen: React.FC<Props> = ({
               {/* Feature Row 4: Live Streams & Donations */}
               <TouchableOpacity
                 style={styles.featureItemRow}
-                onPress={() => handleFeatureNavigate('live_choice')}
+                onPress={() => handleFeatureNavigate(Platform.OS === 'ios' ? 'live_streams' : 'live_choice')}
                 activeOpacity={0.8}
               >
                 <View style={styles.featureIconContainer}>
                   <FeatureLiveIcon />
                 </View>
                 <Text style={styles.featureItemTitle}>
-                  Live Streams & Donations
+                  {Platform.OS === 'ios' ? 'Live Streams' : 'Live Streams & Donations'}
                 </Text>
                 <ChevronRightIcon />
               </TouchableOpacity>
@@ -1074,6 +1074,7 @@ export const AboutScreen: React.FC<Props> = ({
               <ChevronRightIcon />
             </TouchableOpacity>
 
+            {Platform.OS !== 'ios' && (
             <TouchableOpacity
               style={styles.modalOptionBtn}
               onPress={() => {
@@ -1088,6 +1089,7 @@ export const AboutScreen: React.FC<Props> = ({
               </View>
               <ChevronRightIcon />
             </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               style={styles.modalCancelBtn}

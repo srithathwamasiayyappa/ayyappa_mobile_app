@@ -2,7 +2,7 @@
   "expo": {
     "name": "Saranam Ayyappa",
     "slug": "saranam-ayyappa",
-    "version": "1.0.15",
+    "version": "1.0.16",
     "orientation": "portrait",
     "newArchEnabled": true,
     "icon": "./assets/icon.png",
@@ -14,6 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
+      "usesAppleSignIn": true,
       "bundleIdentifier": "in.saranamayyappa.app",
       "buildNumber": "15",
       "googleServicesFile": "./GoogleService-Info.plist",
@@ -26,7 +27,7 @@
     },
     "android": {
       "package": "com.saranam.ayyappa",
-      "versionCode": 15,
+      "versionCode": 16,
       "googleServicesFile": "./google-services.json",
       "splash": {
         "image": "./assets/splash.png",
@@ -56,6 +57,7 @@
         }
       ],
       "./plugins/withPodDeploymentTarget",
+      "expo-apple-authentication",
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
       "@react-native-google-signin/google-signin"

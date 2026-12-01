@@ -738,12 +738,7 @@ export const SlokaDetailScreen: React.FC<Props> = ({
           </TouchableOpacity>
         </LinearGradient>
 
-        {/* Serene Deity Watermark Background */}
-        <Image
-          source={require('../../../../assets/ayyappa_watermark.png')}
-          style={styles.watermarkImage}
-          resizeMode="contain"
-        />
+        {/* Global watermark is rendered cleanly by App.tsx */}
 
         <SacredReadingFrame fixed>
           <ScrollView
@@ -941,12 +936,7 @@ export const SlokaDetailScreen: React.FC<Props> = ({
         </TouchableOpacity>
       </LinearGradient>
 
-      {/* Serene Deity Watermark Background */}
-      <Image
-        source={require('../../../../assets/ayyappa_watermark.png')}
-        style={styles.watermarkImage}
-        resizeMode="contain"
-      />
+      {/* Global watermark is rendered cleanly by App.tsx */}
 
       {!loadingSubItems && !refreshingSubList && subItems.length === 0 ? (
         /* Direct Single Fixed Sacred Reading Frame when no child subcategories exist */
@@ -1225,11 +1215,11 @@ const styles = StyleSheet.create({
   },
   watermarkImage: {
     position: 'absolute',
-    width: SCREEN_WIDTH * 0.9,
-    height: SCREEN_WIDTH * 0.9,
+    width: Math.min(SCREEN_WIDTH * 0.78, 340),
+    height: Math.min(SCREEN_WIDTH * 0.78, 340),
     alignSelf: 'center',
-    top: '22%',
-    opacity: 0.08,
+    top: '26%',
+    opacity: 0.11,
     zIndex: 0,
   },
 

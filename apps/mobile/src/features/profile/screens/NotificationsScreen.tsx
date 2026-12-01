@@ -417,7 +417,9 @@ export const NotificationsScreen: React.FC<Props> = ({
         if (rawLink === 'panchangam') onNavigateDestination('panchangam', { id: 'today', title: 'Daily Panchangam' });
         else if (rawLink === 'festivals') onNavigateDestination('festivals', { id: 'festivals', title: 'Festivals' });
         else if (rawLink === 'temples') onNavigateDestination('temples', { id: 'temples', title: 'Sacred Temples' });
-        else if (rawLink === 'donations') onNavigateDestination('donations', { id: 'seva', title: 'Donations' });
+        else if (rawLink === 'donations') {
+          if (Platform.OS !== 'ios') onNavigateDestination('donations', { id: 'seva', title: 'Donations' });
+        }
         else if (rawLink === 'live-streams') onNavigateDestination('live_streams', { id: 'sabarimala', title: 'Live Streams' });
         else if (rawLink === 'pooja-vidhanam') onNavigateDestination('pooja_detail', { id: 'pooja-vidhanam', title: item.title || 'Pooja Vidhanam' });
         else if (rawLink === 'stotras' || rawLink === 'slokas') onNavigateDestination('sloka_detail', { id: rawLink, title: item.title || 'Stotram' });
@@ -431,9 +433,9 @@ export const NotificationsScreen: React.FC<Props> = ({
       } else if (item.destinationType === 'temple_detail') {
         onNavigateDestination('temple_detail', { id: item.destinationId || 'srisailam-temple', title: item.destinationTitle || 'Temple' });
       } else if (item.destinationType === 'food_donation') {
-        onNavigateDestination('food_donation', { id: item.destinationId || 'annadanam', title: 'Food Donation (Annadanam)' });
+        if (Platform.OS !== 'ios') onNavigateDestination('food_donation', { id: item.destinationId || 'annadanam', title: 'Food Donation (Annadanam)' });
       } else if (item.destinationType === 'donations') {
-        onNavigateDestination('donations', { id: item.destinationId || 'seva', title: 'Donations' });
+        if (Platform.OS !== 'ios') onNavigateDestination('donations', { id: item.destinationId || 'seva', title: 'Donations' });
       } else if (item.destinationType === 'panchangam') {
         onNavigateDestination('panchangam', { id: 'today', title: 'Daily Panchangam' });
       }
@@ -600,7 +602,7 @@ export const NotificationsScreen: React.FC<Props> = ({
                         styles.itemTitle,
                         !isRead && styles.itemTitleUnread,
                       ]}
-                      numberOfLines={1}
+                      numberOfLines={2}
                     >
                       {item.title}
                     </Text>
@@ -609,7 +611,7 @@ export const NotificationsScreen: React.FC<Props> = ({
                     {!isRead && <View style={styles.unreadDot} />}
                   </View>
 
-                  <Text style={styles.itemMessage} numberOfLines={2}>
+                  <Text style={styles.itemMessage} numberOfLines={3}>
                     {item.message}
                   </Text>
                 </View>
@@ -679,6 +681,7 @@ export const NotificationsScreen: React.FC<Props> = ({
               </View>
 
               {/* Toggle 3: Annadanam */}
+              {Platform.OS !== 'ios' && (
               <View style={styles.preferenceRow}>
                 <View style={styles.preferenceTextCol}>
                   <Text style={styles.preferenceTitle}>{t('annadanamAlerts')}</Text>
@@ -693,6 +696,7 @@ export const NotificationsScreen: React.FC<Props> = ({
                   thumbColor={preferences.annadanam ? '#DFA62E' : '#FAF5EB'}
                 />
               </View>
+              )}
 
               {/* Toggle 4: Panchangam */}
               <View style={styles.preferenceRow}>
@@ -863,13 +867,14 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   itemTitle: {
-    fontSize: 19.5,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 20,
     color: '#0C251E',
     flex: 1,
   },
   itemTitleUnread: {
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0C251E',
   },
   unreadDot: {
@@ -880,9 +885,9 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   itemMessage: {
-    fontSize: 12.8,
-    color: '#112620',
-    lineHeight: 18,
+    fontSize: 14,
+    color: '#374151',
+    lineHeight: 20,
   },
   timeContainer: {
     alignItems: 'flex-end',

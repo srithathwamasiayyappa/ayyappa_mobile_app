@@ -406,7 +406,11 @@ export const HomeScreen: React.FC<Props> = ({
   const [appTitle, setAppTitle] = useState<string>(branding.title || 'Thathwamasi Ayyappa');
   const [activeBannerIndex, setActiveBannerIndex] = useState<number>(0);
   const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [services, setServices] = useState<Array<{ id: string; key: string; title: string; icon?: string; displayOrder: number }>>(HOME_SERVICES);
+  const [services, setServices] = useState<Array<{ id: string; key: string; title: string; icon?: string; displayOrder: number }>>(
+  Platform.OS === 'ios'
+    ? HOME_SERVICES.filter((s) => s.id !== 'donations' && s.id !== 'food-donation')
+    : HOME_SERVICES
+);
 
   // Modals for Drawer Menu, Notifications & Location
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
@@ -651,6 +655,7 @@ export const HomeScreen: React.FC<Props> = ({
                 <ScrollView
                   horizontal
                   pagingEnabled
+                  style={{ height: BANNER_HEIGHT }}
                   decelerationRate="fast"
                   snapToInterval={BANNER_WIDTH}
                   snapToAlignment="center"
@@ -820,11 +825,13 @@ export const HomeScreen: React.FC<Props> = ({
             onOpenDetail={onOpenDetail}
           />
 
-          {/* SECTION 5: ANNADANAM & TEMPLE SUPPORT */}
-          <AnnadanamSupportSection
-            language={currentLanguage}
-            onOpenDetail={onOpenDetail}
-          />
+          {/* SECTION 5: ANNADANAM & TEMPLE SUPPORT (Hidden on iOS for App Store compliance) */}
+          {Platform.OS !== 'ios' && (
+            <AnnadanamSupportSection
+              language={currentLanguage}
+              onOpenDetail={onOpenDetail}
+            />
+          )}
         </View>
       </ScrollView>
 
@@ -1614,12 +1621,13 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   heroSlideWrapper: {
+    height: BANNER_HEIGHT,
     position: 'relative',
     overflow: 'hidden',
   },
   heroScenicBgImage: {
     width: '100%',
-    height: '100%',
+    height: BANNER_HEIGHT,
     position: 'absolute',
     top: 0,
     left: 0,
@@ -1627,19 +1635,21 @@ const styles = StyleSheet.create({
   },
   heroGradientOverlay: {
     ...StyleSheet.absoluteFillObject,
+    zIndex: 1,
   },
   heroDeityForegroundWrapper: {
     position: 'absolute',
     right: 2,
     bottom: 4,
-    width: BANNER_WIDTH * 0.42,
-    height: '84%',
+    width: Math.round(BANNER_WIDTH * 0.42),
+    height: Math.round(BANNER_HEIGHT * 0.88),
     justifyContent: 'flex-end',
     alignItems: 'flex-end',
+    zIndex: 5,
   },
   heroDeityForegroundImage: {
-    width: '100%',
-    height: '100%',
+    width: Math.round(BANNER_WIDTH * 0.42),
+    height: Math.round(BANNER_HEIGHT * 0.88),
   },
   heroContentLeft: {
     position: 'absolute',

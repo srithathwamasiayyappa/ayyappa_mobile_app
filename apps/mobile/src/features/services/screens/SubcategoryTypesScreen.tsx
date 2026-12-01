@@ -252,7 +252,9 @@ export const SubcategoryTypesScreen: React.FC<Props> = ({
       {/* ── 1. SACRED HEADER ── */}
       <SacredHeader title={headerInfo.title} onBack={onBack} />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      {/* Global watermark is rendered cleanly by App.tsx */}
+
+      <ScrollView style={{ flex: 1, zIndex: 1 }} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* ── 2. TYPES RECORD LIST (EXACT SUBCATEGORY STYLE) ── */}
         {loading ? (
           <View style={styles.loadingContainer}>
@@ -366,10 +368,19 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     letterSpacing: 0.3,
   },
+  watermarkImage: {
+    position: 'absolute',
+    top: '25%',
+    alignSelf: 'center',
+    width: Math.min(SCREEN_WIDTH * 0.78, 340),
+    height: Math.min(SCREEN_WIDTH * 0.78, 340),
+    opacity: 0.12,
+    zIndex: 0,
+  },
   scrollContent: {
     paddingHorizontal: 12,
     paddingTop: 14,
-    paddingBottom: 30,
+    paddingBottom: Platform.OS === 'ios' ? 52 : 64,
   },
   cardsContainer: {
     width: '100%',

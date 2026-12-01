@@ -259,6 +259,17 @@ export const ServicesScreen: React.FC<Props> = ({
           const canonSId = SERVICE_ID_CANONICAL[rawSId] || rawSId;
           const rawTitle = (item.title || item.id || '').trim().toLowerCase();
           const canonTitle = SERVICE_ID_CANONICAL[rawTitle] || (rawTitle === 'live darshan' ? 'events' : rawTitle);
+          if (Platform.OS === 'ios') {
+            if (
+              canonSId.includes('donation') ||
+              canonSId.includes('annadanam') ||
+              canonSId.includes('seva-booking') ||
+              canonTitle.includes('donation') ||
+              canonTitle.includes('annadanam')
+            ) {
+              return false;
+            }
+          }
           // Skip if canonical serviceId already seen
           if (canonSId && seenServiceIds.has(canonSId)) return false;
           // Skip if normalized title already seen

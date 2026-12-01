@@ -178,6 +178,8 @@ async function safeFetchJson(url: string, options?: RequestInit, defaultErrMsg =
   return json;
 }
 
+const CMS_DOC_CACHE: Record<string, { title: string; content: string; updatedAt?: string }> = {};
+
 export const ApiService = {
   // 0. Check API Health (Status, Database Connectivity, Timestamp)
   async checkHealth(): Promise<{ status: string; service?: string; database?: string; timestamp?: string }> {
@@ -1420,7 +1422,25 @@ export const ApiService = {
     }
   },
 
-  // 18. Dynamic CMS Document: Terms & Conditions, Privacy Policy, Refund Policy, About Us (dynamically fetched from DB via API response)
+  // 18. Dynamic CMS Document: Terms & Conditions, Privacy Policy, Refund Policy, About Us (with preloading cache)
+  getCachedCmsDocument(
+    slug: 'terms_conditions' | 'privacy_policy' | 'about_us' | 'refund_policy' | 'sabarimala_guidelines',
+    lang: SupportedLanguage = 'en',
+  ) {
+    return CMS_DOC_CACHE[`${slug}:${lang}`] || null;
+  },
+
+  async preloadLegalDocuments(lang: SupportedLanguage = 'en') {
+    const slugs: Array<'terms_conditions' | 'privacy_policy' | 'refund_policy'> = [
+      'terms_conditions',
+      'privacy_policy',
+      'refund_policy',
+    ];
+    await Promise.all(
+      slugs.map((slug) => this.getCmsDocument(slug, lang).catch(() => null))
+    );
+  },
+
   async getCmsDocument(
     slug: 'terms_conditions' | 'privacy_policy' | 'about_us' | 'refund_policy' | 'sabarimala_guidelines',
     lang: SupportedLanguage = 'en',
@@ -1430,17 +1450,19 @@ export const ApiService = {
       if (res.ok) {
         const json = await res.json();
         if (json && json.value) {
-          return {
+          const doc = {
             title: json.description || slug.replace('_', ' ').toUpperCase(),
             content: json.value,
             updatedAt: json.updatedAt,
           };
+          CMS_DOC_CACHE[`${slug}:${lang}`] = doc;
+          return doc;
         }
       }
     } catch (err: any) {
       console.warn(`Failed to fetch CMS document ${slug} from DB API:`, err?.message);
     }
-    return null;
+    return CMS_DOC_CACHE[`${slug}:${lang}`] || null;
   },
 
   // 19. Dynamic App Branding

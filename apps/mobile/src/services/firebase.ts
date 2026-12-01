@@ -2,6 +2,7 @@ import { Platform, NativeModules, TurboModuleRegistry } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 
 export const GOOGLE_WEB_CLIENT_ID = '999029802299-3ccu2gn8g2rshv33o2dpj1es2rum6dg2.apps.googleusercontent.com';
+export const GOOGLE_IOS_CLIENT_ID = '999029802299-ch5lrurobk9cqgiltf70hhr3ipn4fcls.apps.googleusercontent.com';
 
 export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyDWLl90R09PLwdgk9gT6TfsdTPRqaQFAec",
@@ -10,7 +11,7 @@ export const FIREBASE_CONFIG = {
   storageBucket: "srithathwamasiayyappa-6a56f.firebasestorage.app",
   messagingSenderId: "999029802299",
   appId: "1:999029802299:android:12a65a07d104a494cc631e",
-  iosAppId: "1:999029802299:ios:196bf77d9333e54dcc631e",
+  iosAppId: "1:999029802299:ios:a04476a7d9645acccc631e",
 };
 
 // Accurately detect Expo Go client where custom native C++/Java TurboModules are absent
@@ -77,6 +78,7 @@ export class FirebaseService {
         if (!this.googleSigninConfigured) {
           GoogleSignin.configure({
             webClientId: GOOGLE_WEB_CLIENT_ID,
+            iosClientId: GOOGLE_IOS_CLIENT_ID,
             offlineAccess: true,
             scopes: ['profile', 'email'],
           });

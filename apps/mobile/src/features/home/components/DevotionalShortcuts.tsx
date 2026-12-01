@@ -273,6 +273,20 @@ export const DevotionalShortcuts: React.FC<Props> = ({
     const seenTitles = new Set<string>();
     const uniqueCards: ReturnType<typeof resolveCardData>[] = [];
     for (const item of dbServices) {
+      if (Platform.OS === 'ios') {
+        const k = (item.key || item.id || '').toLowerCase();
+        const titleLower = (item.title || '').toLowerCase();
+        if (
+          k.includes('donation') ||
+          k.includes('annadanam') ||
+          k.includes('seva') ||
+          titleLower.includes('donation') ||
+          titleLower.includes('annadanam') ||
+          titleLower.includes('seva')
+        ) {
+          continue;
+        }
+      }
       const card = resolveCardData(item, t, language, onOpenDetail, onOpenPanchangam);
       const normTitle = (card.title || '').trim().toLowerCase();
       if (!normTitle || seenTitles.has(normTitle)) continue;

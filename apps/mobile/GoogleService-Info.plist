@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>CLIENT_ID</key>
-	<string>999029802299-1i4f5a2o6c1kq0nkfqgm2v0afua2j7rl.apps.googleusercontent.com</string>
+	<string>999029802299-ch5lrurobk9cqgiltf70hhr3ipn4fcls.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.999029802299-1i4f5a2o6c1kq0nkfqgm2v0afua2j7rl</string>
+	<string>com.googleusercontent.apps.999029802299-ch5lrurobk9cqgiltf70hhr3ipn4fcls</string>
 	<key>ANDROID_CLIENT_ID</key>
-	<string>999029802299-eovbcvp2mgck15irpaq52stmmjb0nei4.apps.googleusercontent.com</string>
+	<string>999029802299-a2tud8c0bu4beg6iuhg3amqidvipo5fi.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
 	<string>AIzaSyCTC94500Jxk-SbFDIaTwPKjNODL2B2iv0</string>
 	<key>GCM_SENDER_ID</key>
@@ -15,7 +15,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.saranam.ayyappa</string>
+	<string>in.saranamayyappa.app</string>
 	<key>PROJECT_ID</key>
 	<string>srithathwamasiayyappa-6a56f</string>
 	<key>STORAGE_BUCKET</key>
@@ -31,6 +31,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:999029802299:ios:196bf77d9333e54dcc631e</string>
+	<string>1:999029802299:ios:a04476a7d9645acccc631e</string>
 </dict>
 </plist>

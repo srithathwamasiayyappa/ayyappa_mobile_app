@@ -450,7 +450,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 12,
     paddingTop: 6,
-    paddingBottom: 28,
+    paddingBottom: Platform.OS === 'ios' ? 52 : 64,
   },
   listContainer: {
     width: '100%',

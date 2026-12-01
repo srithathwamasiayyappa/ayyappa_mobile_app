@@ -11,6 +11,7 @@ import {
   Animated,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Asset } from 'expo-asset';
 import Svg, { Path, Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { StorageService, MobileScreen } from '../../../services/storageService';
 import { ApiService } from '../../../services/api';
@@ -113,6 +114,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       callFinishOnce('onboarding');
     }, 2500);
 
+    // Preload splash scenery & Ayyappa foreground immediately
+    Asset.loadAsync([SCENIC_BACKGROUND, AYYAPPA_FOREGROUND]).catch(() => {});
+
     // Smooth subtle entrance fade for layered devotion
     Animated.timing(fadeAnim, {
       toValue: 1,
@@ -185,6 +189,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
           source={SCENIC_BACKGROUND}
           style={styles.scenicBackgroundImage}
           resizeMode="cover"
+          fadeDuration={0}
         />
 
         {/* Deep Devotional Forest Green Gradient Overlay matching Image 1 */}
@@ -230,6 +235,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
             source={AYYAPPA_FOREGROUND}
             style={styles.deityImage}
             resizeMode="contain"
+            fadeDuration={0}
           />
         </View>
 

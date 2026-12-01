@@ -295,8 +295,12 @@ export const CategoryListingScreen: React.FC<Props> = ({
             else if (/hanuman|anjaneya|maruti|bajrang|sundarakanda|హనుమాన్|ఆంజనేయ|మారుతి|రామదూత/.test(txt)) detectedDeity = 'hanuman';
             else if (/shiva|linga|bilva|rudra|natara|mrityunjaya|kedar|vishwanath|shankara|renuka|someshwara|mallikarjuna|శివ|లింగ|బిల్వ|రుద్ర|మృత్యుంజయ|పరమశివ|కేదార|నటరాజ|విశ్వనాథ|శంకర/.test(txt)) detectedDeity = 'shiva';
             else if (/ayyap|sastha|harivarasanam|shabarimala|uthara|sannidhanam|padi|maaladharan|sharanu|harathi|irumudi|kettu|kattu|poorvaang|poorvang|dharmasastha|dharma sastha|మాలాధారణ|పూర్వాంగ|శబరి|అయ్యప్ప|శాస్తా|శాస్త|శబరిమల|హరివరాసనం|శరణం|హారతి|ఇరుముడి|పడి|మణికంఠ|manikanta/.test(txt)) detectedDeity = 'ayyappa';
+            else if (/rama|ram|శ్రీరామ|రామ/.test(txt)) detectedDeity = 'rama';
+            else if (/krishna|కృష్ణ/.test(txt)) detectedDeity = 'krishna';
+            else if (/surya|aditya|సూర్య|ఆదిత్య/.test(txt)) detectedDeity = 'surya';
+            else if (/navagraha|నవగ్రహ/.test(txt)) detectedDeity = 'navagraha';
             else if (/morning|meal|night|bedtime|ప్రాతః|భోజన|రాత్రి|శయన/.test(txt)) detectedDeity = 'all';
-            else detectedDeity = deityToFetch !== 'all' ? deityToFetch : 'ayyappa';
+            else detectedDeity = 'other';
           }
           const itemDeity = detectedDeity.toLowerCase();
           let imageSource = DEITY_IMAGES[itemDeity] || DEITY_IMAGES.ayyappa;
@@ -328,7 +332,8 @@ export const CategoryListingScreen: React.FC<Props> = ({
   }, [categoryId, currentLanguage, selectedFilter]);
 
   useEffect(() => {
-    const activeD = initialDeity && initialDeity !== 'all' ? initialDeity : 'all';
+    const rawD = initialDeity && initialDeity !== 'all' ? initialDeity.toLowerCase().trim() : 'all';
+    const activeD = rawD === 'all' ? 'all' : rawD.replace(/^(lord-|goddess-|sri-)/, '');
     setSelectedFilter(activeD);
     fetchSubcategories(false, activeD);
   }, [initialDeity, categoryId]);
@@ -351,206 +356,8 @@ export const CategoryListingScreen: React.FC<Props> = ({
   // Strictly database-driven via API: zero mock or fallback data
   const allCategoryItems = dynamicItems || [];
 
-  // Items are fetched directly from MySQL DB via server-side deity query
-  // Strict Category Isolation: Ensures Pooja Vidhanam, Divine Stotras, Daily Slokas, and Bhajans never mix
-  const filteredItems = React.useMemo(() => {
-    if (!allCategoryItems || allCategoryItems.length === 0) return [];
-
-    const normCat = (categoryId || '').toLowerCase();
-
-    // Helper: Strict Deity Isolation across all subcategories
-    const matchesStrictDeity = (item: ListingItem, filter: string) => {
-      if (!filter || filter === 'all') return true;
-      const targetD = filter.toLowerCase().replace(/^(lord-|goddess-)/, '');
-      const itemD = (item.deityId || '').toLowerCase().replace(/^(lord-|goddess-)/, '');
-      const t = `${item.title || ''} ${item.id || ''}`.toLowerCase();
-
-      const isGanesha =
-        itemD === 'ganesha' ||
-        /ganesh|vinayak|vignesh|vighnesh|ganapath|modak|గణపతి|వినాయక|విఘ్నేశ్వర|విఘ్నేశ|గణేశ|మోదక/.test(t);
-
-      const isMurugan =
-        itemD === 'murugan' ||
-        /subrahmanya|subramanya|murugan|kartikeya|saravana|shanmukha|vel|skanda|kanda|sashti|kavasam|pazhani|palani|సుబ్రహ్మణ్య|మురుగన్|కార్తికేయ|షణ్ముఖ|స్కంద|షష్ఠి|కవచం|పళని/.test(t);
-
-      const isVenkateswara =
-        itemD === 'venkateswara' ||
-        /venkates|vishnu|koodalmanikya|achyuta|govinda|narayana|perumal|satyanarayana|guruvayoor|ramanuja|వేంకట|వెంకట|విష్ణు|సత్యనారాయణ|గోవింద|నారాయణ|శ్రీనివాస|గురువాయూరప్ప|రామానుజ/.test(t);
-
-      const isDevi =
-        itemD === 'devi' ||
-        /devi|durga|lakshmi|lalitha|kanakadhara|mahalakshmi|meenakshi|kamakshi|saraswathi|gomatha|kamadhenu|vasavi|akhiland|kanyaka|varalakshmi|దేవి|లక్ష్మి|దుర్గ|లలిత|సరస్వతి|గోమాత|కామధేను|వరలక్ష్మి|మాళికాపురత్తమ్మ|వాసవి|వాసవీ|అఖిలాండ|కన్యక/.test(t);
-
-      const isHanuman =
-        itemD === 'hanuman' ||
-        /hanuman|anjaneya|maruti|bajrang|sundarakanda|హనుమాన్|ఆంజనేయ|మారుతి|రామదూత/.test(t);
-
-      const isShiva =
-        itemD === 'shiva' ||
-        /shiva|linga|bilva|rudra|natara|mrityunjaya|kedar|vishwanath|shankara|renuka|someshwara|mallikarjuna|శివ|లింగ|బిల్వ|రుద్ర|మృత్యుంజయ|పరమశివ|కేదార|నటరాజ|విశ్వనాథ|శంకర/.test(t);
-
-      const isAyyappa =
-        itemD === 'ayyappa' ||
-        /ayyap|sastha|harivarasanam|shabarimala|uthara|sannidhanam|padi|maaladharan|sharanu|harathi|irumudi|kettu|kattu|poorvaang|poorvang|dharmasastha|dharma sastha|మాలాధారణ|పూర్వాంగ|శబరి|అయ్యప్ప|శాస్తా|శాస్త|శబరిమల|హరివరాసనం|శరణం|హారతి|ఇరుముడి|పడి|మణికంఠ|manikanta/.test(t);
-
-      if (targetD === 'ganesha') {
-        return isGanesha;
-      }
-      if (targetD === 'murugan') {
-        return isMurugan;
-      }
-      if (targetD === 'venkateswara' || targetD === 'vishnu') {
-        return isVenkateswara;
-      }
-      if (targetD === 'devi') {
-        return isDevi;
-      }
-      if (targetD === 'hanuman') {
-        return isHanuman;
-      }
-      if (targetD === 'shiva') {
-        return isShiva && !isGanesha && !isMurugan && !isAyyappa;
-      }
-      if (targetD === 'ayyappa') {
-        // Strictly Ayyappa: MUST NOT match Ganesha, Shiva, Devi, Hanuman, or Murugan
-        if (isGanesha || isMurugan || isDevi || isHanuman || (isShiva && !/poorvaang|పూర్వాంగ|sastha|శాస్త|ayyap|అయ్యప్ప/.test(t))) {
-          return false;
-        }
-        return isAyyappa;
-      }
-      return itemD === targetD;
-    };
-
-    // 1. POOJA VIDHANAM: Show ONLY Poojas filtered strictly by selected deity
-    if (normCat === 'pooja-vidhanam' || normCat === 'pooja' || normCat.includes('pooja') || normCat.includes('vrath')) {
-      const poojaOnly = allCategoryItems.filter((item) => {
-        const titleLower = (item.title || '').toLowerCase();
-        const slugLower = (item.id || '').toLowerCase();
-        const text = `${titleLower} ${slugLower}`;
-
-        const isStotra =
-          text.includes('stotram') ||
-          text.includes('స్తోత్రం') ||
-          text.includes('స్తోత్ర') ||
-          text.includes('pancharatnam') ||
-          text.includes('పంచరత్న') ||
-          text.includes('ashtothram') ||
-          text.includes('ashtottara') ||
-          text.includes('అష్టోత్తర') ||
-          text.includes('kavacham') ||
-          text.includes('కవచం') ||
-          text.includes('sahasranama') ||
-          text.includes('సహస్రనామ');
-
-        const isSloka =
-          text.includes('sloka') ||
-          text.includes('శ్లోక') ||
-          text.includes('suprabhatam') ||
-          text.includes('సుప్రభాత');
-
-        const isSong =
-          text.includes('bhajan') ||
-          text.includes('భజన') ||
-          text.includes('keerthana') ||
-          text.includes('కీర్తన') ||
-          text.includes('harathi') ||
-          text.includes('హారతి') ||
-          text.includes('song');
-
-        if (isStotra || isSloka || isSong) {
-          const isExplicitPooja =
-            text.includes('pooja') ||
-            text.includes('పూజ') ||
-            text.includes('vidhanam') ||
-            text.includes('విధానం') ||
-            text.includes('vratham') ||
-            text.includes('వ్రతం') ||
-            text.includes('tarpanam') ||
-            text.includes('తర్పణ') ||
-            text.includes('abhishekam') ||
-            text.includes('అభిషేక') ||
-            text.includes('katha') ||
-            text.includes('కథ');
-
-          return isExplicitPooja && !text.includes('pancharatnam') && !text.includes('stotram') && !text.includes('స్తోత్రం') && !text.includes('స్తోత్ర');
-        }
-
-        return true;
-      });
-
-      if (selectedFilter && selectedFilter !== 'all') {
-        return poojaOnly.filter((item) => matchesStrictDeity(item, selectedFilter));
-      }
-      return poojaOnly;
-    }
-
-    // 2. DIVINE STOTRAS: Show ONLY Stotras filtered strictly by selected deity
-    if (normCat === 'stotras' || normCat === 'divine-stotras' || normCat.includes('stotra') || normCat === 'astothrams') {
-      const stotrasOnly = allCategoryItems.filter((item) => {
-        const titleLower = (item.title || '').toLowerCase();
-        const slugLower = (item.id || '').toLowerCase();
-        const text = `${titleLower} ${slugLower}`;
-
-        const isPurePooja =
-          (text.includes('pooja') || text.includes('పూజ') || text.includes('tarpanam') || text.includes('vratham')) &&
-          !text.includes('stotra') &&
-          !text.includes('స్తోత్ర') &&
-          !text.includes('ashtottara') &&
-          !text.includes('అష్టోత్తర') &&
-          !text.includes('pancharatnam');
-
-        const isSong = text.includes('bhajan') || text.includes('భజన') || text.includes('harathi') || text.includes('హారతి');
-
-        return !isPurePooja && !isSong;
-      });
-
-      if (selectedFilter && selectedFilter !== 'all') {
-        return stotrasOnly.filter((item) => matchesStrictDeity(item, selectedFilter));
-      }
-      return stotrasOnly;
-    }
-
-    // 3. DAILY SLOKAS: Show Slokas filtered strictly by selected deity (plus universal morning/meal/night slokas)
-    if (normCat === 'slokas' || normCat === 'daily-slokas' || normCat.includes('sloka') || normCat === '115') {
-      const slokasOnly = allCategoryItems.filter((item) => {
-        const titleLower = (item.title || '').toLowerCase();
-        const slugLower = (item.id || '').toLowerCase();
-        const text = `${titleLower} ${slugLower}`;
-        return !text.includes('pooja') && !text.includes('పూజ') && !text.includes('bhajan') && !text.includes('భజన');
-      });
-
-      if (selectedFilter && selectedFilter !== 'all') {
-        return slokasOnly.filter((item) => {
-          const t = `${item.title || ''} ${item.id || ''}`.toLowerCase();
-          const isUniversal =
-            t.includes('morning-prayers') ||
-            t.includes('meal-prayers') ||
-            t.includes('night-prayers') ||
-            t.includes('ప్రాతః') ||
-            t.includes('భోజన') ||
-            t.includes('రాత్రి') ||
-            t.includes('శయన');
-
-          return isUniversal || matchesStrictDeity(item, selectedFilter);
-        });
-      }
-      return slokasOnly;
-    }
-
-    // 4. BHAJANS & SONGS: Show ALL Songs & Bhajans filtered strictly by selected deity
-    if (normCat === 'bhajans' || normCat === 'songs' || normCat === 'harathis' || normCat.includes('bhajan') || normCat.includes('song') || normCat === '116') {
-      if (selectedFilter && selectedFilter !== 'all') {
-        return allCategoryItems.filter((item) => matchesStrictDeity(item, selectedFilter));
-      }
-      return allCategoryItems;
-    }
-
-    if (selectedFilter && selectedFilter !== 'all') {
-      return allCategoryItems.filter((item) => matchesStrictDeity(item, selectedFilter));
-    }
-
-    return allCategoryItems;
-  }, [allCategoryItems, categoryId, selectedFilter]);
+  // Strictly server-side filtered by backend /categories/subcategories?deity=...
+  const filteredItems = allCategoryItems;
 
   return (
     <View style={styles.root}>

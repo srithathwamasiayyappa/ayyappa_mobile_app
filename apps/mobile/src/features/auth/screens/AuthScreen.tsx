@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { SixDigitOtpInput } from '../components/SixDigitOtpInput';
 import { Toast } from '../../../components/common/Toast';
 import { ApiService } from '../../../services/api';
@@ -674,61 +675,59 @@ export const AuthScreen: React.FC<Props> = ({
     }
   };
 
-  // Apple Sign-In & Registration (Safe for iOS Native Builds & Android/Expo Go)
+  // Apple Sign-In & Registration (Official expo-apple-authentication on iOS)
   const handleAppleSignIn = async () => {
     setLoading(true);
     try {
-      if (Platform.OS === 'android') {
+      if (Platform.OS !== 'ios') {
         showToast('Apple Sign-In is supported on iOS devices. Please use Google or Phone OTP on Android.', 'info');
-        setLoading(false);
         return;
       }
 
-      // Safe dynamic lookup for iOS Apple Authentication without static bundling crashes
-      let appleAuthModule: any = null;
-      try {
-        const reqFn = typeof (global as any).__r === 'function' ? (global as any).__r : null;
-        if (reqFn) {
-          const mod = reqFn('@invertase/react-native-apple-authentication');
-          appleAuthModule = mod?.appleAuth || mod?.default?.appleAuth;
-        }
-      } catch {
-        appleAuthModule = null;
+      const isAvailable = await AppleAuthentication.isAvailableAsync();
+      if (!isAvailable) {
+        showToast('Apple Sign-In is not available on this device.', 'info');
+        return;
       }
 
-      if (appleAuthModule && typeof appleAuthModule.performRequest === 'function') {
-        const appleResponse = await appleAuthModule.performRequest({
-          requestedOperation: appleAuthModule.Operation.LOGIN,
-          requestedScopes: [appleAuthModule.Scope.EMAIL, appleAuthModule.Scope.FULL_NAME],
-        });
+      const appleResponse = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
 
-        if (!appleResponse?.identityToken) {
-          throw new Error('Apple Sign-In did not provide an authentic identity token.');
-        }
-
-        const fullNameStr = appleResponse.fullName
-          ? `${appleResponse.fullName.givenName || ''} ${appleResponse.fullName.familyName || ''}`.trim()
-          : (regName.trim() || undefined);
-
-        const res = await ApiService.loginWithApple({
-          identityToken: appleResponse.identityToken,
-          authorizationCode: appleResponse.authorizationCode || undefined,
-          fullName: fullNameStr,
-          email: appleResponse.email || undefined,
-        });
-
-        if (res && res.user) {
-          showToast('Apple Authentication successful', 'success');
-          setTimeout(() => {
-            onLoginSuccess(res.user);
-          }, 700);
-          return;
-        }
+      if (!appleResponse?.identityToken) {
+        throw new Error('Apple Sign-In did not provide an authentic identity token.');
       }
 
-      showToast('Apple Sign-In is configured for Apple devices.', 'info');
+      const fullNameStr = appleResponse.fullName
+        ? `${appleResponse.fullName.givenName || ''} ${appleResponse.fullName.familyName || ''}`.trim()
+        : (regName.trim() || undefined);
+
+      const res = await ApiService.loginWithApple({
+        identityToken: appleResponse.identityToken,
+        authorizationCode: appleResponse.authorizationCode || undefined,
+        fullName: fullNameStr,
+        email: appleResponse.email || undefined,
+      });
+
+      if (res && res.user) {
+        showToast('Apple Authentication successful', 'success');
+        setTimeout(() => {
+          onLoginSuccess(res.user);
+        }, 700);
+        return;
+      }
+
+      throw new Error('Unable to complete Apple sign-in with server.');
     } catch (err: any) {
-      if (err?.code === '1001' || err?.message?.includes('cancelled')) {
+      if (
+        err?.code === 'ERR_REQUEST_CANCELED' ||
+        err?.code === '1001' ||
+        err?.message?.includes('canceled') ||
+        err?.message?.includes('cancelled')
+      ) {
         return;
       }
       showToast(err?.message || 'Apple authentication failed.', 'error');

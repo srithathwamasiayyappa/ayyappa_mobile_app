@@ -202,6 +202,7 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
               let isMounted = true;
     const fetchDetail = async () => {
               setLoading(true);
+              setDetailData(null);
             try {
         const data = await ApiService.getCategoryDetail(currentItemId, currentLanguage);
             if (isMounted && data) {
@@ -231,21 +232,24 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
 
   const handleBack = () => {
     if (history.length > 0) {
-              setHistory(history.slice(0, -1));
+      setHistory((prev) => prev.slice(0, -1));
     } else {
-              onBack();
+      onBack();
     }
   };
 
-  // Android Mobile Hardware / Gesture Back Button handling
+  const handleBackRef = React.useRef(handleBack);
+  handleBackRef.current = handleBack;
+
+  // Android Mobile Hardware / Gesture Back Button handling (registered once above App.tsx listener)
   useEffect(() => {
     const onHardwareBack = () => {
-              handleBack();
-            return true;
+      handleBackRef.current();
+      return true;
     };
-            const backSub = BackHandler.addEventListener('hardwareBackPress', onHardwareBack);
+    const backSub = BackHandler.addEventListener('hardwareBackPress', onHardwareBack);
     return () => backSub.remove();
-  }, [history, onBack]);
+  }, []);
 
   const handleSelectSubcategory = (subId: string, subTitle: string) => {
               setHistory([...history, { id: subId, title: subTitle }]);
@@ -526,14 +530,16 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
                 }
               />
 
-              {/* ── 2. SERENE DEITY WATERMARK BACKGROUND ── */}
-              <Image
-                source={require('../../../../assets/ayyappa_watermark.png')}
-                style={styles.watermarkImage}
-                resizeMode="contain"
-              />
+              {/* Global watermark is rendered cleanly by App.tsx */}
 
-              {subcategories && subcategories.length > 0 ? (
+              {loading && !detailData ? (
+                <View style={[styles.readingLoadingBox, { flex: 1, justifyContent: 'center' }]}>
+                  <ActivityIndicator size="large" color="#173D32" />
+                  <Text style={styles.readingLoadingText}>
+                    {currentLanguage === 'te' ? 'భక్తిపూర్వక వివరములు లోడ్ అవుతున్నాయి...' : 'Loading sacred details...'}
+                  </Text>
+                </View>
+              ) : subcategories && subcategories.length > 0 ? (
                 <ScrollView
                   style={styles.scrollView}
                   contentContainerStyle={styles.scrollContent}
@@ -780,20 +786,22 @@ const resolveMedallion = (item: any, defaultDeity: string = 'ayyappa') => {
   },
             watermarkImage: {
               position: 'absolute',
-            top: '18%',
-            alignSelf: 'center',
-            width: '85%',
-            height: '65%',
-            opacity: 0.08,
-  },
+              top: '25%',
+              alignSelf: 'center',
+              width: Math.min(SCREEN_WIDTH * 0.78, 340),
+              height: Math.min(SCREEN_WIDTH * 0.78, 340),
+              opacity: 0.12,
+              zIndex: 0,
+            },
             scrollView: {
               flex: 1,
-  },
+              zIndex: 1,
+            },
             scrollContent: {
               paddingHorizontal: 14,
-            paddingTop: 16,
-            paddingBottom: 40,
-  },
+              paddingTop: 16,
+              paddingBottom: Platform.OS === 'ios' ? 52 : 64,
+            },
 
             // ── READING CARD (EXACT USER SPECIFICATION) ──
             readingCard: {

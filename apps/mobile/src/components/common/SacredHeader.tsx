@@ -26,12 +26,13 @@ import {
   StyleSheet,
   Platform,
   StatusBar,
+  SafeAreaView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 
 // ─── Status-bar / safe-area offset ────────────────────────────────────────────
-const SB_HEIGHT = Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 0;
+const SB_HEIGHT = Platform.OS === 'android' ? Math.max(StatusBar.currentHeight ?? 0, 38) : 0;
 
 // ─── Corner Filigree — exact copy from TemplesListScreen ──────────────────────
 const HeaderCornerFiligree = ({ flipped = false }: { flipped?: boolean }) => (
@@ -85,45 +86,47 @@ export const SacredHeader: React.FC<SacredHeaderProps> = ({
       end={{ x: 1, y: 0 }}
       style={styles.header}
     >
-      {/* Inner row — centred title + absolutely-placed buttons */}
-      <View style={styles.headerInner}>
-        {/* Back button — absolute left */}
-        {showBack && onBack ? (
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={onBack}
-            activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <BackArrowIcon />
-          </TouchableOpacity>
-        ) : null}
-
-        {/* Title — absolutely centred */}
-        <View style={styles.titleContainer}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {title}
-          </Text>
-        </View>
-
-        {/* Right ornament or interactive rightElement */}
-        {rightElement ? (
-          <View style={styles.rightActionSlot}>
-            {rightElement}
+      <SafeAreaView style={styles.safeArea}>
+        {/* Inner row — centred title + absolutely-placed buttons */}
+        <View style={styles.headerInner}>
+          {/* Left filigree — absolute top-left */}
+          <View style={styles.leftFiligree} pointerEvents="none">
+            <HeaderCornerFiligree />
           </View>
-        ) : (
-          <View style={styles.rightOrnament} pointerEvents="none">
-            <HeaderCornerFiligree flipped />
-          </View>
-        )}
 
-        {/* Left filigree — absolute top-left */}
-        <View style={styles.leftFiligree} pointerEvents="none">
-          <HeaderCornerFiligree />
+          {/* Title — absolutely centred (pointerEvents none so back button is never blocked) */}
+          <View style={styles.titleContainer} pointerEvents="none">
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              {title}
+            </Text>
+          </View>
+
+          {/* Right ornament or interactive rightElement */}
+          {rightElement ? (
+            <View style={styles.rightActionSlot}>
+              {rightElement}
+            </View>
+          ) : (
+            <View style={styles.rightOrnament} pointerEvents="none">
+              <HeaderCornerFiligree flipped />
+            </View>
+          )}
+
+          {/* Back button — rendered last so it always sits on top for touches */}
+          {showBack && onBack ? (
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={onBack}
+              activeOpacity={0.7}
+              hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <BackArrowIcon />
+            </TouchableOpacity>
+          ) : null}
         </View>
-      </View>
+      </SafeAreaView>
     </LinearGradient>
   );
 };
@@ -131,8 +134,7 @@ export const SacredHeader: React.FC<SacredHeaderProps> = ({
 // ─── Styles — pixel-perfect match to TemplesListScreen header ─────────────────
 const styles = StyleSheet.create({
   header: {
-    height: Platform.OS === 'ios' ? 88 : 56,
-    paddingTop: Platform.OS === 'ios' ? 38 : 0,
+    paddingTop: Platform.OS === 'android' ? SB_HEIGHT : 0,
     borderBottomWidth: 1.5,
     borderBottomColor: '#D4AF37',
     elevation: 6,
@@ -141,8 +143,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.35,
     shadowRadius: 5,
   },
+  safeArea: {
+    width: '100%',
+  },
   headerInner: {
-    flex: 1,
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

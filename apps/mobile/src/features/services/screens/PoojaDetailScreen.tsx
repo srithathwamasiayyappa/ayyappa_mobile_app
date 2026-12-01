@@ -724,12 +724,7 @@ export const PoojaDetailScreen: React.FC<Props> = ({
           }
         />
 
-        {/* Serene Deity Watermark Background */}
-        <Image
-          source={require('../../../../assets/ayyappa_watermark.png')}
-          style={styles.watermarkImage}
-          resizeMode="contain"
-        />
+        {/* Global watermark is rendered cleanly by App.tsx */}
 
         <SacredReadingFrame fixed>
           <ScrollView
@@ -928,12 +923,7 @@ export const PoojaDetailScreen: React.FC<Props> = ({
       {/* Sacred Header Bar */}
       <SacredHeader title={displayTitle} onBack={onBack} />
 
-      {/* Serene Deity Watermark Background */}
-      <Image
-        source={require('../../../../assets/ayyappa_watermark.png')}
-        style={styles.watermarkImage}
-        resizeMode="contain"
-      />
+      {/* Global watermark is rendered cleanly by App.tsx */}
 
       {/* Top Segmented Tabs: [ Sacred Sub-Items / Vidhanam ] | [ Materials & Info ] */}
       {poojaContent.materials.length > 0 ? (
@@ -1294,11 +1284,12 @@ const styles = StyleSheet.create({
   },
   watermarkImage: {
     position: 'absolute',
-    width: SCREEN_WIDTH * 0.88,
-    height: SCREEN_WIDTH * 0.88,
+    width: Math.min(SCREEN_WIDTH * 0.78, 340),
+    height: Math.min(SCREEN_WIDTH * 0.78, 340),
     alignSelf: 'center',
-    top: '22%',
-    opacity: 0.07,
+    top: '26%',
+    opacity: 0.11,
+    zIndex: 0,
   },
   padiHeaderBar: {
     minHeight: 56 + ANDROID_STATUS_BAR_HEIGHT,

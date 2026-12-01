@@ -382,7 +382,7 @@ export default function App() {
       return true;
     }
 
-    // 2. Fallbacks based on current screen
+    // 2. Fallbacks based on current screen (step back within current flow, never jump straight to Home)
     if (currentScreen === 'temple_detail') {
       setCurrentScreen('temples');
       setActiveDetail(null);
@@ -390,7 +390,21 @@ export default function App() {
       return true;
     }
 
-    if (['panchangam', 'contact', 'detail', 'pooja_detail', 'sloka_detail', 'bhajans_songs', 'live_streams', 'services', 'about', 'category_listing', 'temples', 'food_donation', 'donations', 'notifications'].includes(currentScreen)) {
+    if (currentScreen === 'subcategory_types') {
+      setCurrentScreen('categories');
+      setActiveDetail(null);
+      StorageService.saveNavigationState('categories', null);
+      return true;
+    }
+
+    if (['category_listing', 'pooja_detail', 'sloka_detail', 'detail', 'bhajans_songs', 'services'].includes(currentScreen)) {
+      setCurrentScreen('categories');
+      setActiveDetail(null);
+      StorageService.saveNavigationState('categories', null);
+      return true;
+    }
+
+    if (['panchangam', 'contact', 'live_streams', 'about', 'temples', 'food_donation', 'donations', 'notifications'].includes(currentScreen)) {
       setCurrentScreen('home');
       setActiveDetail(null);
       StorageService.saveNavigationState('home', null);
@@ -453,45 +467,51 @@ export default function App() {
     return false;
   };
 
-  // Register Android Mobile Hardware / Gesture Back Button Handler
+  const handleHardwareBackRef = React.useRef<() => boolean>(() => false);
+  handleHardwareBackRef.current = () => {
+    // 1. If still on splash video, ignore
+    if (currentScreen === 'splash') {
+      return true;
+    }
+
+    // 2. Try handling through the navigation stack
+    const handled = handleGoBack();
+    if (handled) {
+      return true;
+    }
+
+    // 3. At root level ('home' or 'welcome' on initial launch): double-tap to exit on Android
+    if (currentScreen === 'home' || currentScreen === 'welcome') {
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        BackHandler.exitApp();
+        return true;
+      }
+      lastBackPressRef.current = now;
+      if (Platform.OS === 'android') {
+        ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
+      }
+      return true; // Intercept first back press to prevent accidental exit
+    }
+
+    return false;
+  };
+
+  // Register Android Mobile Hardware / Gesture Back Button Handler once so child screens take priority
   useEffect(() => {
-    const onHardwareBackPress = () => {
-      // 1. If still on splash video, ignore
-      if (currentScreen === 'splash') {
-        return true;
-      }
-
-      // 2. Try handling through the navigation stack
-      const handled = handleGoBack();
-      if (handled) {
-        return true;
-      }
-
-      // 3. At root level ('home' or 'welcome' on initial launch): double-tap to exit on Android
-      if (currentScreen === 'home' || currentScreen === 'welcome') {
-        const now = Date.now();
-        if (now - lastBackPressRef.current < 2000) {
-          BackHandler.exitApp();
-          return true;
-        }
-        lastBackPressRef.current = now;
-        if (Platform.OS === 'android') {
-          ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
-        }
-        return true; // Intercept first back press to prevent accidental exit
-      }
-
-      return false;
-    };
-
-    const backSubscription = BackHandler.addEventListener('hardwareBackPress', onHardwareBackPress);
+    const backSubscription = BackHandler.addEventListener('hardwareBackPress', () =>
+      handleHardwareBackRef.current()
+    );
     return () => backSubscription.remove();
-  }, [currentScreen, navHistory, activeDetail]);
+  }, []);
 
   // Restore navigation and language state from persistent storage on mount
   useEffect(() => {
-    // Warm image cache in background so screens transition instantly
+    // Warm image cache in background so splash & screens render instantly
     Asset.loadAsync([
+      require('./assets/splash_scenery_img3.jpg'),
+      require('./assets/splash_ayyappa_foreground.png'),
+      require('./assets/ayyappa_watermark.png'),
       require('./assets/deities/deity_selection_bg.jpg'),
       require('./assets/deities/saranam_deity_emblem.png'),
       require('./assets/role_selection/role_customer.jpg'),
@@ -525,6 +545,11 @@ export default function App() {
     }
     loadPersistedState();
   }, []);
+
+  // Preload Terms & Conditions, Privacy Policy, and Refund Policy in background
+  useEffect(() => {
+    ApiService.preloadLegalDocuments(selectedLanguage).catch(() => { });
+  }, [selectedLanguage]);
 
   // When Splash Screen finishes -> First launch strictly starts with Onboarding
   const handleSplashFinish = (targetScreen?: MobileScreen) => {
@@ -742,8 +767,10 @@ export default function App() {
       const cleanId = id.startsWith('temple:') ? id.replace('temple:', '') : id;
       navigateTo('temple_detail', { id: cleanId, title, deity: activeDeity });
     } else if (id === 'food-donation' || id === 'annadanam' || id === 'food_donation') {
+      if (Platform.OS === 'ios') return;
       navigateTo('food_donation', { id, title: title || 'Food Donation (Annadanam)', deity: activeDeity });
     } else if (id === 'donations' || id === 'donation' || id === 'seva-booking') {
+      if (Platform.OS === 'ios') return;
       navigateTo('donations', { id, title: title || 'Donations', deity: activeDeity });
     } else if (id === 'festivals' || id === 'festival' || id === 'festivals-calendar' || id === 'temple-festivals') {
       navigateTo('festivals', { id, title: title || 'Festivals & Sacred Days', deity: activeDeity });
@@ -1301,7 +1328,7 @@ export default function App() {
               />
             )}
 
-          {currentScreen === 'food_donation' && (
+          {Platform.OS !== 'ios' && currentScreen === 'food_donation' && (
             <FoodDonationScreen
               currentLanguage={selectedLanguage}
               initialTab={activeDetail?.id === 'contribute' ? 'contribute' : 'locations'}
@@ -1310,7 +1337,7 @@ export default function App() {
             />
           )}
 
-          {currentScreen === 'donations' && (
+          {Platform.OS !== 'ios' && currentScreen === 'donations' && (
             <DonationsScreen
               currentLanguage={selectedLanguage}
               currentUser={currentUser}
@@ -1380,7 +1407,9 @@ export default function App() {
           if (target === 'panchangam') navigateTo('panchangam');
           else if (target === 'festivals') navigateTo('festivals');
           else if (target === 'temples') navigateTo('temples');
-          else if (target === 'donations') navigateTo('donations');
+          else if (target === 'donations' || target === 'food_donation' || target === 'food-donation' || target === 'annadanam' || target === 'seva-booking') {
+            if (Platform.OS !== 'ios') navigateTo(target === 'donations' ? 'donations' : 'food_donation');
+          }
           else if (target === 'live-streams') navigateTo('live_streams');
           else if (target === 'notifications') navigateTo('notifications');
           else if (target === 'pooja-vidhanam') navigateTo('pooja_detail', { id: 'pooja-vidhanam', title });
