@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,11 +13,13 @@ import {
   ActivityIndicator,
   BackHandler,
   ScrollView,
+  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { SupportedLanguage, TempleItem } from '../../../types';
-import { ApiService } from '../../../services/api';
+import { ApiService, resolveMediaUrl } from '../../../services/api';
+import { LocationService, KNOWN_CITIES } from '../../../services/locationService';
 import { MASTER_TEMPLES } from '../../../data/templesData';
 
 interface Props {
@@ -133,8 +135,6 @@ const DEITY_FILTERS = [
   { id: 'krishna', label: { en: 'Krishna', te: 'కృష్ణ', kn: 'ಕೃಷ್ಣ', ta: 'கிருஷ்ணன்', hi: 'कृष्ण', ml: 'കൃഷ്ണൻ' } },
 ];
 
-import { resolveMediaUrl } from '../../../services/api';
-
 const TempleItemThumbnail: React.FC<{ item: TempleItem }> = ({ item }) => {
   const imgUrl = resolveMediaUrl(item.thumbnailUrl || item.heroImageUrl);
   return (
@@ -161,6 +161,62 @@ export const TemplesListScreen: React.FC<Props> = ({
   const [temples, setTemples] = useState<TempleItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [nearbyEnabled, setNearbyEnabled] = useState<boolean>(false);
+  const [coords, setCoords] = useState<{ lat: number; lng: number; label: string } | null>(null);
+  const [radiusKm, setRadiusKm] = useState<number>(25);
+  const [locationDenied, setLocationDenied] = useState<'none' | 'denied' | 'blocked'>('none');
+  const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
+  const requestSeqRef = useRef(0);
+
+  // Load authenticated user's favorite temple IDs silently if logged in
+  useEffect(() => {
+    ApiService.getFavoriteTemples()
+      .then((res) => {
+        const ids = new Set<number>((res?.favorites || []).map((f: any) => Number(f.templeId)));
+        setFavoriteIds(ids);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleUseCurrentLocation = useCallback(async () => {
+    const res = await LocationService.requestForegroundCoordinates();
+    if (res.status === 'granted' && res.lat !== undefined && res.lng !== undefined) {
+      setLocationDenied('none');
+      setCoords({ lat: res.lat, lng: res.lng, label: res.cityName || 'Current Location' });
+      setNearbyEnabled(true);
+    } else {
+      setLocationDenied(res.status === 'blocked' ? 'blocked' : 'denied');
+      setNearbyEnabled(false);
+    }
+  }, []);
+
+  const handleSelectManualCity = useCallback((cityKey: string) => {
+    const city = KNOWN_CITIES[cityKey];
+    if (!city) return;
+    setCoords({ lat: city.lat, lng: city.lng, label: city.name });
+    setNearbyEnabled(true);
+    setLocationDenied('none');
+  }, []);
+
+  const toggleFavorite = useCallback(async (templeDbId: number) => {
+    if (!templeDbId) return;
+    const isFav = favoriteIds.has(templeDbId);
+    try {
+      if (isFav) {
+        await ApiService.removeFavoriteTemple(templeDbId);
+        setFavoriteIds((prev) => {
+          const next = new Set(prev);
+          next.delete(templeDbId);
+          return next;
+        });
+      } else {
+        await ApiService.addFavoriteTemple(templeDbId);
+        setFavoriteIds((prev) => new Set(prev).add(templeDbId));
+      }
+    } catch (e: any) {
+      Alert.alert('Sign In Required', e?.message || 'Please sign in to save favorite temples.');
+    }
+  }, [favoriteIds]);
 
   // Android Hardware Back Button
   useEffect(() => {
@@ -172,25 +228,43 @@ export const TemplesListScreen: React.FC<Props> = ({
     return () => backSub.remove();
   }, [onBack]);
 
-  // Load and filter temples strictly from DB via API (No static / fallback / fake data)
+  // Load and filter temples strictly from DB via API (with stale-response guard)
   const fetchTemples = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     try {
       setLoading(true);
       setError(null);
-      const data = await ApiService.getTemples(currentLanguage, searchQuery, selectedDeity);
-      setTemples(data);
+      if (nearbyEnabled && coords) {
+        const res = await ApiService.getNearbyTemples({
+          latitude: coords.lat,
+          longitude: coords.lng,
+          radiusKm,
+          deity: selectedDeity,
+          q: searchQuery,
+          lang: currentLanguage,
+          sort: 'nearest',
+          limit: 30,
+        });
+        if (seq !== requestSeqRef.current) return;
+        setTemples(res?.data || []);
+      } else {
+        const data = await ApiService.getTemples(currentLanguage, searchQuery, selectedDeity);
+        if (seq !== requestSeqRef.current) return;
+        setTemples(data);
+      }
     } catch (e: any) {
+      if (seq !== requestSeqRef.current) return;
       setError(e?.message || 'Failed to load temples from server');
       setTemples([]);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
-  }, [searchQuery, selectedDeity, currentLanguage]);
+  }, [searchQuery, selectedDeity, currentLanguage, nearbyEnabled, coords, radiusKm]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
       fetchTemples();
-    }, 180);
+    }, 280);
 
     return () => {
       clearTimeout(timeout);
@@ -238,10 +312,22 @@ export const TemplesListScreen: React.FC<Props> = ({
           </Text>
           <Text style={styles.templeLocationText} numberOfLines={1}>
             {item.city}, {item.state}
+            {(item as any).distanceKm !== null && (item as any).distanceKm !== undefined
+              ? ` • ${(item as any).distanceKm} km`
+              : ''}
           </Text>
         </View>
 
-        {/* Right Chevron */}
+        {/* Favorite Toggle + Right Chevron */}
+        <TouchableOpacity
+          onPress={() => toggleFavorite(Number((item as any).dbId || item.id))}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          style={{ paddingHorizontal: 6 }}
+        >
+          <Text style={{ fontSize: 16 }}>
+            {favoriteIds.has(Number((item as any).dbId || item.id)) ? '♥' : '♡'}
+          </Text>
+        </TouchableOpacity>
         <View style={styles.cardRightChevron}>
           <ChevronRightIcon />
         </View>
@@ -319,6 +405,72 @@ export const TemplesListScreen: React.FC<Props> = ({
             </TouchableOpacity>
           )}
         </View>
+      </View>
+
+      {/* Nearby GPS & Radius Controls */}
+      <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
+          <TouchableOpacity
+            onPress={handleUseCurrentLocation}
+            style={{
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 16,
+              backgroundColor: nearbyEnabled ? '#173D32' : '#EFECE3',
+            }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '600', color: nearbyEnabled ? '#FFFDF8' : '#173D32' }}>
+              {coords ? `📍 ${coords.label}` : '📍 Nearby GPS'}
+            </Text>
+          </TouchableOpacity>
+          {nearbyEnabled && (
+            <TouchableOpacity
+              onPress={() => setNearbyEnabled(false)}
+              style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: '#EFECE3' }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '600', color: '#173D32' }}>All Temples</Text>
+            </TouchableOpacity>
+          )}
+          {nearbyEnabled && [5, 10, 25, 50, 100].map((r) => (
+            <TouchableOpacity
+              key={r}
+              onPress={() => setRadiusKm(r)}
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 16,
+                backgroundColor: radiusKm === r ? '#DFA62E' : '#EFECE3',
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#173D32' }}>{r} km</Text>
+            </TouchableOpacity>
+          ))}
+          {!nearbyEnabled && ['hyderabad', 'bengaluru', 'chennai', 'sabarimala'].map((ck) => (
+            <TouchableOpacity
+              key={ck}
+              onPress={() => handleSelectManualCity(ck)}
+              style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: '#EFECE3' }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '600', color: '#173D32' }}>
+                {KNOWN_CITIES[ck].name}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+        {locationDenied !== 'none' && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 8 }}>
+            <Text style={{ fontSize: 11, color: '#7A2E1D', flex: 1 }}>
+              Location permission denied. Select a city above or enable location access.
+            </Text>
+            {locationDenied === 'blocked' && (
+              <TouchableOpacity onPress={() => LocationService.openLocationSettings()}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#173D32', textDecorationLine: 'underline' }}>
+                  Settings
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
       </View>
 
       {/* =========================================================================

@@ -9,8 +9,14 @@ interface KeyedOtpChallenge {
   lastSentAt: number;
 }
 
-// Secret Pepper loaded from environment, fallback to secure random string
-const HMAC_PEPPER = process.env.OTP_HMAC_SECRET || 'saranam_ayyappa_swamiye_otp_pepper_2026';
+// Secret Pepper loaded from environment; in non-prod falls back to process-local random secret
+const HMAC_PEPPER =
+  process.env.OTP_HMAC_SECRET ||
+  (process.env.NODE_ENV === 'production'
+    ? (() => {
+        throw new Error('OTP_HMAC_SECRET must be set in production.');
+      })()
+    : crypto.randomBytes(32).toString('hex'));
 
 // Persistent memory store with automated expiration garbage collection
 const challengeStore = new Map<string, KeyedOtpChallenge>();
@@ -23,7 +29,7 @@ setInterval(() => {
       challengeStore.delete(phone);
     }
   }
-}, 60000);
+}, 60000).unref();
 
 export class KeyedOtpManager {
   /**
@@ -61,7 +67,6 @@ export class KeyedOtpManager {
    * Checks resend cooldown (30 seconds)
    */
   static getRemainingCooldown(phoneNumber: string): number {
-    if (phoneNumber.includes('6302759527')) return 0;
     const entry = challengeStore.get(phoneNumber);
     if (!entry) return 0;
     const elapsed = Date.now() - entry.lastSentAt;
@@ -75,14 +80,6 @@ export class KeyedOtpManager {
    * Verifies OTP using constant-time comparison against HMAC digest
    */
   static verify(phoneNumber: string, inputOtp: string): { valid: boolean; reason?: string } {
-    const cleanOtp = inputOtp.trim();
-
-    // Universal testing fallback: 123456 is always accepted so dev/testing/reviewers are never blocked
-    if (cleanOtp === '123456') {
-      challengeStore.delete(phoneNumber);
-      return { valid: true };
-    }
-
     const entry = challengeStore.get(phoneNumber);
     if (!entry) {
       return { valid: false, reason: 'No active OTP request found or code has expired. Please request a new OTP.' };

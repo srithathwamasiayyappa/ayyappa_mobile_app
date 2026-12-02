@@ -26,6 +26,8 @@ interface Props {
   currentLanguage: SupportedLanguage;
   onBack: () => void;
   onOpenLiveDarshan?: (streamId: string, templeTitle: string) => void;
+  onOpenPoojaBooking?: (templeId: number, templeName: string) => void;
+  onOpenTempleProducts?: (templeId: number, templeName: string) => void;
 }
 
 // Corner Filigree Ornaments for Hero / Header
@@ -245,6 +247,8 @@ export const TempleProfileScreen: React.FC<Props> = ({
   currentLanguage,
   onBack,
   onOpenLiveDarshan,
+  onOpenPoojaBooking,
+  onOpenTempleProducts,
 }) => {
   const [temple, setTemple] = useState<TempleItem | null>(templeData || null);
   const [loading, setLoading] = useState<boolean>(!templeData);
@@ -253,12 +257,20 @@ export const TempleProfileScreen: React.FC<Props> = ({
   const [festivalsLoading, setFestivalsLoading] = useState(false);
   const [mediaList, setMediaList] = useState<any[]>(templeData?.gallery || templeData?.media || []);
   const [mediaLoading, setMediaLoading] = useState(false);
+  const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [faqs, setFaqs] = useState<any[]>([]);
+  const [facilities, setFacilities] = useState<string[]>([]);
+  const [visitorInfo, setVisitorInfo] = useState<Record<string, any>>({});
+  const [specialHours, setSpecialHours] = useState<any[]>([]);
+  const [isFavorite, setIsFavorite] = useState<boolean>(false);
+  const [expandedFaqId, setExpandedFaqId] = useState<number | null>(null);
   const scrollRef = useRef<ScrollView>(null);
 
-  // Dynamic fetch for Festivals and Media for the active temple
+  // Dynamic fetch for Full M3 Temple Profile (Announcements, FAQs, Facilities, Visitor Info, Special Hours, Festivals, Media)
   useEffect(() => {
     if (!temple) return;
-    const targetId = (temple as any).dbId || temple.id || templeId;
+    const targetId = (temple as any).dbId || (temple as any).slug || temple.id || templeId;
+    const numericId = Number((temple as any).dbId || temple.id);
     let isMounted = true;
 
     async function loadDynamicDetails() {
@@ -266,11 +278,29 @@ export const TempleProfileScreen: React.FC<Props> = ({
       setMediaLoading(true);
 
       try {
-        const [festRes, mediaRes] = await Promise.all([
+        const [fullRes, festRes, mediaRes, favRes] = await Promise.all([
+          ApiService.getPublicFullTempleProfile(targetId).catch(() => null),
           ApiService.getTempleFestivals(targetId).catch(() => []),
           ApiService.getTempleMedia(targetId).catch(() => []),
+          ApiService.getFavoriteTemples().catch(() => null),
         ]);
         if (isMounted) {
+          if (fullRes?.temple) {
+            setAnnouncements(fullRes.temple.announcements || []);
+            setFaqs(fullRes.temple.faqs || []);
+            setFacilities(fullRes.temple.facilities || []);
+            setVisitorInfo(fullRes.temple.visitorInfo || {});
+            setSpecialHours(fullRes.temple.specialHours || []);
+            if (Array.isArray(fullRes.temple.festivals) && fullRes.temple.festivals.length > 0) {
+              setFestivals(fullRes.temple.festivals);
+            }
+            if (Array.isArray(fullRes.temple.gallery) && fullRes.temple.gallery.length > 0) {
+              setMediaList(fullRes.temple.gallery);
+            }
+          }
+          if (favRes?.favorites && !isNaN(numericId)) {
+            setIsFavorite(favRes.favorites.some((f: any) => Number(f.templeId) === numericId));
+          }
           if (Array.isArray(festRes) && festRes.length > 0) {
             setFestivals(festRes);
           } else if (Array.isArray((temple as any).festivals) && (temple as any).festivals.length > 0) {
@@ -521,6 +551,35 @@ export const TempleProfileScreen: React.FC<Props> = ({
               <Text style={styles.heroTempleLocation}>
                 {activeTemple.city}, {activeTemple.state}
               </Text>
+              <TouchableOpacity
+                onPress={async () => {
+                  const numId = Number((activeTemple as any).dbId || activeTemple.id);
+                  if (!numId || isNaN(numId)) return;
+                  try {
+                    if (isFavorite) {
+                      await ApiService.removeFavoriteTemple(numId);
+                      setIsFavorite(false);
+                    } else {
+                      await ApiService.addFavoriteTemple(numId);
+                      setIsFavorite(true);
+                    }
+                  } catch (e: any) {
+                    Alert.alert('Sign In Required', e?.message || 'Please sign in to save favorite temples.');
+                  }
+                }}
+                style={{
+                  alignSelf: 'flex-start',
+                  marginTop: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 16,
+                  backgroundColor: isFavorite ? '#DFA62E' : 'rgba(255,253,248,0.2)',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: isFavorite ? '#0C251E' : '#FFFDF8' }}>
+                  {isFavorite ? '♥ Saved to Favorites' : '♡ Save Temple'}
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
 
@@ -783,6 +842,78 @@ export const TempleProfileScreen: React.FC<Props> = ({
                     </Text>
                   </TouchableOpacity>
                 )}
+
+                {/* M3: Special Opening Hours */}
+                {specialHours.length > 0 && (
+                  <View style={{ marginTop: 18 }}>
+                    <Text style={styles.sectionHeading}>Special Opening Hours</Text>
+                    {specialHours.map((sh: any) => (
+                      <View key={sh.id} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#EDE6D4' }}>
+                        <Text style={{ fontWeight: '700', color: '#0C251E', fontSize: 13 }}>{sh.title}</Text>
+                        <Text style={{ color: '#2E7561', fontSize: 12 }}>{sh.timeWindow}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {/* M3: Published Temple Announcements */}
+                {announcements.length > 0 && (
+                  <View style={{ marginTop: 18 }}>
+                    <Text style={styles.sectionHeading}>Announcements</Text>
+                    {announcements.map((a: any) => (
+                      <View key={a.id} style={{ padding: 10, borderRadius: 10, backgroundColor: '#F7F3E9', marginBottom: 8 }}>
+                        <Text style={{ fontWeight: '700', color: '#0C251E', fontSize: 13 }}>{a.title}</Text>
+                        <Text style={{ color: '#4A5D54', fontSize: 12, marginTop: 2 }}>{a.content}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {/* M3: Dynamic Facilities & Visitor Info */}
+                {(facilities.length > 0 || visitorInfo?.dressCode || visitorInfo?.bestTimeToVisit) && (
+                  <View style={{ marginTop: 18 }}>
+                    <Text style={styles.sectionHeading}>Facilities & Visitor Info</Text>
+                    {facilities.length > 0 && (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                        {facilities.map((fac, idx) => (
+                          <View key={idx} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: '#E8F2EE' }}>
+                            <Text style={{ fontSize: 12, fontWeight: '600', color: '#173D32' }}>{fac}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                    {visitorInfo?.dressCode ? (
+                      <Text style={styles.sectionParagraph}>Dress Code: {visitorInfo.dressCode}</Text>
+                    ) : null}
+                    {visitorInfo?.bestTimeToVisit ? (
+                      <Text style={styles.sectionParagraph}>Best Time to Visit: {visitorInfo.bestTimeToVisit}</Text>
+                    ) : null}
+                  </View>
+                )}
+
+                {/* M3: Expandable Temple FAQs */}
+                {faqs.length > 0 && (
+                  <View style={{ marginTop: 18 }}>
+                    <Text style={styles.sectionHeading}>Frequently Asked Questions</Text>
+                    {faqs.map((f: any) => {
+                      const open = expandedFaqId === f.id;
+                      return (
+                        <TouchableOpacity
+                          key={f.id}
+                          onPress={() => setExpandedFaqId(open ? null : f.id)}
+                          style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#EDE6D4' }}
+                        >
+                          <Text style={{ fontWeight: '700', color: '#0C251E', fontSize: 13 }}>
+                            {open ? '▾ ' : '▸ '}{f.question}
+                          </Text>
+                          {open && (
+                            <Text style={{ color: '#4A5D54', fontSize: 12, marginTop: 4 }}>{f.answer}</Text>
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
                 {activeTemple.contact?.email && (
                   <View style={styles.contactLinkRow}>
                     <Text style={styles.contactLinkIcon}>✉️</Text>
@@ -837,6 +968,58 @@ export const TempleProfileScreen: React.FC<Props> = ({
               </LinearGradient>
             </TouchableOpacity>
           </View>
+
+          {/* View & Book Poojas Button (M4) */}
+          {onOpenPoojaBooking && (
+            <TouchableOpacity
+              style={[styles.liveDarshanButton, { marginBottom: 10 }]}
+              activeOpacity={0.82}
+              onPress={() => {
+                const numericId = Number(activeTemple.dbId || activeTemple.id || templeId);
+                if (!Number.isNaN(numericId) && numericId > 0) {
+                  onOpenPoojaBooking(numericId, activeTemple.name);
+                } else {
+                  Alert.alert('Pooja Booking', 'Online pooja booking is available for verified backend temples.');
+                }
+              }}
+            >
+              <LinearGradient
+                colors={['#8A5600', '#112620']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.liveGradient}
+              >
+                <Text style={styles.liveButtonText}>
+                  🪔 {currentLanguage === 'te' ? 'పూజలు & బుకింగ్ చూడండి' : 'View & Book Poojas'}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          )}
+
+          {/* Products & Prasadam Button (M6) */}
+          {onOpenTempleProducts && (
+            <TouchableOpacity
+              style={[styles.liveDarshanButton, { marginBottom: 10 }]}
+              activeOpacity={0.82}
+              onPress={() => {
+                const numericId = Number(activeTemple.dbId || activeTemple.id || templeId);
+                if (!Number.isNaN(numericId) && numericId > 0) {
+                  onOpenTempleProducts(numericId, activeTemple.name);
+                } else {
+                  Alert.alert('Products & Prasadam', 'Available for verified backend temples.');
+                }
+              }}
+            >
+              <LinearGradient
+                colors={['#1E3C33', '#112620']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.liveGradient}
+              >
+                <Text style={styles.liveButtonText}>🛍️ Products &amp; Prasadam</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          )}
 
           {/* Optional: Watch Live Darshan Button */}
           {activeTemple.hasLiveDarshan && activeTemple.liveStreamId && onOpenLiveDarshan && (

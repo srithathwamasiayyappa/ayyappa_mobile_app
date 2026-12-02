@@ -22,6 +22,7 @@ import {
   RegisterMandirPayload,
 } from '../types';
 import { PanchangamLocalEngine } from '../utils/panchangam';
+import { TokenStore } from './tokenStore';
 import {
   MASTER_ANNADANAM_LOCATIONS,
   MASTER_ANNADANAM_CAMPAIGNS,
@@ -176,6 +177,85 @@ async function safeFetchJson(url: string, options?: RequestInit, defaultErrMsg =
     throw new Error(json?.message || defaultErrMsg);
   }
   return json;
+}
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const refreshToken = await TokenStore.getRefreshToken();
+      if (!refreshToken) {
+        await TokenStore.clear();
+        return null;
+      }
+
+      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+
+      if (!res.ok) {
+        await TokenStore.clear();
+        return null;
+      }
+
+      const json = await res.json();
+      if (!json?.accessToken) {
+        await TokenStore.clear();
+        return null;
+      }
+
+      await TokenStore.saveTokens({
+        accessToken: json.accessToken,
+        refreshToken: json.refreshToken,
+        roles: json.roles,
+      });
+      return json.accessToken as string;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+export async function authorizedFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const token = await TokenStore.getAccessToken();
+  const headers: Record<string, string> = {
+    ...((options.headers as Record<string, string>) || {}),
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  let res = await fetch(url, { ...options, headers });
+  if (res.status === 401) {
+    const newToken = await refreshAccessTokenSingleFlight();
+    if (newToken) {
+      headers['Authorization'] = `Bearer ${newToken}`;
+      res = await fetch(url, { ...options, headers });
+    }
+  }
+  return res;
+}
+
+async function persistAuthSessionResponse(res: any): Promise<any> {
+  if (res?.accessToken || res?.refreshToken) {
+    await TokenStore.saveTokens({
+      accessToken: res.accessToken,
+      refreshToken: res.refreshToken,
+      activeRole: res.activeRole || res.user?.role,
+      roles: res.roles || res.user?.roles,
+      dharmaKarthaStatus: res.dharmaKarthaStatus || res.user?.dharmaKarthaStatus,
+    });
+  }
+  return res;
 }
 
 const CMS_DOC_CACHE: Record<string, { title: string; content: string; updatedAt?: string }> = {};
@@ -738,8 +818,12 @@ export const ApiService = {
     otp: string;
     email?: string;
     preferredLang?: string;
+    role?: 'CUSTOMER' | 'DHARMA_KARTHA';
+    templeName?: string;
+    templeTrustName?: string;
+    templeCity?: string;
   }) {
-    return safeFetchJson(
+    const res = await safeFetchJson(
       `${API_BASE_URL}/auth/register-otp`,
       {
         method: 'POST',
@@ -748,19 +832,21 @@ export const ApiService = {
       },
       'Registration failed'
     );
+    return persistAuthSessionResponse(res);
   },
 
   // 9. Auth: Login with Mobile + OTP
-  async loginWithOtp(phoneNumber: string, otp: string) {
-    return safeFetchJson(
+  async loginWithOtp(phoneNumber: string, otp: string, role?: 'CUSTOMER' | 'DHARMA_KARTHA') {
+    const res = await safeFetchJson(
       `${API_BASE_URL}/auth/login-otp`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneNumber, otp }),
+        body: JSON.stringify({ phoneNumber, otp, ...(role ? { role } : {}) }),
       },
       'Login failed'
     );
+    return persistAuthSessionResponse(res);
   },
 
   // 10. Auth: Devotee Registration (Password fallback)
@@ -797,7 +883,7 @@ export const ApiService = {
 
   // 12. Auth: Google Login with Cryptographically Verified idToken
   async loginWithGoogle(data: { idToken: string; email?: string; fullName?: string; googleId?: string; photoUrl?: string }) {
-    return safeFetchJson(
+    const res = await safeFetchJson(
       `${API_BASE_URL}/auth/google`,
       {
         method: 'POST',
@@ -811,6 +897,7 @@ export const ApiService = {
       },
       'Google sign-in failed'
     );
+    return persistAuthSessionResponse(res);
   },
 
   // 12a. Auth: Apple Sign-In & Registration with Cryptographically Verified identityToken
@@ -821,7 +908,7 @@ export const ApiService = {
     email?: string;
     user?: any;
   }) {
-    return safeFetchJson(
+    const res = await safeFetchJson(
       `${API_BASE_URL}/auth/apple`,
       {
         method: 'POST',
@@ -830,6 +917,7 @@ export const ApiService = {
       },
       'Apple sign-in failed'
     );
+    return persistAuthSessionResponse(res);
   },
 
   // 12b. Auth: Firebase Phone OTP Token Verification
@@ -838,8 +926,12 @@ export const ApiService = {
     intent: 'LOGIN' | 'REGISTER';
     fullName?: string;
     preferredLang?: string;
+    role?: 'CUSTOMER' | 'DHARMA_KARTHA';
+    templeName?: string;
+    templeTrustName?: string;
+    templeCity?: string;
   }) {
-    return safeFetchJson(
+    const res = await safeFetchJson(
       `${API_BASE_URL}/auth/firebase-phone`,
       {
         method: 'POST',
@@ -848,6 +940,29 @@ export const ApiService = {
       },
       'Firebase phone verification failed'
     );
+    return persistAuthSessionResponse(res);
+  },
+
+  // 12d. Auth: Switch active role & rotate session token
+  async switchRole(role: 'CUSTOMER' | 'DEVOTEE' | 'DHARMA_KARTHA') {
+    const res = await authorizedFetch(`${API_BASE_URL}/auth/switch-role`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      throw new Error(json?.message || 'Role switch failed');
+    }
+    return persistAuthSessionResponse(json);
+  },
+
+  // 12e. Auth: Logout & revoke session
+  async logoutSession() {
+    try {
+      await authorizedFetch(`${API_BASE_URL}/auth/logout`, { method: 'POST' });
+    } catch {}
+    await TokenStore.clear();
   },
 
   // 12c. Auth: Check if mobile number is already registered in MariaDB
@@ -1070,7 +1185,6 @@ export const ApiService = {
       if (params?.search && params.search.trim()) queryParts.push(`search=${encodeURIComponent(params.search.trim())}`);
 
       const headers: Record<string, string> = {};
-      if (params?.userId) headers['x-user-id'] = String(params.userId);
 
       const url = `${API_BASE_URL}/notifications?${queryParts.join('&')}`;
       const res = await fetch(url, { headers });
@@ -1098,7 +1212,6 @@ export const ApiService = {
     try {
       const role = params?.role || 'CUSTOMER';
       const headers: Record<string, string> = {};
-      if (params?.userId) headers['x-user-id'] = String(params.userId);
 
       const url = `${API_BASE_URL}/notifications/unread-count?role=${encodeURIComponent(role)}`;
       const res = await fetch(url, { headers });
@@ -1118,7 +1231,7 @@ export const ApiService = {
     try {
       const res = await fetch(
         `${API_BASE_URL}/notifications/flash?userId=${userId}&role=${encodeURIComponent(role)}`,
-        { headers: { 'x-user-id': String(userId) } }
+        {}
       );
       if (res.ok) {
         const json = await res.json();
@@ -1141,7 +1254,6 @@ export const ApiService = {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
         body: JSON.stringify(prefs),
       });
@@ -1159,7 +1271,6 @@ export const ApiService = {
     try {
       const role = params?.role || 'CUSTOMER';
       const headers: Record<string, string> = {};
-      if (params?.userId) headers['x-user-id'] = String(params.userId);
 
       const url = `${API_BASE_URL}/notifications/${id}/read?role=${encodeURIComponent(role)}`;
       const res = await fetch(url, { method: 'PATCH', headers });
@@ -1177,7 +1288,6 @@ export const ApiService = {
     try {
       const role = params?.role || 'CUSTOMER';
       const headers: Record<string, string> = {};
-      if (params?.userId) headers['x-user-id'] = String(params.userId);
 
       const url = `${API_BASE_URL}/notifications/mark-all-read?role=${encodeURIComponent(role)}`;
       const res = await fetch(url, { method: 'PATCH', headers });
@@ -1212,7 +1322,6 @@ export const ApiService = {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
         body: JSON.stringify({ ...data, userId }),
       });
@@ -1244,7 +1353,6 @@ export const ApiService = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
         body: JSON.stringify({
           userId,
@@ -1274,7 +1382,6 @@ export const ApiService = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
         body: JSON.stringify({ userId, otp, reason }),
       },
@@ -1288,7 +1395,7 @@ export const ApiService = {
     const uid = userId ? Number(userId) : 1;
     try {
       const res = await fetch(`${activeBase}/users/me/bookmarks?userId=${uid}`, {
-        headers: { 'x-user-id': String(uid) },
+        
       });
       if (res.ok) {
         const json = await res.json();
@@ -1314,7 +1421,6 @@ export const ApiService = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(uid),
         },
         body: JSON.stringify({ ...bookmark, userId: uid }),
       });
@@ -1338,7 +1444,7 @@ export const ApiService = {
     const uid = userId ? Number(userId) : 1;
     try {
       const res = await fetch(`${activeBase}/users/me/bookmarks/check?userId=${uid}&itemId=${encodeURIComponent(itemId)}`, {
-        headers: { 'x-user-id': String(uid) },
+        
       });
       if (res.ok) {
         const json = await res.json();
@@ -1362,7 +1468,6 @@ export const ApiService = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(uid),
         },
         body: JSON.stringify({ ...bookmark, userId: uid }),
       });
@@ -1379,7 +1484,7 @@ export const ApiService = {
     const uid = userId ? Number(userId) : 1;
     try {
       const res = await fetch(`${activeBase}/users/me/bookmarks/delete?userId=${uid}&id=${encodeURIComponent(bookmarkId)}`, {
-        headers: { 'x-user-id': String(uid) },
+        
       });
       return await res.json();
     } catch (e: any) {
@@ -1392,7 +1497,7 @@ export const ApiService = {
   async getUserPreferences(userId: number) {
     try {
       const res = await fetch(`${API_BASE_URL}/users/me/preferences?userId=${userId}`, {
-        headers: { 'x-user-id': String(userId) },
+        
       });
       if (res.ok) {
         const json = await res.json();
@@ -1411,7 +1516,6 @@ export const ApiService = {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
         body: JSON.stringify(prefs),
       });
@@ -1701,7 +1805,7 @@ export const ApiService = {
     const activeBase = getApiBaseUrl();
     try {
       const res = await fetch(`${activeBase}/dharma-kartha/profile?userId=${userId}`, {
-        headers: { 'x-user-id': String(userId) },
+        
       });
       if (res.ok) {
         const json = await res.json();
@@ -1717,7 +1821,7 @@ export const ApiService = {
     const activeBase = getApiBaseUrl();
     try {
       const res = await fetch(`${activeBase}/dharma-kartha/dashboard?userId=${userId}`, {
-        headers: { 'x-user-id': String(userId) },
+        
       });
       if (res.ok) {
         const json = await res.json();
@@ -1733,7 +1837,7 @@ export const ApiService = {
     const activeBase = getApiBaseUrl();
     try {
       const res = await fetch(`${activeBase}/dharma-kartha/temples?userId=${userId}`, {
-        headers: { 'x-user-id': String(userId) },
+        
       });
       if (res.ok) {
         const json = await res.json();
@@ -1749,7 +1853,7 @@ export const ApiService = {
     const activeBase = getApiBaseUrl();
     try {
       const res = await fetch(`${activeBase}/dharma-kartha/festivals?userId=${userId}`, {
-        headers: { 'x-user-id': String(userId) },
+        
       });
       if (res.ok) {
         const json = await res.json();
@@ -1768,7 +1872,6 @@ export const ApiService = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
         body: JSON.stringify(data),
       });
@@ -1783,7 +1886,7 @@ export const ApiService = {
     const activeBase = getApiBaseUrl();
     try {
       const res = await fetch(`${activeBase}/dharma-kartha/events?userId=${userId}`, {
-        headers: { 'x-user-id': String(userId) },
+        
       });
       if (res.ok) {
         const json = await res.json();
@@ -1799,7 +1902,7 @@ export const ApiService = {
     const activeBase = getApiBaseUrl();
     try {
       const res = await fetch(`${activeBase}/dharma-kartha/media?userId=${userId}`, {
-        headers: { 'x-user-id': String(userId) },
+        
       });
       if (res.ok) {
         const json = await res.json();
@@ -1818,7 +1921,6 @@ export const ApiService = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
         body: JSON.stringify(data),
       });
@@ -1837,7 +1939,6 @@ export const ApiService = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
         body: JSON.stringify(data),
       });
@@ -1857,7 +1958,6 @@ export const ApiService = {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
         body: JSON.stringify(data),
       });
@@ -1877,7 +1977,6 @@ export const ApiService = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
         body: JSON.stringify({ reason: reason || 'Owner request from mobile app' }),
       });
@@ -1897,7 +1996,6 @@ export const ApiService = {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
       });
       return await res.json();
@@ -1914,7 +2012,6 @@ export const ApiService = {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
       });
       return await res.json();
@@ -1931,7 +2028,6 @@ export const ApiService = {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
       });
       return await res.json();
@@ -1948,7 +2044,6 @@ export const ApiService = {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': String(userId),
         },
       });
       return await res.json();
@@ -1968,7 +2063,6 @@ export const ApiService = {
     const url = `${API_BASE_URL}/dharma-kartha/dashboard?userId=${userId}`;
     const res = await fetch(url, {
       headers: {
-        'x-user-id': String(userId),
         Accept: 'application/json',
       },
     });
@@ -1986,7 +2080,6 @@ export const ApiService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-user-id': String(userId),
         Accept: 'application/json',
       },
       body: JSON.stringify({
@@ -2022,7 +2115,6 @@ export const ApiService = {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        'x-user-id': String(userId),
         Accept: 'application/json',
       },
       body: JSON.stringify(updateData),
@@ -2041,7 +2133,6 @@ export const ApiService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-user-id': String(userId),
         Accept: 'application/json',
       },
       body: JSON.stringify(body),
@@ -2060,7 +2151,6 @@ export const ApiService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-user-id': String(userId),
         Accept: 'application/json',
       },
       body: JSON.stringify({ templeId, ...body }),
@@ -2079,7 +2169,6 @@ export const ApiService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-user-id': String(userId),
         Accept: 'application/json',
       },
       body: JSON.stringify(body),
@@ -2145,6 +2234,740 @@ export const ApiService = {
     } catch { }
 
     return [];
+  },
+
+  // 22. M2: Temple Announcements, FAQs, Facilities/Visitor Info & Staff Permissions
+  async getTempleAnnouncements(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/announcements`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load announcements');
+    return json;
+  },
+
+  async createTempleAnnouncement(templeId: number, payload: { title: string; content: string; priority?: string; isPinned?: boolean }) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/announcements`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to create announcement');
+    return json;
+  },
+
+  async deleteTempleAnnouncement(templeId: number, announcementId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/announcements/${announcementId}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to delete announcement');
+    return json;
+  },
+
+  async getTempleFaqs(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/faqs`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load FAQs');
+    return json;
+  },
+
+  async createTempleFaq(templeId: number, payload: { question: string; answer: string; category?: string }) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/faqs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to create FAQ');
+    return json;
+  },
+
+  async deleteTempleFaq(templeId: number, faqId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/faqs/${faqId}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to delete FAQ');
+    return json;
+  },
+
+  async getFacilitiesAndVisitorInfo(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/facilities-visitor-info`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load facilities');
+    return json;
+  },
+
+  async updateFacilitiesAndVisitorInfo(templeId: number, payload: { facilities?: string[]; visitorInfo?: Record<string, any> }) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/facilities-visitor-info`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to update facilities & visitor info');
+    return json;
+  },
+
+  async listTempleStaff(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/staff`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load temple staff');
+    return json;
+  },
+
+  async addTempleStaff(templeId: number, payload: { phoneNumber?: string; email?: string; role: 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER' }) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/staff`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to add temple staff');
+    return json;
+  },
+
+  async revokeTempleStaff(templeId: number, membershipId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/staff/${membershipId}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to revoke temple staff');
+    return json;
+  },
+
+  async getPublicFullTempleProfile(slugOrId: string | number) {
+    return safeFetchJson(
+      `${API_BASE_URL}/dharma-kartha/public/temples/${encodeURIComponent(String(slugOrId))}/full-profile`,
+      undefined,
+      'Failed to load temple profile',
+    );
+  },
+
+  // 23. M3: Nearby Temple Discovery & Favorite Temples
+  async getNearbyTemples(params: {
+    latitude?: number;
+    longitude?: number;
+    radiusKm?: number;
+    deity?: string;
+    templeType?: string;
+    q?: string;
+    lang?: string;
+    page?: number;
+    limit?: number;
+    sort?: string;
+  }) {
+    const qs = new URLSearchParams();
+    if (params.latitude !== undefined) qs.set('latitude', String(params.latitude));
+    if (params.longitude !== undefined) qs.set('longitude', String(params.longitude));
+    if (params.radiusKm !== undefined) qs.set('radiusKm', String(params.radiusKm));
+    if (params.deity && params.deity !== 'all') qs.set('deity', params.deity);
+    if (params.templeType && params.templeType !== 'all') qs.set('templeType', params.templeType);
+    if (params.q && params.q.trim()) qs.set('q', params.q.trim());
+    if (params.lang) qs.set('lang', params.lang);
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    if (params.sort) qs.set('sort', params.sort);
+
+    return safeFetchJson(
+      `${API_BASE_URL}/temples/nearby?${qs.toString()}`,
+      undefined,
+      'Failed to load nearby temples',
+    );
+  },
+
+  async getFavoriteTemples() {
+    const res = await authorizedFetch(`${API_BASE_URL}/users/me/favorite-temples`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load favorite temples');
+    return json;
+  },
+
+  async addFavoriteTemple(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/users/me/favorite-temples/${templeId}`, {
+      method: 'POST',
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to save favorite temple');
+    return json;
+  },
+
+  async removeFavoriteTemple(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/users/me/favorite-temples/${templeId}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to remove favorite temple');
+    return json;
+  },
+
+  // ============================================================================
+  // MILESTONE M4: POOJA SERVICES, SCHEDULES, SLOTS & ADVANCE BOOKINGS
+  // ============================================================================
+
+  async getPoojaCategories() {
+    return safeFetchJson(`${API_BASE_URL}/pooja-categories`, undefined, 'Failed to load pooja categories');
+  },
+
+  async getPoojaFeatureFlags() {
+    return safeFetchJson(`${API_BASE_URL}/pooja-feature-flags`, undefined, 'Failed to load pooja feature flags');
+  },
+
+  async getTemplePoojaServices(templeId: number, params?: { categoryId?: number; deliveryType?: string; pricingModel?: string; search?: string; lang?: string }) {
+    const qs = new URLSearchParams();
+    if (params?.categoryId) qs.set('categoryId', String(params.categoryId));
+    if (params?.deliveryType) qs.set('deliveryType', params.deliveryType);
+    if (params?.pricingModel) qs.set('pricingModel', params.pricingModel);
+    if (params?.search) qs.set('search', params.search);
+    if (params?.lang) qs.set('lang', params.lang);
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return safeFetchJson(`${API_BASE_URL}/temples/${templeId}/pooja-services${query}`, undefined, 'Failed to load temple pooja services');
+  },
+
+  async getTemplePoojaServiceDetail(templeId: number, serviceId: number, lang?: string) {
+    const query = lang ? `?lang=${encodeURIComponent(lang)}` : '';
+    return safeFetchJson(`${API_BASE_URL}/temples/${templeId}/pooja-services/${serviceId}${query}`, undefined, 'Failed to load pooja service details');
+  },
+
+  async getTemplePoojaAvailability(templeId: number, serviceId: number, fromDate?: string, toDate?: string) {
+    const qs = new URLSearchParams();
+    if (fromDate) qs.set('fromDate', fromDate);
+    if (toDate) qs.set('toDate', toDate);
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return safeFetchJson(`${API_BASE_URL}/temples/${templeId}/pooja-services/${serviceId}/availability${query}`, undefined, 'Failed to load availability');
+  },
+
+  async getTemplePoojaSlots(templeId: number, serviceId: number, date: string) {
+    return safeFetchJson(`${API_BASE_URL}/temples/${templeId}/pooja-services/${serviceId}/slots?date=${encodeURIComponent(date)}`, undefined, 'Failed to load time slots');
+  },
+
+  async quotePoojaBooking(payload: { templeId: number; serviceId: number; slotId: number; participantCount: number }) {
+    const res = await authorizedFetch(`${API_BASE_URL}/bookings/quote`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to calculate quote');
+    return json;
+  },
+
+  async holdPoojaSlot(payload: { templeId: number; serviceId: number; slotId: number; participantCount: number; idempotencyKey?: string }) {
+    const res = await authorizedFetch(`${API_BASE_URL}/bookings/hold`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to hold slot');
+    return json;
+  },
+
+  async createPoojaBooking(payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/bookings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to submit booking');
+    return json;
+  },
+
+  async getMyPoojaBookings(status?: string) {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    const res = await authorizedFetch(`${API_BASE_URL}/bookings/me${query}`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load your bookings');
+    return json;
+  },
+
+  async getMyPoojaBookingDetail(bookingId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/bookings/${bookingId}`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load booking details');
+    return json;
+  },
+
+  async cancelMyPoojaBooking(bookingId: number, reason: string) {
+    const res = await authorizedFetch(`${API_BASE_URL}/bookings/${bookingId}/cancel-request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to cancel booking');
+    return json;
+  },
+
+  async rescheduleMyPoojaBooking(bookingId: number, newSlotId: number, reason?: string) {
+    const res = await authorizedFetch(`${API_BASE_URL}/bookings/${bookingId}/reschedule-request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newSlotId, reason }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to reschedule booking');
+    return json;
+  },
+
+  // Dharmakartha M4 APIs
+  async dkListPoojaServices(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/pooja-services`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load temple pooja services');
+    return json;
+  },
+
+  async dkCreatePoojaService(templeId: number, payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/pooja-services`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to create pooja service');
+    return json;
+  },
+
+  async dkUpdatePoojaService(templeId: number, serviceId: number, payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/pooja-services/${serviceId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to update pooja service');
+    return json;
+  },
+
+  async dkDeletePoojaService(templeId: number, serviceId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/pooja-services/${serviceId}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to delete/archive pooja service');
+    return json;
+  },
+
+  async dkCreatePoojaSchedule(templeId: number, serviceId: number, payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/pooja-services/${serviceId}/schedules`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to create schedule');
+    return json;
+  },
+
+  async dkGeneratePoojaSlots(templeId: number, serviceId: number, fromDate: string, toDate: string) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/pooja-services/${serviceId}/generate-slots`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fromDate, toDate }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to generate slots');
+    return json;
+  },
+
+  async dkListPoojaBookings(templeId: number, status?: string) {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/bookings${query}`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load temple bookings');
+    return json;
+  },
+
+  async dkGetPoojaBookingAnalytics(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/bookings/analytics`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load booking analytics');
+    return json;
+  },
+
+  async dkApprovePoojaBooking(templeId: number, bookingId: number, note?: string) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/bookings/${bookingId}/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ note }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to approve booking');
+    return json;
+  },
+
+  async dkRejectPoojaBooking(templeId: number, bookingId: number, reason: string) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/bookings/${bookingId}/reject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to reject booking');
+    return json;
+  },
+
+  async dkCompletePoojaBooking(templeId: number, bookingId: number, note?: string) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/bookings/${bookingId}/complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ note }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to complete booking');
+    return json;
+  },
+
+  // ============================================================================
+  // MILESTONE M5: KYC, TEMPLE PAYMENT ACCOUNTS & MANUAL RECONCILIATION
+  // ============================================================================
+
+  async getMyKycStatus(templeId?: number, serviceId?: number) {
+    const qs = new URLSearchParams();
+    if (templeId) qs.set('templeId', String(templeId));
+    if (serviceId) qs.set('serviceId', String(serviceId));
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await authorizedFetch(`${API_BASE_URL}/users/me/verification${query}`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load KYC status');
+    return json;
+  },
+
+  async saveMyKycDetails(payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/users/me/verification`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to save KYC details');
+    return json;
+  },
+
+  async uploadMyKycDocument(payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/users/me/verification/documents`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to upload KYC document');
+    return json;
+  },
+
+  async submitMyKyc(templeId?: number, serviceId?: number) {
+    const qs = new URLSearchParams();
+    if (templeId) qs.set('templeId', String(templeId));
+    if (serviceId) qs.set('serviceId', String(serviceId));
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await authorizedFetch(`${API_BASE_URL}/users/me/verification/submit${query}`, {
+      method: 'POST',
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to submit KYC');
+    return json;
+  },
+
+  async getBookingPaymentInstructions(bookingId: number, platform: string) {
+    const res = await authorizedFetch(
+      `${API_BASE_URL}/bookings/${bookingId}/payment-instructions?platform=${encodeURIComponent(platform)}`,
+    );
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load payment instructions');
+    return json;
+  },
+
+  async submitBookingPaymentEvidence(bookingId: number, payload: any, platform: string) {
+    const res = await authorizedFetch(
+      `${API_BASE_URL}/bookings/${bookingId}/payment-evidence?platform=${encodeURIComponent(platform)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+    );
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to submit payment evidence');
+    return json;
+  },
+
+  async getBookingPaymentStatus(bookingId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/bookings/${bookingId}/payment-status`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load payment status');
+    return json;
+  },
+
+  async getBookingReceipt(bookingId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/bookings/${bookingId}/receipt`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load booking receipt');
+    return json;
+  },
+
+  async requestBookingRefund(bookingId: number, reason: string, requestedAmountInr?: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/bookings/${bookingId}/refund-request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason, requestedAmountInr }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to submit refund request');
+    return json;
+  },
+
+  async createPaymentDispute(bookingId: number, payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/bookings/${bookingId}/disputes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to create dispute');
+    return json;
+  },
+
+  // Dharmakartha M5 APIs
+  async dkListPaymentAccounts(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/payment-accounts`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load payment accounts');
+    return json;
+  },
+
+  async dkCreatePaymentAccount(templeId: number, payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/payment-accounts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to save payment account');
+    return json;
+  },
+
+  async dkListPaymentVerifications(templeId: number, status?: string) {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/payment-verifications${query}`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load payment verification queue');
+    return json;
+  },
+
+  async dkApprovePayment(templeId: number, paymentId: number, payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/payment-verifications/${paymentId}/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to approve payment');
+    return json;
+  },
+
+  async dkRejectPayment(templeId: number, paymentId: number, reason: string) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/payment-verifications/${paymentId}/reject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to reject payment');
+    return json;
+  },
+
+  async dkListRefunds(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/refunds`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load refunds');
+    return json;
+  },
+
+  async dkListDisputes(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/disputes`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load disputes');
+    return json;
+  },
+
+  // ============================================================================
+  // MILESTONE M6: PRODUCTS, PRASADAM, EVENTS, QR CHECK-IN, SUPPORT & REPORTS
+  // ============================================================================
+
+  async getProductCategories() {
+    return safeFetchJson(`${API_BASE_URL}/product-categories`, undefined, 'Failed to load product categories');
+  },
+
+  async getTempleProducts(templeId: number, params?: { categoryId?: number; isPrasadam?: boolean; freeOnly?: boolean }) {
+    const qs = new URLSearchParams();
+    if (params?.categoryId) qs.set('categoryId', String(params.categoryId));
+    if (params?.isPrasadam !== undefined) qs.set('isPrasadam', String(params.isPrasadam));
+    if (params?.freeOnly) qs.set('freeOnly', 'true');
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    return safeFetchJson(`${API_BASE_URL}/temples/${templeId}/products${q}`, undefined, 'Failed to load temple products');
+  },
+
+  async createProductReservation(payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/product-reservations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to reserve product');
+    return json;
+  },
+
+  async getMyProductReservations() {
+    const res = await authorizedFetch(`${API_BASE_URL}/product-reservations/me`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load product reservations');
+    return json;
+  },
+
+  async getMyEventRegistrations() {
+    const res = await authorizedFetch(`${API_BASE_URL}/event-registrations/me`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load event registrations');
+    return json;
+  },
+
+  async getMyAccessPasses() {
+    const res = await authorizedFetch(`${API_BASE_URL}/access-passes/me`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load QR passes');
+    return json;
+  },
+
+  async generateAccessPass(resourceType: 'POOJA_BOOKING' | 'EVENT_REGISTRATION' | 'PRODUCT_RESERVATION', resourceId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/access-passes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resourceType, resourceId }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to generate QR pass');
+    return json;
+  },
+
+  async getMyVisitHistory() {
+    const res = await authorizedFetch(`${API_BASE_URL}/users/me/visit-history`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load visit history');
+    return json;
+  },
+
+  async getMySupportTickets() {
+    const res = await authorizedFetch(`${API_BASE_URL}/support-tickets/me`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load support tickets');
+    return json;
+  },
+
+  async createSupportTicket(payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/support-tickets`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to create support ticket');
+    return json;
+  },
+
+  // Dharmakartha M6 APIs
+  async dkListProducts(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/products`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load temple products');
+    return json;
+  },
+
+  async dkCreateProduct(templeId: number, payload: any) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/products`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to create product');
+    return json;
+  },
+
+  async dkListProductReservations(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/product-reservations`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load product reservations');
+    return json;
+  },
+
+  async dkUpdateProductReservation(templeId: number, reservationId: number, status: string) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/product-reservations/${reservationId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to update reservation');
+    return json;
+  },
+
+  async dkCheckInQr(templeId: number, passCodeOrToken: string) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/check-in`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passCode: passCodeOrToken }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'QR Check-in failed');
+    return json;
+  },
+
+  async dkGetOperationsReport(templeId: number) {
+    const res = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/temples/${templeId}/reports/operations`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load operations report');
+    return json;
+  },
+
+  async dkGetDetailedReport(
+    templeId: number,
+    type: string = 'bookings',
+    preset: string = 'all',
+    fromDate?: string,
+    toDate?: string,
+  ) {
+    const params = new URLSearchParams({ type, preset });
+    if (fromDate) params.set('fromDate', fromDate);
+    if (toDate) params.set('toDate', toDate);
+    const res = await authorizedFetch(
+      `${API_BASE_URL}/dharma-kartha/temples/${templeId}/reports/detail?${params.toString()}`,
+    );
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.message || 'Failed to load detailed report');
+    return json;
+  },
+
+  async dkExportReportCsvText(
+    templeId: number,
+    type: string = 'bookings',
+    preset: string = 'all',
+    fromDate?: string,
+    toDate?: string,
+  ): Promise<string> {
+    const params = new URLSearchParams({ type, preset });
+    if (fromDate) params.set('fromDate', fromDate);
+    if (toDate) params.set('toDate', toDate);
+    const res = await authorizedFetch(
+      `${API_BASE_URL}/dharma-kartha/temples/${templeId}/reports/export.csv?${params.toString()}`,
+    );
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      throw new Error(json?.message || 'Failed to export CSV report');
+    }
+    return res.text();
   },
 };
 

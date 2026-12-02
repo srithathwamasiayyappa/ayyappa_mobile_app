@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { FirebaseWebAuth } from './firebaseWebAuth';
 import { API_BASE_URL } from './apiConfig';
+import { saveWebsiteSession } from './apiClient';
 import { useLanguage } from './LanguageContext';
 import './authPage.css';
 
@@ -173,7 +174,8 @@ export default function AuthPage({
         });
 
         const data = await res.json();
-        if (res.ok && (data.token || data.user)) {
+        if (res.ok && (data.accessToken || data.token || data.user)) {
+          saveWebsiteSession(data);
           setProfile(prev => ({
             ...prev,
             name: data.user?.fullName || user.displayName || prev.name,
@@ -221,7 +223,8 @@ export default function AuthPage({
         });
 
         const data = await res.json();
-        if (res.ok && (data.token || data.user)) {
+        if (res.ok && (data.accessToken || data.token || data.user)) {
+          saveWebsiteSession(data);
           setProfile(prev => ({
             ...prev,
             name: data.user?.fullName || user.displayName || prev.name,
@@ -246,6 +249,7 @@ export default function AuthPage({
           });
           const data = await res.json();
           if (res.ok) {
+            saveWebsiteSession(data);
             setProfile(prev => ({
               ...prev,
               name: data.user?.fullName || prev.name,

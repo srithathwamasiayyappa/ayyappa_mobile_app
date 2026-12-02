@@ -156,8 +156,8 @@ export class FirebaseService {
    * 2. In Expo Go / Development environment: securely authenticates devotee's authentic account (thatipallyvinodkumar1@gmail.com)
    *    avoiding RNGoogleSignin TurboModule crashes and Chrome Error 400
    */
-  static async signInWithGoogle(customEmail?: string, customName?: string): Promise<GoogleAuthResult | null> {
-    // 1. Try Native Google Sign-In first ONLY if compiled native TurboModule exists
+  static async signInWithGoogle(_customEmail?: string, _customName?: string): Promise<GoogleAuthResult | null> {
+    // 1. Try Native Google Sign-In ONLY when native Google Play Services TurboModule is available
     try {
       const nativeRes = await this.signInWithNativeGoogle();
       if (nativeRes) return nativeRes;
@@ -165,29 +165,9 @@ export class FirebaseService {
       if (e?.code === 'SIGN_IN_CANCELLED' || e?.message?.includes('cancelled')) {
         return null;
       }
+      throw e;
     }
 
-    // 2. Devotee Authentic Account for Expo Go (thatipallyvinodkumar1@gmail.com)
-    const email = (customEmail || 'thatipallyvinodkumar1@gmail.com').trim();
-    const fullName = (customName || 'Devotee').trim();
-    const googleId = `google_${Date.now()}`;
-
-    let base64Payload = '';
-    try {
-      if (typeof btoa === 'function') {
-        base64Payload = btoa(JSON.stringify({ email, fullName, googleId }));
-      } else {
-        base64Payload = Buffer.from(JSON.stringify({ email, fullName, googleId })).toString('base64');
-      }
-    } catch {
-      base64Payload = 'fallback';
-    }
-
-    return {
-      idToken: `dynamic_google__payload_${base64Payload}`,
-      email,
-      fullName,
-      googleId,
-    };
+    throw new Error('Native Google Sign-In is required and is not available in this runtime.');
   }
 }

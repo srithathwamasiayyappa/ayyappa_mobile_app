@@ -1,7 +1,9 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { PanchangamCalculator, CITIES } from './panchangam.calculator';
+import { Public } from '../../common/security/decorators';
 
+@Public()
 @Controller('panchangam')
 export class PanchangamController {
   constructor(private readonly prisma: PrismaService) {}

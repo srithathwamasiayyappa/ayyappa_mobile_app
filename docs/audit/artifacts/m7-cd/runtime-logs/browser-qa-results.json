@@ -1,0 +1,398 @@
+{
+  "website": [
+    {
+      "viewport": "desktop-1440",
+      "route": "/",
+      "overflow": false,
+      "scrollWidth": 1425,
+      "innerWidth": 1440,
+      "bodyLen": 7161,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1440",
+      "route": "/temples",
+      "overflow": false,
+      "scrollWidth": 1425,
+      "innerWidth": 1440,
+      "bodyLen": 2316,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1440",
+      "route": "/pooja-booking?templeId=1",
+      "overflow": false,
+      "scrollWidth": 1425,
+      "innerWidth": 1440,
+      "bodyLen": 1252,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1440",
+      "route": "/products?templeId=1",
+      "overflow": false,
+      "scrollWidth": 1425,
+      "innerWidth": 1440,
+      "bodyLen": 1034,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1440",
+      "route": "/my-bookings",
+      "overflow": false,
+      "scrollWidth": 1425,
+      "innerWidth": 1440,
+      "bodyLen": 1109,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1440",
+      "route": "/kyc",
+      "overflow": false,
+      "scrollWidth": 1425,
+      "innerWidth": 1440,
+      "bodyLen": 1259,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1440",
+      "route": "/my-activities",
+      "overflow": false,
+      "scrollWidth": 1425,
+      "innerWidth": 1440,
+      "bodyLen": 1133,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1440",
+      "route": "/dharma-kartha/operations",
+      "overflow": false,
+      "scrollWidth": 1425,
+      "innerWidth": 1440,
+      "bodyLen": 1155,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1024",
+      "route": "/",
+      "overflow": false,
+      "scrollWidth": 1009,
+      "innerWidth": 1024,
+      "bodyLen": 7161,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1024",
+      "route": "/temples",
+      "overflow": false,
+      "scrollWidth": 1009,
+      "innerWidth": 1024,
+      "bodyLen": 2316,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1024",
+      "route": "/pooja-booking?templeId=1",
+      "overflow": false,
+      "scrollWidth": 1009,
+      "innerWidth": 1024,
+      "bodyLen": 1252,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1024",
+      "route": "/products?templeId=1",
+      "overflow": false,
+      "scrollWidth": 1009,
+      "innerWidth": 1024,
+      "bodyLen": 1034,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1024",
+      "route": "/my-bookings",
+      "overflow": false,
+      "scrollWidth": 1009,
+      "innerWidth": 1024,
+      "bodyLen": 1109,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1024",
+      "route": "/kyc",
+      "overflow": false,
+      "scrollWidth": 1009,
+      "innerWidth": 1024,
+      "bodyLen": 1259,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1024",
+      "route": "/my-activities",
+      "overflow": false,
+      "scrollWidth": 1009,
+      "innerWidth": 1024,
+      "bodyLen": 1133,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "desktop-1024",
+      "route": "/dharma-kartha/operations",
+      "overflow": false,
+      "scrollWidth": 1009,
+      "innerWidth": 1024,
+      "bodyLen": 1155,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "tablet-768",
+      "route": "/",
+      "overflow": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "bodyLen": 7161,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "tablet-768",
+      "route": "/temples",
+      "overflow": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "bodyLen": 2316,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "tablet-768",
+      "route": "/pooja-booking?templeId=1",
+      "overflow": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "bodyLen": 1252,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "tablet-768",
+      "route": "/products?templeId=1",
+      "overflow": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "bodyLen": 1034,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "tablet-768",
+      "route": "/my-bookings",
+      "overflow": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "bodyLen": 1109,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "tablet-768",
+      "route": "/kyc",
+      "overflow": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "bodyLen": 1259,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "tablet-768",
+      "route": "/my-activities",
+      "overflow": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "bodyLen": 1133,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "tablet-768",
+      "route": "/dharma-kartha/operations",
+      "overflow": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "bodyLen": 1155,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-390",
+      "route": "/",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "bodyLen": 7119,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-390",
+      "route": "/temples",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "bodyLen": 2274,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-390",
+      "route": "/pooja-booking?templeId=1",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "bodyLen": 1210,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-390",
+      "route": "/products?templeId=1",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "bodyLen": 992,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-390",
+      "route": "/my-bookings",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "bodyLen": 1067,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-390",
+      "route": "/kyc",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "bodyLen": 1217,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-390",
+      "route": "/my-activities",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "bodyLen": 1091,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-390",
+      "route": "/dharma-kartha/operations",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "bodyLen": 1113,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-360",
+      "route": "/",
+      "overflow": false,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "bodyLen": 7119,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-360",
+      "route": "/temples",
+      "overflow": false,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "bodyLen": 2274,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-360",
+      "route": "/pooja-booking?templeId=1",
+      "overflow": false,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "bodyLen": 1210,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-360",
+      "route": "/products?templeId=1",
+      "overflow": false,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "bodyLen": 992,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-360",
+      "route": "/my-bookings",
+      "overflow": false,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "bodyLen": 1067,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-360",
+      "route": "/kyc",
+      "overflow": false,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "bodyLen": 1217,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-360",
+      "route": "/my-activities",
+      "overflow": false,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "bodyLen": 1091,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    },
+    {
+      "viewport": "mobile-360",
+      "route": "/dharma-kartha/operations",
+      "overflow": false,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "bodyLen": 1113,
+      "title": "Saranam Ayyappa — Your Devotional Companion"
+    }
+  ],
+  "localization": [
+    {
+      "lang": "en",
+      "heading": "Temple Operations, QR Check-In & Reports"
+    },
+    {
+      "lang": "te",
+      "heading": "ఆలయ కార్యకలాపాలు, QR చెక్-ఇన్ & నివేదికలు"
+    },
+    {
+      "lang": "hi",
+      "heading": "मंदिर संचालन, QR चेक-इन और रिपोर्ट"
+    },
+    {
+      "lang": "ta",
+      "heading": "கோவில் செயல்பாடுகள், QR செக்-இன் & அறிக்கைகள்"
+    },
+    {
+      "lang": "kn",
+      "heading": "ದೇವಸ್ಥಾನದ ಕಾರ್ಯಾಚರಣೆಗಳು, QR ಚೆಕ್-ಇನ್ ಮತ್ತು ವರದಿಗಳು"
+    }
+  ],
+  "admin": [
+    {
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "bodyLen": 299,
+      "hasLoginOrDashboard": true
+    }
+  ],
+  "defects": [],
+  "consoleErrors": [],
+  "pageErrors": []
+}

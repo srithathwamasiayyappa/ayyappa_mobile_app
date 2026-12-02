@@ -21,7 +21,7 @@ const STORAGE_KEYS = {
   PENDING_SELECTED_ROLE: '@ayyappa_pending_selected_role',
 };
 
-export type MobileScreen = 'splash' | 'welcome' | 'onboarding' | 'role_selection' | 'choose_deity' | 'auth' | 'language' | 'complete_profile' | 'home' | 'categories' | 'services' | 'category_listing' | 'subcategory_types' | 'pooja_detail' | 'sloka_detail' | 'bhajans_songs' | 'live_streams' | 'temples' | 'temple_detail' | 'food_donation' | 'donations' | 'notifications' | 'bookmarks' | 'profile' | 'edit_profile' | 'terms' | 'privacy_policy' | 'refund_policy' | 'about' | 'contact' | 'detail' | 'panchangam' | 'festivals';
+export type MobileScreen = 'splash' | 'welcome' | 'onboarding' | 'role_selection' | 'choose_deity' | 'auth' | 'language' | 'complete_profile' | 'home' | 'categories' | 'services' | 'category_listing' | 'subcategory_types' | 'pooja_detail' | 'sloka_detail' | 'bhajans_songs' | 'live_streams' | 'temples' | 'temple_detail' | 'pooja_services' | 'pooja_service_detail' | 'pooja_booking_flow' | 'my_pooja_bookings' | 'dk_pooja_manager' | 'devotee_kyc' | 'booking_payment' | 'dk_payment_manager' | 'temple_products' | 'my_operations' | 'dk_operations' | 'food_donation' | 'donations' | 'notifications' | 'bookmarks' | 'profile' | 'edit_profile' | 'terms' | 'privacy_policy' | 'refund_policy' | 'about' | 'contact' | 'detail' | 'panchangam' | 'festivals';
 
 export interface AppPersistentState {
   currentScreen: MobileScreen;

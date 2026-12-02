@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Put, Param, Query, Body, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { Public, AdminOnly } from '../../common/security/decorators';
 
 @Controller('categories')
 export class CategoriesController {
@@ -137,6 +138,7 @@ export class CategoriesController {
   }
 
   // 1. Devotional Services & Categories Endpoint (Direct from MySQL with server-side search, status filter, pagination and multi-language support)
+  @Public()
   @Get('services')
   async getCategoryServices(
     @Query('search') search?: string,
@@ -422,6 +424,7 @@ export class CategoriesController {
   }
 
   // 1b. Devotional Service By ID Endpoint
+  @Public()
   @Get('services/:id')
   async getCategoryServiceById(@Param('id') id: string) {
     const list = await this.getCategoryServices();
@@ -439,6 +442,8 @@ export class CategoriesController {
       data: service,
     };
   }
+
+  @Public()
 
   @Get()
   async getCategories(@Query('lang') lang = 'en', @Query('search') search?: string) {
@@ -493,6 +498,7 @@ export class CategoriesController {
   }
 
   // 1b. Stotras Public API List (filtered by parent stotras, strictly from DB)
+  @Public()
   @Get('stotras')
   async getStotras(
     @Query('lang') lang = 'te',
@@ -600,6 +606,7 @@ export class CategoriesController {
   }
 
   // 1b-detail. Stotra Detail API by slug or ID
+  @Public()
   @Get('stotras/:slugOrId')
   async getStotraDetail(
     @Param('slugOrId') slugOrId: string,
@@ -655,6 +662,7 @@ export class CategoriesController {
   }
 
   // 1c. Devotional Subcategories Endpoint (Direct from MySQL with parent, deity, search & server-side filter)
+  @Public()
   @Get('subcategories')
   async getSubcategories(
     @Query('parent') parent?: string,
@@ -921,6 +929,7 @@ export class CategoriesController {
   }
 
   // 1c-detail. Devotional Subcategory Detail Endpoint (100% DB-driven)
+  @Public()
   @Get('subcategories/:slugOrId')
   async getSubcategoryDetail(
     @Param('slugOrId') slugOrId: string,
@@ -1121,6 +1130,7 @@ export class CategoriesController {
   }
 
   // 1d. Store Subcategory Image Endpoint
+  @AdminOnly()
   @Post('subcategories/:id/image')
   async storeSubcategoryImage(
     @Param('id') id: string,
@@ -1154,6 +1164,7 @@ export class CategoriesController {
   }
 
   // 1e. Batch Store Images Endpoint
+  @AdminOnly()
   @Put('subcategories/images')
   async storeBatchImages(@Body() body: { images: Record<string, string> }) {
     if (!body?.images || typeof body.images !== 'object') {
@@ -1185,6 +1196,7 @@ export class CategoriesController {
   }
 
   // 1f. View Seed Data Endpoint
+  @Public()
   @Get('seed-data')
   async getSeedData(@Query('parent') parent?: string) {
     const where: any = { parentId: { not: null } };
@@ -1228,6 +1240,7 @@ export class CategoriesController {
   }
 
   // Direct convenience endpoints for target pages:
+  @Public()
   @Get('pooja-vidhanam')
   async getPoojaVidhanam(
     @Query('lang') lang = 'en',
@@ -1236,6 +1249,8 @@ export class CategoriesController {
   ) {
     return this.getSubcategories('pooja', undefined, lang, search, deity);
   }
+
+  @Public()
 
   @Get('slokas')
   async getSlokas(
@@ -1246,6 +1261,8 @@ export class CategoriesController {
     return this.getSubcategories('slokas', undefined, lang, search, deity);
   }
 
+  @Public()
+
   @Get('bhajans')
   async getBhajans(
     @Query('lang') lang = 'en',
@@ -1254,6 +1271,8 @@ export class CategoriesController {
   ) {
     return this.getSubcategories('songs', undefined, lang, search, deity);
   }
+
+  @Public()
 
   @Get('deities')
   async getDeitiesList(@Query('lang') lang = 'en') {
@@ -1275,6 +1294,7 @@ export class CategoriesController {
 
   
   // ── CONTENT TYPES DIRECTORY ──
+  @Public()
   @Get('content-types')
   async getContentTypes(
     @Query('category') category?: string,
@@ -1326,6 +1346,8 @@ export class CategoriesController {
     }
     return { success: true, data: [], count: 0 };
   }
+
+  @Public()
 
   @Get(':id')
   async getCategoryDetail(@Param('id') id: string, @Query('lang') lang = 'en') {

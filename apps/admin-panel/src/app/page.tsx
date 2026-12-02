@@ -1,7 +1,13 @@
 'use client';
 
 import { API_BASE_URL, API_ORIGIN } from '../config/apiConfig';
+import { adminFetch } from '../lib/adminApi';
 import LatestUpdatesCenter from '../components/LatestUpdatesCenter';
+import { DharmaKarthaManager } from './components/DharmaKarthaManager';
+import { PoojaBookingsManager } from './components/PoojaBookingsManager';
+import { M5PaymentsAndKycManager } from './components/M5PaymentsAndKycManager';
+import { M6TempleOperationsManager } from './components/M6TempleOperationsManager';
+import { adminT, AdminLang } from '../lib/adminI18n';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   FolderTree,
@@ -463,7 +469,7 @@ export default function EnterpriseSuperAdminDashboard() {
     try {
       const email = emailHint || adminProfile?.email || (typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('ayyappa_admin_profile') || '{}').email : '') || 'admin@ayyappa.org';
       if (!email) return;
-      const res = await fetch(`${API_BASE_URL}/admin/profile?email=${encodeURIComponent(email)}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/profile?email=${encodeURIComponent(email)}`);
       if (res.ok) {
         const data = await res.json();
         if (data && data.email) {
@@ -513,12 +519,20 @@ export default function EnterpriseSuperAdminDashboard() {
         }
       } else {
         localStorage.removeItem('ayyappa_admin_token');
+        localStorage.removeItem('ayyappa_admin_refresh_token');
         localStorage.removeItem('ayyappa_admin_profile');
         setIsAuthenticated(false);
       }
     } catch { } finally {
       setIsAuthChecking(false);
     }
+
+    const onSessionExpired = () => {
+      setIsAuthenticated(false);
+      setAdminProfile(null);
+    };
+    window.addEventListener('ayyappa-admin-session-expired', onSessionExpired);
+    return () => window.removeEventListener('ayyappa-admin-session-expired', onSessionExpired);
   }, [loadAdminProfile]);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -567,7 +581,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleViewDeity = async (deityId: string) => {
     setLoadingViewingDeity(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/deities/${encodeURIComponent(deityId)}?lang=${selectedLang || 'en'}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/deities/${encodeURIComponent(deityId)}?lang=${selectedLang || 'en'}`);
       if (res.ok) {
         const json = await res.json();
         if (json?.data) {
@@ -610,7 +624,7 @@ export default function EnterpriseSuperAdminDashboard() {
       if (search.trim()) params.set('search', search.trim());
       if (category && category !== 'ALL') params.set('category', category);
 
-      const res = await fetch(`${API_BASE_URL}/admin/deities?${params.toString()}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/deities?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
         const list = (data && Array.isArray(data.data)) ? data.data : (Array.isArray(data) ? data : []);
@@ -664,7 +678,7 @@ export default function EnterpriseSuperAdminDashboard() {
     setIsCustomDeityType(false);
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/deities/${encodeURIComponent(deity.id)}?lang=${selectedLang || 'en'}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/deities/${encodeURIComponent(deity.id)}?lang=${selectedLang || 'en'}`);
       if (res.ok) {
         const json = await res.json();
         if (json?.data) {
@@ -714,7 +728,7 @@ export default function EnterpriseSuperAdminDashboard() {
         : `${API_BASE_URL}/admin/deities`;
       const method = isExisting ? 'PUT' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await adminFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editingDeity),
@@ -741,7 +755,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!window.confirm('Are you sure you want to remove this Deity entry?')) return;
     try {
       setLoading(true);
-      await fetch(`${API_BASE_URL}/admin/deities/${id}`, { method: 'DELETE' });
+      await adminFetch(`${API_BASE_URL}/admin/deities/${id}`, { method: 'DELETE' });
     } catch { }
     setDeities(prev => prev.filter(d => d.id !== id));
     setNotification('Deity entry removed successfully.');
@@ -752,7 +766,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleToggleDeityStatus = async (deity: DeityItem) => {
     const updated = { ...deity, isActive: !deity.isActive };
     try {
-      await fetch(`${API_BASE_URL}/admin/deities/${deity.id}`, {
+      await adminFetch(`${API_BASE_URL}/admin/deities/${deity.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: updated.isActive }),
@@ -1151,7 +1165,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!selectedCmsKey) return;
     setIsSavingCms(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/cms`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/cms`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1286,7 +1300,7 @@ export default function EnterpriseSuperAdminDashboard() {
 
     setIsLoggingIn(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/auth/login`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password: loginPassword })
@@ -1311,7 +1325,10 @@ export default function EnterpriseSuperAdminDashboard() {
       setActiveTab('dashboard');
       setExpandedSection(null);
       if (typeof window !== 'undefined') {
-        localStorage.setItem('ayyappa_admin_token', data.token);
+        localStorage.setItem('ayyappa_admin_token', data.accessToken || data.token);
+        if (data.refreshToken) {
+          localStorage.setItem('ayyappa_admin_refresh_token', data.refreshToken);
+        }
         localStorage.setItem('ayyappa_admin_profile', JSON.stringify(data.admin));
       }
       setNotification(`Welcome back, ${data.admin.fullName}!`);
@@ -1326,7 +1343,7 @@ export default function EnterpriseSuperAdminDashboard() {
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('ayyappa_admin_token') : null;
       if (token) {
-        await fetch(`${API_BASE_URL}/admin/auth/logout`, {
+        await adminFetch(`${API_BASE_URL}/admin/auth/logout`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           body: JSON.stringify({ token })
@@ -1340,6 +1357,7 @@ export default function EnterpriseSuperAdminDashboard() {
     setActiveTab('dashboard');
     if (typeof window !== 'undefined') {
       localStorage.removeItem('ayyappa_admin_token');
+      localStorage.removeItem('ayyappa_admin_refresh_token');
       localStorage.removeItem('ayyappa_admin_profile');
       localStorage.removeItem('ayyappa_admin_active_tab');
       try {
@@ -1359,7 +1377,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/profile`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/profile`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: adminProfile.id, fullName: editFullName })
@@ -1383,7 +1401,7 @@ export default function EnterpriseSuperAdminDashboard() {
       return;
     }
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/profile/change-password`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/profile/change-password`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1416,7 +1434,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (search) url.searchParams.set('search', search);
     if (audio) url.searchParams.set('isAudio', audio);
 
-    fetch(url.toString())
+    adminFetch(url.toString())
       .then(res => res.json())
       .then(res => {
         if (res.data) {
@@ -1535,7 +1553,7 @@ export default function EnterpriseSuperAdminDashboard() {
   }, []);
 
   const loadParentLookup = useCallback((lang = 'te') => {
-    fetch(`${API_BASE_URL}/admin/categories/parents?lang=${lang}`)
+    adminFetch(`${API_BASE_URL}/admin/categories/parents?lang=${lang}`)
       .then(res => res.json())
       .then(res => {
         const raw = (res && Array.isArray(res.data)) ? res.data : (Array.isArray(res) ? res : []);
@@ -1565,7 +1583,7 @@ export default function EnterpriseSuperAdminDashboard() {
         }
       })
       .catch(() => {
-        fetch(`${API_BASE_URL}/admin/categories?limit=100&lang=${lang}`)
+        adminFetch(`${API_BASE_URL}/admin/categories?limit=100&lang=${lang}`)
           .then(r => r.json())
           .then(data => {
             const raw = (data && Array.isArray(data.data)) ? data.data : (Array.isArray(data) ? data : []);
@@ -1579,7 +1597,7 @@ export default function EnterpriseSuperAdminDashboard() {
       });
 
     // Also fetch full subcategories list to guarantee dynamic counts
-    fetch(`${API_BASE_URL}/admin/subcategories?limit=500&lang=${lang}`)
+    adminFetch(`${API_BASE_URL}/admin/subcategories?limit=500&lang=${lang}`)
       .then(r => r.json())
       .then(data => {
         const items = data && Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
@@ -1592,7 +1610,7 @@ export default function EnterpriseSuperAdminDashboard() {
   }, [sanitizeParentCategories, computeDynamicCategoryCounts]);
 
   const loadAllSubcategoriesList = useCallback((lang = 'en') => {
-    fetch(`${API_BASE_URL}/admin/subcategories?limit=500&lang=${lang}`)
+    adminFetch(`${API_BASE_URL}/admin/subcategories?limit=500&lang=${lang}`)
       .then(res => res.json())
       .then(res => {
         const list = res && Array.isArray(res.data) ? res.data : (Array.isArray(res) ? res : []);
@@ -1645,7 +1663,7 @@ export default function EnterpriseSuperAdminDashboard() {
   // Dynamically compute and cache real-time Types counts for every Subcategory from DB
   const loadSubcategoriesTypeCounts = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/content?limit=5000`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/content?limit=5000`);
       const json = await res.json();
       const items = json && Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
       const counts: Record<string, number> = {};
@@ -1682,7 +1700,7 @@ export default function EnterpriseSuperAdminDashboard() {
       url.searchParams.set('status', status);
     }
 
-    fetch(url.toString())
+    adminFetch(url.toString())
       .then(res => res.json())
       .then(res => {
         if (res && res.data) {
@@ -1712,7 +1730,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (catId && catId !== 'all') url.searchParams.set('categoryId', String(catId));
     if (status && status !== 'all') url.searchParams.set('status', status);
 
-    fetch(url.toString())
+    adminFetch(url.toString())
       .then(res => res.json())
       .then(res => {
         if (res && res.data) {
@@ -1734,7 +1752,7 @@ export default function EnterpriseSuperAdminDashboard() {
 
   // 4. Load Festivals & Live Panchangam
   const loadPanchangam = useCallback((city = 'Hyderabad', lang = 'en') => {
-    fetch(`${API_BASE_URL}/panchangam/day?city=${city}&lang=${lang}`)
+    adminFetch(`${API_BASE_URL}/panchangam/day?city=${city}&lang=${lang}`)
       .then(res => res.json())
       .then(data => setLivePanchangam(data))
       .catch(() => { });
@@ -1748,7 +1766,7 @@ export default function EnterpriseSuperAdminDashboard() {
     url.searchParams.set('month', String(month));
     url.searchParams.set('lang', lang);
 
-    fetch(url.toString())
+    adminFetch(url.toString())
       .then(res => res.json())
       .then(res => {
         if (res.data) setPanchangamEntries(res.data);
@@ -1816,7 +1834,7 @@ export default function EnterpriseSuperAdminDashboard() {
         ? `${API_BASE_URL}/admin/panchangam/entries/${panchangamForm.id}`
         : `${API_BASE_URL}/admin/panchangam/entries`;
 
-      const res = await fetch(endpoint, {
+      const res = await adminFetch(endpoint, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1843,7 +1861,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleDeletePanchangamOverride = async (id: number, dateStr: string) => {
     if (!confirm(`Are you sure you want to delete the custom override for ${dateStr}? This day will revert back to automatic astronomical calculation.`)) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/panchangam/entries/${id}`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/panchangam/entries/${id}`, {
         method: 'DELETE'
       });
       const data = await res.json();
@@ -1867,7 +1885,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (search && search.trim() !== '') url.searchParams.set('search', search.trim());
     if (year && year !== 'all') url.searchParams.set('year', year);
 
-    fetch(url.toString())
+    adminFetch(url.toString())
       .then(res => res.json())
       .then(res => {
         if (res.data) setFestivals(res.data);
@@ -1892,7 +1910,7 @@ export default function EnterpriseSuperAdminDashboard() {
       if (search && search.trim() !== '') adminUrl.searchParams.set('search', search.trim());
       if (status && status !== 'all') adminUrl.searchParams.set('status', status);
 
-      const adminRes = await fetch(adminUrl.toString());
+      const adminRes = await adminFetch(adminUrl.toString());
       if (adminRes.ok) {
         const adminJson = await adminRes.json();
         if (adminJson?.data && Array.isArray(adminJson.data)) {
@@ -1918,7 +1936,7 @@ export default function EnterpriseSuperAdminDashboard() {
       if (search && search.trim() !== '') url.searchParams.set('search', search.trim());
       if (status && status !== 'all') url.searchParams.set('status', status);
 
-      const res = await fetch(url.toString());
+      const res = await adminFetch(url.toString());
       if (res.ok) {
         const json = await res.json();
         if (json?.data && Array.isArray(json.data)) {
@@ -1950,7 +1968,7 @@ export default function EnterpriseSuperAdminDashboard() {
 
   // 5. Load Audio
   const loadAudio = useCallback(() => {
-    fetch(`${API_BASE_URL}/admin/media/audio`)
+    adminFetch(`${API_BASE_URL}/admin/media/audio`)
       .then(res => res.json())
       .then(res => { if (res.data) setAudioList(res.data); })
       .catch(() => { });
@@ -1958,21 +1976,21 @@ export default function EnterpriseSuperAdminDashboard() {
 
   // 6. Load CMS
   const loadCms = useCallback(() => {
-    fetch(`${API_BASE_URL}/admin/cms`)
+    adminFetch(`${API_BASE_URL}/admin/cms`)
       .then(res => res.json())
       .then(data => { if (Array.isArray(data)) setCmsPages(data); })
       .catch(() => { });
   }, []);
 
   const loadStats = useCallback(() => {
-    fetch(`${API_BASE_URL}/admin/dashboard/stats`)
+    adminFetch(`${API_BASE_URL}/admin/dashboard/stats`)
       .then(res => res.json())
       .then(data => setStats(data))
       .catch(() => { });
   }, []);
 
   const loadLanguages = useCallback(() => {
-    fetch(`${API_BASE_URL}/admin/languages`)
+    adminFetch(`${API_BASE_URL}/admin/languages`)
       .then(res => res.json())
       .then(data => { if (Array.isArray(data)) setLanguages(data); })
       .catch(() => { });
@@ -2009,7 +2027,7 @@ export default function EnterpriseSuperAdminDashboard() {
     });
     if (search.trim()) params.set('search', search.trim());
 
-    fetch(`${API_BASE_URL}/admin/users?${params.toString()}`)
+    adminFetch(`${API_BASE_URL}/admin/users?${params.toString()}`)
       .then(res => res.json())
       .then(res => {
         if (Array.isArray(res.data)) {
@@ -2033,7 +2051,7 @@ export default function EnterpriseSuperAdminDashboard() {
     setLoadingViewingUser(true);
     setEditingUser(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/users/${userId}?lang=${selectedLang || 'en'}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/users/${userId}?lang=${selectedLang || 'en'}`);
       if (res.ok) {
         const json = await res.json();
         if (json?.data) {
@@ -2054,8 +2072,8 @@ export default function EnterpriseSuperAdminDashboard() {
     setViewingUser(null);
     try {
       const [userRes, masterRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/admin/users/${userId}?lang=${selectedLang || 'en'}`),
-        fetch(`${API_BASE_URL}/master/profile-options?lang=${selectedLang || 'en'}`),
+        adminFetch(`${API_BASE_URL}/admin/users/${userId}?lang=${selectedLang || 'en'}`),
+        adminFetch(`${API_BASE_URL}/master/profile-options?lang=${selectedLang || 'en'}`),
       ]);
       if (masterRes.ok) {
         const masterJson = await masterRes.json();
@@ -2088,7 +2106,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!editingUser?.id) return;
     setIsSavingUser(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/users/${editingUser.id}`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/users/${editingUser.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editingUser),
@@ -2114,7 +2132,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!window.confirm(`Permanently delete ${selectedUserIds.length} selected customer record(s) from database?`)) return;
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/admin/users/bulk-delete`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/users/bulk-delete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: selectedUserIds }),
@@ -2137,14 +2155,14 @@ export default function EnterpriseSuperAdminDashboard() {
   };
 
   const loadDeletionRequests = useCallback(() => {
-    fetch(`${API_BASE_URL}/admin/users/deletion-requests`)
+    adminFetch(`${API_BASE_URL}/admin/users/deletion-requests`)
       .then(res => res.json())
       .then(res => { if (res.data) setDeletionRequests(res.data); })
       .catch(() => { });
   }, []);
 
   const loadSoftDeletedUsers = useCallback(() => {
-    fetch(`${API_BASE_URL}/admin/users/soft-deleted`)
+    adminFetch(`${API_BASE_URL}/admin/users/soft-deleted`)
       .then(res => res.json())
       .then(res => { if (res.data) setSoftDeletedUsers(res.data); })
       .catch(() => { });
@@ -2154,7 +2172,7 @@ export default function EnterpriseSuperAdminDashboard() {
     setDkLoading(true);
     const q = searchQuery !== undefined ? searchQuery : dkSearch;
     const url = `${API_BASE_URL}/admin/dharma-karthas${q ? `?search=${encodeURIComponent(q)}` : ''}`;
-    fetch(url)
+    adminFetch(url)
       .then(res => res.json())
       .then(res => {
         if (res.data && Array.isArray(res.data)) {
@@ -2171,7 +2189,7 @@ export default function EnterpriseSuperAdminDashboard() {
     }
     setActionLoadingId(userId);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/users/${userId}/soft-delete`, { method: 'POST' });
+      const res = await adminFetch(`${API_BASE_URL}/admin/users/${userId}/soft-delete`, { method: 'POST' });
       const json = await res.json();
       if (res.ok) {
         setNotification(json.message || 'User soft-deleted successfully.');
@@ -2195,7 +2213,7 @@ export default function EnterpriseSuperAdminDashboard() {
     }
     setActionLoadingId(userId);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/users/${userId}/restore`, { method: 'POST' });
+      const res = await adminFetch(`${API_BASE_URL}/admin/users/${userId}/restore`, { method: 'POST' });
       const json = await res.json();
       if (res.ok) {
         setNotification(json.message || 'User restored successfully.');
@@ -2219,7 +2237,7 @@ export default function EnterpriseSuperAdminDashboard() {
     }
     setActionLoadingId(userId);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/users/${userId}/dismiss-deletion-request`, { method: 'POST' });
+      const res = await adminFetch(`${API_BASE_URL}/admin/users/${userId}/dismiss-deletion-request`, { method: 'POST' });
       const json = await res.json();
       if (res.ok) {
         setNotification(json.message || 'Deletion request dismissed successfully.');
@@ -2243,7 +2261,7 @@ export default function EnterpriseSuperAdminDashboard() {
     }
     setActionLoadingId(userId);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/users/${userId}/permanent-delete`, { method: 'DELETE' });
+      const res = await adminFetch(`${API_BASE_URL}/admin/users/${userId}/permanent-delete`, { method: 'DELETE' });
       const json = await res.json();
       if (res.ok) {
         setNotification(json.message || 'User permanently purged from database.');
@@ -2262,21 +2280,21 @@ export default function EnterpriseSuperAdminDashboard() {
   };
 
   const loadAuditLogs = useCallback(() => {
-    fetch(`${API_BASE_URL}/admin/audit-logs`)
+    adminFetch(`${API_BASE_URL}/admin/audit-logs`)
       .then(res => res.json())
       .then(res => { if (res.data) setAuditLogs(res.data); })
       .catch(() => { });
   }, []);
 
   const loadTicker = useCallback(() => {
-    fetch(`${API_BASE_URL}/admin/settings/ticker`)
+    adminFetch(`${API_BASE_URL}/admin/settings/ticker`)
       .then(res => res.json())
       .then(data => { if (data.ticker) setTickerText(data.ticker); })
       .catch(() => { });
   }, []);
 
   const loadAppLogo = useCallback(() => {
-    fetch(`${API_BASE_URL}/admin/settings/general`)
+    adminFetch(`${API_BASE_URL}/admin/settings/general`)
       .then(res => res.json())
       .then(res => {
         if (res.data) {
@@ -2312,7 +2330,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (status && status !== 'ALL') url.searchParams.set('status', status);
     if (search) url.searchParams.set('search', search);
 
-    fetch(url.toString())
+    adminFetch(url.toString())
       .then(res => res.json())
       .then(res => {
         if (res.data) {
@@ -2326,7 +2344,7 @@ export default function EnterpriseSuperAdminDashboard() {
 
   const loadTempleTypes = useCallback(() => {
     setLoading(true);
-    fetch(`${API_BASE_URL}/admin/temple-types`)
+    adminFetch(`${API_BASE_URL}/admin/temple-types`)
       .then(res => res.json())
       .then(res => {
         if (res.data && Array.isArray(res.data)) {
@@ -2349,13 +2367,13 @@ export default function EnterpriseSuperAdminDashboard() {
     if (state && state !== 'ALL') url += `&state=${encodeURIComponent(state)}`;
 
     try {
-      let res = await fetch(url);
+      let res = await adminFetch(url);
       if (!res.ok) {
         url = `${API_BASE_URL}/temples?includeInactive=true&lang=${selectedLang}`;
         if (q && q.trim()) url += `&q=${encodeURIComponent(q.trim())}`;
         if (deity && deity !== 'ALL') url += `&deity=${encodeURIComponent(deity)}`;
         if (state && state !== 'ALL') url += `&state=${encodeURIComponent(state)}`;
-        res = await fetch(url);
+        res = await adminFetch(url);
       }
       const data = await res.json();
       if (data && data.success && Array.isArray(data.data)) {
@@ -2525,7 +2543,7 @@ export default function EnterpriseSuperAdminDashboard() {
         : `${API_BASE_URL}/admin/temples`;
       const method = editingTemple ? 'PUT' : 'POST';
 
-      let res = await fetch(url, {
+      let res = await adminFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -2535,7 +2553,7 @@ export default function EnterpriseSuperAdminDashboard() {
         const fallbackUrl = editingTemple
           ? `${API_BASE_URL}/temples/${editingTemple.id}`
           : `${API_BASE_URL}/temples`;
-        res = await fetch(fallbackUrl, {
+        res = await adminFetch(fallbackUrl, {
           method,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -2566,9 +2584,9 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleDeleteTemple = async (idOrSlug: string, name: string) => {
     if (!window.confirm(`Are you sure you want to permanently delete the sacred temple "${name}"?`)) return;
     try {
-      let res = await fetch(`${API_BASE_URL}/admin/temples/${idOrSlug}`, { method: 'DELETE' });
+      let res = await adminFetch(`${API_BASE_URL}/admin/temples/${idOrSlug}`, { method: 'DELETE' });
       if (!res.ok) {
-        res = await fetch(`${API_BASE_URL}/temples/${idOrSlug}`, { method: 'DELETE' });
+        res = await adminFetch(`${API_BASE_URL}/temples/${idOrSlug}`, { method: 'DELETE' });
       }
       const data = await res.json();
       if (data.success) {
@@ -2587,7 +2605,7 @@ export default function EnterpriseSuperAdminDashboard() {
     const newStatus = !temple.isActive;
     setTemplesList(prev => prev.map(t => (t.id === temple.id || t.slug === temple.id) ? { ...t, isActive: newStatus } : t));
     try {
-      await fetch(`${API_BASE_URL}/admin/temples/${temple.id}`, {
+      await adminFetch(`${API_BASE_URL}/admin/temples/${temple.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: newStatus }),
@@ -2728,7 +2746,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleOpenViewCategory = async (id: string) => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/categories/${id}?lang=${selectedLang}`);
+      const res = await adminFetch(`${API_BASE_URL}/categories/${id}?lang=${selectedLang}`);
       const data = await res.json();
       const payload = data.data || data;
       if (payload) {
@@ -2751,14 +2769,14 @@ export default function EnterpriseSuperAdminDashboard() {
     try {
       if (viewDetail.isType) {
         // Devotional Subcategory Type / Sacred Verse
-        const res = await fetch(`${API_BASE_URL}/admin/content/${viewDetail.id}?lang=${langCode}`);
+        const res = await adminFetch(`${API_BASE_URL}/admin/content/${viewDetail.id}?lang=${langCode}`);
         const json = await res.json();
         if (json && json.data) {
           const item = json.data;
           let parentDetails: any = null;
           if (item.categoryId) {
             try {
-              const pRes = await fetch(`${API_BASE_URL}/admin/subcategories/${item.categoryId}?lang=${langCode}`);
+              const pRes = await adminFetch(`${API_BASE_URL}/admin/subcategories/${item.categoryId}?lang=${langCode}`);
               const pJson = await pRes.json();
               if (pJson && pJson.data) parentDetails = pJson.data;
             } catch { }
@@ -2785,14 +2803,14 @@ export default function EnterpriseSuperAdminDashboard() {
         }
       } else if (viewDetail.isSubcategory || viewDetail.parentId) {
         // Devotional Subcategory
-        const res = await fetch(`${API_BASE_URL}/admin/subcategories/${viewDetail.id}?lang=${langCode}`);
+        const res = await adminFetch(`${API_BASE_URL}/admin/subcategories/${viewDetail.id}?lang=${langCode}`);
         const json = await res.json();
         if (json && json.data) {
           setViewDetail(json.data);
         }
       } else {
         // Master Category
-        const res = await fetch(`${API_BASE_URL}/categories/${viewDetail.id}?lang=${langCode}`);
+        const res = await adminFetch(`${API_BASE_URL}/categories/${viewDetail.id}?lang=${langCode}`);
         const json = await res.json();
         const data = json.data || json;
         if (data) {
@@ -2814,7 +2832,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!editingSubId) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/subcategories/${editingSubId}?lang=${langCode}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/subcategories/${editingSubId}?lang=${langCode}`);
       const json = await res.json();
       if (json && json.data) {
         const data = json.data;
@@ -2845,7 +2863,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!editingTypeId) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/content/${editingTypeId}?lang=${langCode}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/content/${editingTypeId}?lang=${langCode}`);
       const json = await res.json();
       if (json && json.data) {
         const data = json.data;
@@ -2877,7 +2895,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!editingId) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/categories/${editingId}?lang=${langCode}`);
+      const res = await adminFetch(`${API_BASE_URL}/categories/${editingId}?lang=${langCode}`);
       const json = await res.json();
       const data = json.data || json;
       if (data) {
@@ -2902,7 +2920,7 @@ export default function EnterpriseSuperAdminDashboard() {
     setActiveViewTypeTab('all');
     try {
       // 1. First fetch dynamically from DB via subcategories detail API
-      const res = await fetch(`${API_BASE_URL}/admin/subcategories/${id}?lang=${selectedLang}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/subcategories/${id}?lang=${selectedLang}`);
       const json = await res.json();
       if (json && json.data) {
         setViewDetail(json.data);
@@ -2911,7 +2929,7 @@ export default function EnterpriseSuperAdminDashboard() {
         return;
       }
       // 2. Secondary fallback
-      const resCat = await fetch(`${API_BASE_URL}/categories/${id}?lang=${selectedLang}`);
+      const resCat = await adminFetch(`${API_BASE_URL}/categories/${id}?lang=${selectedLang}`);
       const dataCat = await resCat.json();
       const payloadCat = dataCat.data || dataCat;
       if (payloadCat) {
@@ -2930,7 +2948,7 @@ export default function EnterpriseSuperAdminDashboard() {
     setLoading(true);
     setActiveViewTypeTab('all');
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/content/${id}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/content/${id}`);
       const json = await res.json();
       if (json && json.data) {
         const item = json.data;
@@ -2939,7 +2957,7 @@ export default function EnterpriseSuperAdminDashboard() {
         let parentDetails: any = null;
         if (item.categoryId) {
           try {
-            const parentRes = await fetch(`${API_BASE_URL}/admin/subcategories/${item.categoryId}?lang=${selectedLang}`);
+            const parentRes = await adminFetch(`${API_BASE_URL}/admin/subcategories/${item.categoryId}?lang=${selectedLang}`);
             const parentJson = await parentRes.json();
             if (parentJson && parentJson.data) {
               parentDetails = parentJson.data;
@@ -2998,14 +3016,14 @@ export default function EnterpriseSuperAdminDashboard() {
 
     try {
       if (editingId) {
-        await fetch(`${API_BASE_URL}/admin/categories/${editingId}`, {
+        await adminFetch(`${API_BASE_URL}/admin/categories/${editingId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         setNotification(`Category "${formTitle}" updated successfully.`);
       } else {
-        await fetch(`${API_BASE_URL}/admin/categories`, {
+        await adminFetch(`${API_BASE_URL}/admin/categories`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -3025,7 +3043,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleDeleteCategory = async (id: string, title: string) => {
     if (confirm(`Archive / Delete "${title}" (#${id})?\n\nThis will safely deactivate the category in MySQL without destroying sacred verses or offline audio.`)) {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/categories/${id}`, { method: 'DELETE' });
+        const res = await adminFetch(`${API_BASE_URL}/admin/categories/${id}`, { method: 'DELETE' });
         const json = await res.json();
         if (!res.ok) {
           alert(`PROTECTED ACTION BLOCKED:\n\n${json.message}`);
@@ -3057,8 +3075,8 @@ export default function EnterpriseSuperAdminDashboard() {
     // Dynamically fetch latest Parent Categories & Gods / Goddesses directly from DB via API
     try {
       const [parentsRes, deitiesRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/admin/categories/parents?lang=${selectedLang}`).then(r => r.json()).catch(() => null),
-        fetch(`${API_BASE_URL}/admin/deities?lang=${selectedLang}`).then(r => r.json()).catch(() => null)
+        adminFetch(`${API_BASE_URL}/admin/categories/parents?lang=${selectedLang}`).then(r => r.json()).catch(() => null),
+        adminFetch(`${API_BASE_URL}/admin/deities?lang=${selectedLang}`).then(r => r.json()).catch(() => null)
       ]);
 
       if (parentsRes) {
@@ -3113,7 +3131,7 @@ export default function EnterpriseSuperAdminDashboard() {
     loadDeities(selectedLang);
 
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/subcategories/${item.id}?lang=${selectedLang}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/subcategories/${item.id}?lang=${selectedLang}`);
       const json = await res.json();
       if (json && json.data) {
         const d = json.data;
@@ -3166,7 +3184,7 @@ export default function EnterpriseSuperAdminDashboard() {
           status: subFormStatus,
           isActive: subFormStatus === 'active'
         };
-        const res = await fetch(`${API_BASE_URL}/admin/categories`, {
+        const res = await adminFetch(`${API_BASE_URL}/admin/categories`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -3200,7 +3218,7 @@ export default function EnterpriseSuperAdminDashboard() {
       }
       if (targetId) {
         try {
-          const r = await fetch(`${API_BASE_URL}/admin/subcategories/${targetId}?lang=${lang || selectedLang}`);
+          const r = await adminFetch(`${API_BASE_URL}/admin/subcategories/${targetId}?lang=${lang || selectedLang}`);
           const d = await r.json();
           if (d && d.data) setViewDetail(d.data);
         } catch (_) { }
@@ -3235,7 +3253,7 @@ export default function EnterpriseSuperAdminDashboard() {
       const base64Data = event.target?.result as string;
       if (!base64Data) return;
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/subcategories/${subId}/image`, {
+        const res = await adminFetch(`${API_BASE_URL}/admin/subcategories/${subId}/image`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image: base64Data })
@@ -3266,7 +3284,7 @@ export default function EnterpriseSuperAdminDashboard() {
       const base64Data = event.target?.result as string;
       if (!base64Data) return;
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/category-services/${serviceId}/image`, {
+        const res = await adminFetch(`${API_BASE_URL}/admin/category-services/${serviceId}/image`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image: base64Data })
@@ -3311,14 +3329,14 @@ export default function EnterpriseSuperAdminDashboard() {
 
     try {
       if (editingSubId) {
-        await fetch(`${API_BASE_URL}/admin/categories/${editingSubId}`, {
+        await adminFetch(`${API_BASE_URL}/admin/categories/${editingSubId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         setNotification(`Subcategory "${subFormTitle}" updated successfully.`);
       } else {
-        await fetch(`${API_BASE_URL}/admin/categories`, {
+        await adminFetch(`${API_BASE_URL}/admin/categories`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -3338,7 +3356,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleDeleteSubcategory = async (id: string, title: string) => {
     if (confirm(`Archive subcategory "${title}" (#${id})?`)) {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/categories/${id}`, { method: 'DELETE' });
+        const res = await adminFetch(`${API_BASE_URL}/admin/categories/${id}`, { method: 'DELETE' });
         const json = await res.json();
         if (!res.ok) {
           alert(`ACTION BLOCKED: ${json.message}`);
@@ -3358,7 +3376,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!confirm(`Are you sure you want to delete ${selectedCategoryIds.length} selected categories?`)) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/categories/batch-delete`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/categories/batch-delete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: selectedCategoryIds })
@@ -3383,7 +3401,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!confirm(`Are you sure you want to delete ${selectedSubcategoryIds.length} selected subcategories?`)) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/categories/batch-delete`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/categories/batch-delete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: selectedSubcategoryIds })
@@ -3408,7 +3426,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!confirm(`Are you sure you want to delete ${selectedTypeIds.length} selected subcategory types?`)) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/content/batch-delete`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/content/batch-delete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: selectedTypeIds })
@@ -3488,7 +3506,7 @@ export default function EnterpriseSuperAdminDashboard() {
 
     // Dynamically fetch translation for currently active language directly from DB
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/content/${item.id}?lang=${selectedLang}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/content/${item.id}?lang=${selectedLang}`);
       const json = await res.json();
       if (json && json.data) {
         const d = json.data;
@@ -3506,7 +3524,7 @@ export default function EnterpriseSuperAdminDashboard() {
 
     if (item.categoryId) {
       try {
-        const resSub = await fetch(`${API_BASE_URL}/admin/subcategories/${item.categoryId}?lang=${selectedLang}`);
+        const resSub = await adminFetch(`${API_BASE_URL}/admin/subcategories/${item.categoryId}?lang=${selectedLang}`);
         const jsonSub = await resSub.json();
         if (jsonSub && jsonSub.data) {
           setViewDetail(jsonSub.data);
@@ -3542,14 +3560,14 @@ export default function EnterpriseSuperAdminDashboard() {
     setLoading(true);
     try {
       if (editingTypeId) {
-        await fetch(`${API_BASE_URL}/admin/content/${editingTypeId}`, {
+        await adminFetch(`${API_BASE_URL}/admin/content/${editingTypeId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         showToast('Type Updated', `"${typeFormTitle}" updated successfully.`);
       } else {
-        await fetch(`${API_BASE_URL}/admin/content`, {
+        await adminFetch(`${API_BASE_URL}/admin/content`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -3583,7 +3601,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!confirm(`Delete subcategory type "${title}" (#${id})?`)) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/content/${id}`, { method: 'DELETE' });
+      const res = await adminFetch(`${API_BASE_URL}/admin/content/${id}`, { method: 'DELETE' });
       if (res.ok) {
         showToast('Type Deleted', `"${title}" was removed.`);
 
@@ -3701,7 +3719,7 @@ export default function EnterpriseSuperAdminDashboard() {
 
       // 2. Query backend translation API
       const targetLang = rawCode || 'te';
-      const res = await fetch(`${API_BASE_URL}/admin/translate`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/translate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -3717,7 +3735,7 @@ export default function EnterpriseSuperAdminDashboard() {
         setNotification(`Auto-translated native script to "${nativeResult}".`);
       } else {
         // Fallback: translate using Google endpoint
-        const fallbackRes = await fetch(
+        const fallbackRes = await adminFetch(
           `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(rawName || rawCode)}`
         ).then(r => r.json()).catch(() => null);
 
@@ -3732,7 +3750,7 @@ export default function EnterpriseSuperAdminDashboard() {
     } catch {
       try {
         const targetLang = rawCode || 'te';
-        const fallbackRes = await fetch(
+        const fallbackRes = await adminFetch(
           `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(rawName || rawCode)}`
         ).then(r => r.json()).catch(() => null);
 
@@ -3759,7 +3777,7 @@ export default function EnterpriseSuperAdminDashboard() {
 
     try {
       if (editingLangId) {
-        await fetch(`${API_BASE_URL}/admin/languages/${editingLangId}`, {
+        await adminFetch(`${API_BASE_URL}/admin/languages/${editingLangId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -3770,7 +3788,7 @@ export default function EnterpriseSuperAdminDashboard() {
         });
         setNotification(`Language "${langName}" updated successfully.`);
       } else {
-        const res = await fetch(`${API_BASE_URL}/admin/languages`, {
+        const res = await adminFetch(`${API_BASE_URL}/admin/languages`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -3797,7 +3815,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleDeleteLanguage = async (id: number, name: string) => {
     if (confirm(`Delete language "${name}" (#${id}) from database?`)) {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/languages/${id}`, { method: 'DELETE' });
+        const res = await adminFetch(`${API_BASE_URL}/admin/languages/${id}`, { method: 'DELETE' });
         const json = await res.json();
         if (!res.ok) {
           alert(`PROTECTED ACTION BLOCKED:\n\n${json.message}`);
@@ -3847,7 +3865,7 @@ export default function EnterpriseSuperAdminDashboard() {
     const targetId = service.id || service.serviceId;
     if (targetId) {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/category-services/${targetId}`);
+        const res = await adminFetch(`${API_BASE_URL}/admin/category-services/${targetId}`);
         if (res.ok) {
           const json = await res.json();
           if (json?.data) {
@@ -3892,7 +3910,7 @@ export default function EnterpriseSuperAdminDashboard() {
         : `${API_BASE_URL}/admin/category-services`;
       const method = isExisting ? 'PUT' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await adminFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editingCategoryService),
@@ -3921,7 +3939,7 @@ export default function EnterpriseSuperAdminDashboard() {
     if (!window.confirm(`Are you sure you want to permanently delete devotional service "${service.title}"?`)) return;
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/admin/category-services/${id}`, { method: 'DELETE' });
+      const res = await adminFetch(`${API_BASE_URL}/admin/category-services/${id}`, { method: 'DELETE' });
       if (res.ok) {
         setNotification(`Devotional service "${service.title}" deleted successfully.`);
         setTimeout(() => setNotification(null), 3500);
@@ -3970,7 +3988,7 @@ export default function EnterpriseSuperAdminDashboard() {
     }
     try {
       if (editingContentId) {
-        await fetch(`${API_BASE_URL}/admin/content/${editingContentId}`, {
+        await adminFetch(`${API_BASE_URL}/admin/content/${editingContentId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -3983,7 +4001,7 @@ export default function EnterpriseSuperAdminDashboard() {
         });
         setNotification(`Content "${contentTitle}" updated successfully.`);
       } else {
-        await fetch(`${API_BASE_URL}/admin/content`, {
+        await adminFetch(`${API_BASE_URL}/admin/content`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -4006,7 +4024,7 @@ export default function EnterpriseSuperAdminDashboard() {
 
   const handleDeleteContent = async (id: number, title: string) => {
     if (confirm(`Delete "${title}" (#${id})?`)) {
-      await fetch(`${API_BASE_URL}/admin/content/${id}`, { method: 'DELETE' });
+      await adminFetch(`${API_BASE_URL}/admin/content/${id}`, { method: 'DELETE' });
       setNotification(`Content "${title}" deleted successfully.`);
       loadDevotionalContent();
     }
@@ -4054,7 +4072,7 @@ export default function EnterpriseSuperAdminDashboard() {
     setIsViewFestivalModalOpen(true);
     if (festival.id) {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/panchangam/festivals/${festival.id}`);
+        const res = await adminFetch(`${API_BASE_URL}/admin/panchangam/festivals/${festival.id}`);
         if (res.ok) {
           const json = await res.json();
           if (json?.data) setSelectedViewFestival(json.data);
@@ -4091,7 +4109,7 @@ export default function EnterpriseSuperAdminDashboard() {
         lang: selectedLang
       };
 
-      const res = await fetch(url, {
+      const res = await adminFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -4122,7 +4140,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleDeleteFestival = async (id: number, name?: string) => {
     if (window.confirm(`Are you sure you want to delete festival "${name || '#' + id}"?`)) {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/panchangam/festivals/${id}`, { method: 'DELETE' });
+        const res = await adminFetch(`${API_BASE_URL}/admin/panchangam/festivals/${id}`, { method: 'DELETE' });
         if (res.ok) {
           setNotification(`Festival deleted successfully.`);
           setTimeout(() => setNotification(null), 3500);
@@ -4162,7 +4180,7 @@ export default function EnterpriseSuperAdminDashboard() {
         social_whatsapp_url: socialWhatsappUrl
       };
 
-      const res = await fetch(`${API_BASE_URL}/admin/settings/general`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/settings/general`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -4186,7 +4204,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleUpdateTicketStatus = async (ticketId: number, status: string, priority?: string) => {
     setIsUpdatingTicket(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/tickets/${ticketId}`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/tickets/${ticketId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -4215,7 +4233,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleDeleteTicket = async (ticketId: number) => {
     if (!window.confirm(`Permanently remove ticket #${ticketId}?`)) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/tickets/${ticketId}`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/tickets/${ticketId}`, {
         method: 'DELETE'
       });
       if (res.ok) {
@@ -4255,7 +4273,7 @@ export default function EnterpriseSuperAdminDashboard() {
     try {
       if (editingTempleType) {
         // Update
-        const res = await fetch(`${API_BASE_URL}/admin/temple-types/${editingTempleType.id}`, {
+        const res = await adminFetch(`${API_BASE_URL}/admin/temple-types/${editingTempleType.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: templeTypeForm.name, description: templeTypeForm.description })
@@ -4270,7 +4288,7 @@ export default function EnterpriseSuperAdminDashboard() {
         }
       } else {
         // Create
-        const res = await fetch(`${API_BASE_URL}/admin/temple-types`, {
+        const res = await adminFetch(`${API_BASE_URL}/admin/temple-types`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: templeTypeForm.id, name: templeTypeForm.name, description: templeTypeForm.description })
@@ -4294,7 +4312,7 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleDeleteTempleType = async (id: string, name: string) => {
     if (!window.confirm(`Are you sure you want to permanently delete temple type "${name}"?`)) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/temple-types/${id}`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/temple-types/${id}`, {
         method: 'DELETE'
       });
       const data = await res.json();
@@ -4318,7 +4336,7 @@ export default function EnterpriseSuperAdminDashboard() {
     }
     setIsUpdatingLogo(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/settings/logo`, {
+      const res = await adminFetch(`${API_BASE_URL}/admin/settings/logo`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ logoUrl: targetUrl })
@@ -4365,7 +4383,7 @@ export default function EnterpriseSuperAdminDashboard() {
   // TICKER ACTION
   const handleSaveTicker = async () => {
     try {
-      await fetch(`${API_BASE_URL}/admin/settings/ticker`, {
+      await adminFetch(`${API_BASE_URL}/admin/settings/ticker`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ticker: tickerText })
@@ -4652,8 +4670,7 @@ export default function EnterpriseSuperAdminDashboard() {
         {/* Bottom Devotional Footer */}
         <footer className="w-full max-w-5xl py-3 text-center text-[11px] text-gray-400 z-10 flex flex-col sm:flex-row items-center justify-center gap-2 border-t border-[#16422F]/40 mt-4">
           <p className="text-gray-400 font-medium">
-            Â© 2026 Saranam Ayyappa Devotional Trust. All Rights Reserved.
-            Ã‚Â© 2026 Saranam Ayyappa Devotional Trust. All Rights Reserved.
+            © 2026 Saranam Ayyappa Devotional Trust. All Rights Reserved.
           </p>
         </footer>
       </div>
@@ -4871,6 +4888,36 @@ export default function EnterpriseSuperAdminDashboard() {
       isActive: activeTab === 'tickets',
     },
     {
+      key: 'pooja_bookings',
+      label: adminT((selectedLang as AdminLang) || 'en', 'navPoojaBookings'),
+      icon: Calendar,
+      onClick: () => {
+        setActiveTab('pooja_bookings');
+        setExpandedSection(null);
+      },
+      isActive: activeTab === 'pooja_bookings',
+    },
+    {
+      key: 'payments_kyc_m5',
+      label: adminT((selectedLang as AdminLang) || 'en', 'navPaymentsKyc'),
+      icon: ShieldCheck,
+      onClick: () => {
+        setActiveTab('payments_kyc_m5');
+        setExpandedSection(null);
+      },
+      isActive: activeTab === 'payments_kyc_m5',
+    },
+    {
+      key: 'operations_m6',
+      label: adminT((selectedLang as AdminLang) || 'en', 'navOperations'),
+      icon: Layers,
+      onClick: () => {
+        setActiveTab('operations_m6');
+        setExpandedSection(null);
+      },
+      isActive: activeTab === 'operations_m6',
+    },
+    {
       key: 'settings',
       label: 'Settings',
       icon: Settings,
@@ -4919,6 +4966,9 @@ export default function EnterpriseSuperAdminDashboard() {
     if (activeTab === 'temple_types') return `Temple Types & Sanctum Categories (${templeTypes.length} Types)`;
     if (activeTab === 'latest_updates') return 'Latest Updates & Flash Broadcasts';
     if (activeTab === 'tickets') return `Devotee Support & Inquiries Helpdesk (${ticketStats.total} Tickets)`;
+    if (activeTab === 'pooja_bookings') return adminT((selectedLang as AdminLang) || 'en', 'poojaTitle');
+    if (activeTab === 'payments_kyc_m5') return adminT((selectedLang as AdminLang) || 'en', 'paymentsTab');
+    if (activeTab === 'operations_m6') return adminT((selectedLang as AdminLang) || 'en', 'opsTitle');
     if (activeTab === 'settings') return 'Settings â€” Branding, Colors, Logo & Identity';
     if (activeTab === 'settings') return 'Settings Ã¢â‚¬â€ Branding, Colors, Logo & Identity';
     if (activeTab === 'audit') return 'Security Audit Trail';
@@ -10012,6 +10062,13 @@ export default function EnterpriseSuperAdminDashboard() {
 
               {/* View 2A: Dedicated Dynamic Dharma Karthas Records View */}
               {userSubTab === 'all' && selectedUserSubtitle === 'dharma_karthas' && (
+                <div className="space-y-6">
+                <div className="mb-6">
+                  <DharmaKarthaManager
+                    apiBaseUrl={API_BASE_URL}
+                    onNotification={(msg) => setNotification(msg)}
+                  />
+                </div>
                 <div className="bg-[#1E1E1E] rounded-xl border border-[#2C2C2C] overflow-hidden">
                   <div className="p-5 border-b border-[#2C2C2C] flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
@@ -10220,6 +10277,7 @@ export default function EnterpriseSuperAdminDashboard() {
                       </table>
                     )}
                   </div>
+                </div>
                 </div>
               )}
 
@@ -11434,6 +11492,21 @@ export default function EnterpriseSuperAdminDashboard() {
               adminName={adminProfile?.fullName || 'Master Admin'}
               onNotify={(msg) => setNotification(msg)}
             />
+          )}
+
+          {/* TAB: POOJA SERVICES & ADVANCE BOOKINGS (M4) */}
+          {activeTab === 'pooja_bookings' && (
+            <PoojaBookingsManager apiBaseUrl={API_BASE_URL} lang={(selectedLang as AdminLang) || 'en'} />
+          )}
+
+          {/* TAB: TEMPLE PAYMENTS, KYC & RECONCILIATION (M5) */}
+          {activeTab === 'payments_kyc_m5' && (
+            <M5PaymentsAndKycManager apiBaseUrl={API_BASE_URL} lang={(selectedLang as AdminLang) || 'en'} />
+          )}
+
+          {/* TAB: TEMPLE OPERATIONS, PRODUCTS, QR & ANALYTICS (M6) */}
+          {activeTab === 'operations_m6' && (
+            <M6TempleOperationsManager apiBaseUrl={API_BASE_URL} lang={(selectedLang as AdminLang) || 'en'} />
           )}
 
           {/* TAB: TICKETS MANAGEMENT */}

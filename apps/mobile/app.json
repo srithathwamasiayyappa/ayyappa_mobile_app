@@ -20,8 +20,8 @@
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSCameraUsageDescription": "Saranam Ayyappa needs access to your camera so you can capture a profile photo.",
-        "NSPhotoLibraryUsageDescription": "Saranam Ayyappa needs access to your photo library so you can choose a profile photo.",
+        "NSCameraUsageDescription": "Saranam Ayyappa needs access to your camera to scan temple QR booking passes and capture verification photos.",
+        "NSPhotoLibraryUsageDescription": "Saranam Ayyappa needs access to your photo library so you can choose verification documents and payment screenshots.",
         "NSLocationWhenInUseUsageDescription": "Saranam Ayyappa uses your location to show nearby temples and accurate local Panchangam timings."
       }
     },
@@ -42,7 +42,8 @@
         "INTERNET",
         "ACCESS_NETWORK_STATE",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "CAMERA"
       ]
     },
     "owner": "saranamayyappa",
@@ -58,6 +59,13 @@
       ],
       "./plugins/withPodDeploymentTarget",
       "expo-apple-authentication",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Saranam Ayyappa to access your camera to scan temple booking QR passes and capture documents."
+        }
+      ],
+      "expo-document-picker",
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
       "@react-native-google-signin/google-signin"

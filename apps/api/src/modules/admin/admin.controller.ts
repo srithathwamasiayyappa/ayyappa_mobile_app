@@ -19,6 +19,14 @@ import { PrismaService } from '../../database/prisma.service';
 import { TranslationService } from './translation.service';
 import { TemplesService } from '../temples/temples.service';
 import { DharmaKarthaService } from '../dharma-kartha/dharma-kartha.service';
+import { TokenService } from '../../common/security/token.service';
+import {
+  AdminOnly,
+  Public,
+  CurrentAdmin,
+  AuthenticatedAdmin,
+} from '../../common/security/decorators';
+import { Throttle } from '@nestjs/throttler';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
@@ -87,6 +95,7 @@ function resolveCategoryCardArtwork(slug: string = '', title: string = '', paren
 }
 export const activeAdminSessions = new Map<string, ActiveSession>();
 
+@AdminOnly()
 @Controller('admin')
 export class AdminController {
   constructor(
@@ -94,6 +103,7 @@ export class AdminController {
     private readonly translationService: TranslationService,
     private readonly templesService: TemplesService,
     private readonly dkService: DharmaKarthaService,
+    private readonly tokenService: TokenService,
   ) {}
 
   // Dharma Kartha Temple Management Endpoints
@@ -122,7 +132,9 @@ export class AdminController {
     return this.dkService.reviewTempleAsAdmin(parseInt(id, 10), body, adminEmail);
   }
 
-  // 1. Admin Authentication & Session Security (Bcrypt Salt 12 + Sliding-Window Rate Limiter)
+  // 1. Admin Authentication & Session Security (Bcrypt + Sliding-Window Rate Limiter + JWT + AdminSession)
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post('auth/login')
   async login(@Body() body: { email?: string; password?: string }, @Req() req: Request) {
     if (!body.email || !body.password) {
@@ -144,36 +156,15 @@ export class AdminController {
           );
         }
       } else {
-        // Window expired, reset counter
         loginAttempts.delete(rateLimitKey);
       }
     }
 
-    let admin: any = null;
-    try {
-      admin = await this.prisma.adminUser.findUnique({
-        where: { email: body.email.toLowerCase().trim() }
-      });
-    } catch (dbErr: any) {
-      console.warn('[AdminAuth] MariaDB unavailable, checking fallback dev superadmin:', dbErr?.message || dbErr);
-    }
-
-    // Dev Fallback for local development if database is not active
-    if (!admin && body.email.toLowerCase().trim() === 'admin@ayyappa.org') {
-      const crypto = require('crypto');
-      const sha = crypto.createHash('sha256').update('SwamiyeSaranamAyyappa@2026').digest('hex');
-      admin = {
-        id: 'admin_master_001',
-        email: 'admin@ayyappa.org',
-        fullName: 'Swamiye Saranam Ayyappa Master Admin',
-        role: 'SUPER_ADMIN',
-        isActive: true,
-        passwordHash: sha
-      };
-    }
+    const admin = await this.prisma.adminUser.findUnique({
+      where: { email: body.email.toLowerCase().trim() },
+    });
 
     if (!admin || !admin.isActive) {
-      // Record failed attempt
       const current = loginAttempts.get(rateLimitKey) || { count: 0, firstAttempt: now };
       current.count += 1;
       loginAttempts.set(rateLimitKey, current);
@@ -185,19 +176,14 @@ export class AdminController {
     if (admin.passwordHash.startsWith('$2')) {
       isValid = await bcrypt.compare(body.password, admin.passwordHash);
     } else {
-      const crypto = require('crypto');
       const sha = crypto.createHash('sha256').update(body.password).digest('hex');
       if (admin.passwordHash === sha) {
         isValid = true;
-        try {
-          const newSaltHash = await bcrypt.hash(body.password, 12);
-          await this.prisma.adminUser.update({
-            where: { id: admin.id },
-            data: { passwordHash: newSaltHash }
-          });
-        } catch {
-          // ignore if DB in fallback mode
-        }
+        const newSaltHash = await bcrypt.hash(body.password, 12);
+        await this.prisma.adminUser.update({
+          where: { id: admin.id },
+          data: { passwordHash: newSaltHash },
+        });
       }
     }
 
@@ -209,133 +195,108 @@ export class AdminController {
       throw new UnauthorizedException('Invalid administrative credentials');
     }
 
-    // Login successful: reset rate limiter for this key
     loginAttempts.delete(rateLimitKey);
 
-    try {
-      await this.prisma.adminUser.update({
-        where: { id: admin.id },
-        data: { lastLoginAt: new Date() }
-      });
+    await this.prisma.adminUser.update({
+      where: { id: admin.id },
+      data: { lastLoginAt: new Date() },
+    });
 
+    try {
       await this.prisma.adminAuditLog.create({
         data: {
           adminId: admin.id,
           action: 'ADMIN_LOGIN_SUCCESS',
           targetType: 'AdminSession',
-          detailsJson: JSON.stringify({ email: admin.email, role: admin.role, ip: clientIp })
-        }
+          detailsJson: JSON.stringify({ email: admin.email, role: admin.role, ip: clientIp }),
+        },
       });
-    } catch (auditErr: any) {
-      console.warn('[AdminAuth] DB audit log skipped in dev mode:', auditErr?.message || auditErr);
-    }
+    } catch {}
 
-    // Issue cryptographically secure 256-bit server-tracked session token (24-hour expiration)
-    const sessionToken = `sec_admin_${crypto.randomBytes(32).toString('hex')}`;
-    const SESSION_TTL = 24 * 60 * 60 * 1000;
-    activeAdminSessions.set(sessionToken, {
-      adminId: admin.id,
-      email: admin.email,
-      role: admin.role,
-      createdAt: now,
-      expiresAt: now + SESSION_TTL
-    });
+    const session = await this.tokenService.issueAdminSession(admin.id, admin.role);
 
     return {
       success: true,
-      token: sessionToken,
+      token: session.accessToken,
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      expiresIn: session.expiresIn,
       admin: {
         id: admin.id,
         email: admin.email,
         fullName: admin.fullName,
-        role: admin.role
-      }
+        role: admin.role,
+      },
+    };
+  }
+
+  @Public()
+  @Post('auth/refresh')
+  async refreshAdminSession(@Body() body: { refreshToken?: string }) {
+    if (!body?.refreshToken) {
+      throw new BadRequestException('Refresh token is required.');
+    }
+    const session = await this.tokenService.rotateAdminRefreshToken(body.refreshToken);
+    return {
+      success: true,
+      token: session.accessToken,
+      ...session,
     };
   }
 
   // 1b. Backend-Enforced Session Revocation (Logout)
   @Post('auth/logout')
-  async logout(@Body() body: { token?: string }, @Req() req: Request) {
-    const authHeader = req.headers['authorization'];
-    const token = body?.token || (authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null);
-    
-    if (token && activeAdminSessions.has(token)) {
-      const session = activeAdminSessions.get(token);
-      activeAdminSessions.delete(token);
-
-      if (session) {
-        await this.prisma.adminAuditLog.create({
-          data: {
-            adminId: session.adminId,
-            action: 'ADMIN_SESSION_REVOKED_LOGOUT',
-            targetType: 'AdminSession',
-            detailsJson: JSON.stringify({ email: session.email, revokedAt: new Date().toISOString() })
-          }
-        });
-      }
-      return { success: true, message: 'Server session revoked and invalidated successfully' };
+  async logout(@CurrentAdmin() admin: AuthenticatedAdmin) {
+    if (admin?.sid) {
+      await this.tokenService.revokeAdminSession(admin.sid);
     }
-
-    return { success: true, message: 'Session not found or already invalidated' };
+    try {
+      await this.prisma.adminAuditLog.create({
+        data: {
+          adminId: admin.id,
+          action: 'ADMIN_SESSION_REVOKED_LOGOUT',
+          targetType: 'AdminSession',
+          detailsJson: JSON.stringify({ email: admin.email, revokedAt: new Date().toISOString() }),
+        },
+      });
+    } catch {}
+    return { success: true, message: 'Server session revoked and invalidated successfully' };
   }
 
   // 1c. Server-Side Session Verification
   @Post('auth/verify-session')
-  async verifySession(@Body() body: { token?: string }, @Req() req: Request) {
-    const authHeader = req.headers['authorization'];
-    const token = body?.token || (authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null);
-
-    if (!token || !activeAdminSessions.has(token)) {
-      throw new UnauthorizedException('Session is invalid or has been revoked on server');
-    }
-
-    const session = activeAdminSessions.get(token)!;
-    if (Date.now() > session.expiresAt) {
-      activeAdminSessions.delete(token);
-      throw new UnauthorizedException('Session has expired. Please log in again.');
-    }
-
+  async verifySession(@CurrentAdmin() admin: AuthenticatedAdmin) {
     return {
       valid: true,
       admin: {
-        id: session.adminId,
-        email: session.email,
-        role: session.role
-      }
+        id: admin.id,
+        email: admin.email,
+        role: admin.role,
+      },
     };
   }
 
   // 2. Dynamic Admin Profile
   @Get('profile')
-  async getProfile(@Query('email') email: string = 'admin@ayyappa.org') {
+  async getProfile(@CurrentAdmin() admin: AuthenticatedAdmin) {
     try {
-      const cleanEmail = (email || 'admin@ayyappa.org').toLowerCase().trim();
-      const admin = await this.prisma.adminUser.findUnique({
-        where: { email: cleanEmail }
+      const dbAdmin = await this.prisma.adminUser.findUnique({
+        where: { id: admin.id },
       });
-      if (admin) {
+      if (dbAdmin) {
         return {
-          id: admin.id,
-          email: admin.email,
-          fullName: admin.fullName,
-          role: admin.role,
-          isActive: admin.isActive,
-          lastLoginAt: admin.lastLoginAt,
-          createdAt: admin.createdAt
+          id: dbAdmin.id,
+          email: dbAdmin.email,
+          fullName: dbAdmin.fullName,
+          role: dbAdmin.role,
         };
       }
-    } catch (err: any) {
-      console.warn('[AdminProfile] Database offline or error:', err?.message || err);
-    }
-
+    } catch {}
     return {
-      id: 1,
-      email: email || 'admin@ayyappa.org',
-      fullName: 'Swamiye Saranam Ayyappa Administrator',
-      role: 'SUPER_ADMIN',
-      isActive: true,
-      lastLoginAt: new Date(),
-      createdAt: new Date(),
+      id: admin.id,
+      email: admin.email,
+      fullName: 'Administrator',
+      role: admin.role,
     };
   }
 
@@ -2873,6 +2834,60 @@ export class AdminController {
   }
 
   // 11d. Dharma Kartha Records with full Temple details (Events, Festivals, Contact, Timings & Aarthi, Gallery, Speciality, About)
+  @Post('dharma-karthas/:id/review')
+  async reviewDharmaKarthaAccount(
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('id') id: string,
+    @Body() body: { status: 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'PENDING'; notes?: string },
+  ) {
+    const userId = parseInt(id, 10);
+    if (!userId || isNaN(userId)) {
+      throw new BadRequestException('Valid Dharma Kartha user ID is required.');
+    }
+    const allowedStatuses = new Set(['APPROVED', 'REJECTED', 'SUSPENDED', 'PENDING']);
+    const nextStatus = (body?.status || '').toUpperCase();
+    if (!allowedStatuses.has(nextStatus)) {
+      throw new BadRequestException('Invalid status. Must be APPROVED, REJECTED, SUSPENDED, or PENDING.');
+    }
+
+    const updated = await this.prisma.appUser.update({
+      where: { id: userId },
+      data: {
+        dharmaKarthaStatus: nextStatus,
+      },
+      select: {
+        id: true,
+        fullName: true,
+        phoneNumber: true,
+        email: true,
+        dharmaKarthaStatus: true,
+      },
+    });
+
+    try {
+      await this.prisma.adminAuditLog.create({
+        data: {
+          adminId: admin.id,
+          action: `DHARMA_KARTHA_${nextStatus}`,
+          targetType: 'APP_USER',
+          targetId: String(userId),
+          detailsJson: JSON.stringify({
+            reviewedBy: admin.email,
+            status: nextStatus,
+            notes: body?.notes || '',
+            reviewedAt: new Date().toISOString(),
+          }),
+        },
+      });
+    } catch {}
+
+    return {
+      success: true,
+      message: `Dharma Kartha status updated to ${nextStatus}.`,
+      data: updated,
+    };
+  }
+
   @Get('dharma-karthas')
   async getDharmaKarthas(
     @Query('search') search?: string,
@@ -3526,6 +3541,179 @@ export class AdminController {
       data,
       total: data.length,
     };
+  }
+
+  @Get('temples/discovery-audit')
+  async getTemplesDiscoveryAudit(
+    @Query('city') city?: string,
+    @Query('district') district?: string,
+    @Query('state') state?: string,
+    @Query('deity') deity?: string,
+    @Query('status') status?: string,
+    @Query('missingCoordinates') missingCoordinates?: string,
+    @Query('invalidCoordinates') invalidCoordinates?: string,
+    @Query('featuredOnly') featuredOnly?: string,
+    @Query('q') q?: string,
+  ) {
+    const where: any = {};
+    if (city) where.city = { contains: city.trim() };
+    if (district) where.district = { contains: district.trim() };
+    if (state) where.state = { contains: state.trim() };
+    if (deity) where.primaryDeity = { contains: deity.trim() };
+    if (status && status !== 'ALL') where.status = status;
+    if (featuredOnly === 'true') where.isFeatured = true;
+    if (q && q.trim()) {
+      where.OR = [
+        { name: { contains: q.trim() } },
+        { city: { contains: q.trim() } },
+        { primaryDeity: { contains: q.trim() } },
+      ];
+    }
+
+    const temples = await this.prisma.temple.findMany({
+      where,
+      include: {
+        _count: {
+          select: { timings: true, gallery: true, announcements: true, faqs: true, verificationDocs: true },
+        },
+      },
+      orderBy: [{ isFeatured: 'desc' }, { id: 'desc' }],
+      take: 200,
+    });
+
+    const enriched = temples
+      .map((t) => {
+        const lat = t.latitude !== null && t.latitude !== undefined ? Number(t.latitude) : null;
+        const lng = t.longitude !== null && t.longitude !== undefined ? Number(t.longitude) : null;
+        const hasMissingCoords = lat === null || lng === null;
+        const hasInvalidCoords =
+          !hasMissingCoords && (isNaN(lat!) || isNaN(lng!) || lat! < -90 || lat! > 90 || lng! < -180 || lng! > 180 || (lat === 0 && lng === 0));
+        return {
+          ...t,
+          latitude: lat,
+          longitude: lng,
+          completeness: {
+            hasCoordinates: !hasMissingCoords && !hasInvalidCoords,
+            hasInvalidCoordinates: hasInvalidCoords,
+            hasAddress: Boolean(t.address && t.address.trim()),
+            hasPrimaryDeity: Boolean(t.primaryDeity && t.primaryDeity.trim()),
+            hasImage: Boolean(t.heroImageUrl || t.gopuramImageUrl),
+            hasTimings: (t._count?.timings || 0) > 0,
+            hasVisitorInfo: Boolean(t.visitorInfoJson),
+          },
+        };
+      })
+      .filter((t) => {
+        if (missingCoordinates === 'true' && t.completeness.hasCoordinates) return false;
+        if (invalidCoordinates === 'true' && !t.completeness.hasInvalidCoordinates) return false;
+        return true;
+      });
+
+    return { success: true, total: enriched.length, temples: enriched };
+  }
+
+  @Post('temples/:id/discovery-update')
+  async updateTempleDiscoveryFields(
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      latitude?: number | null;
+      longitude?: number | null;
+      coordinateVerified?: boolean;
+      isFeatured?: boolean;
+      templeType?: string;
+      status?: string;
+      verificationNotes?: string;
+    },
+  ) {
+    const templeId = parseInt(id, 10);
+    if (!templeId || isNaN(templeId)) {
+      throw new BadRequestException('Valid temple ID is required.');
+    }
+    if (body.latitude !== undefined && body.latitude !== null) {
+      if (isNaN(Number(body.latitude)) || Number(body.latitude) < -90 || Number(body.latitude) > 90) {
+        throw new BadRequestException('Latitude must be between -90 and 90.');
+      }
+    }
+    if (body.longitude !== undefined && body.longitude !== null) {
+      if (isNaN(Number(body.longitude)) || Number(body.longitude) < -180 || Number(body.longitude) > 180) {
+        throw new BadRequestException('Longitude must be between -180 and 180.');
+      }
+    }
+
+    const updated = await this.prisma.temple.update({
+      where: { id: templeId },
+      data: {
+        ...(body.latitude !== undefined ? { latitude: body.latitude } : {}),
+        ...(body.longitude !== undefined ? { longitude: body.longitude } : {}),
+        ...(body.coordinateVerified !== undefined ? { coordinateVerified: Boolean(body.coordinateVerified) } : {}),
+        ...(body.isFeatured !== undefined ? { isFeatured: Boolean(body.isFeatured) } : {}),
+        ...(body.templeType !== undefined ? { templeType: body.templeType } : {}),
+        ...(body.status !== undefined ? { status: body.status } : {}),
+        ...(body.verificationNotes !== undefined ? { verificationNotes: body.verificationNotes.slice(0, 500) } : {}),
+      },
+    });
+
+    try {
+      await this.prisma.adminAuditLog.create({
+        data: {
+          adminId: admin.id,
+          action: 'ADMIN_TEMPLE_DISCOVERY_UPDATE',
+          targetType: 'TEMPLE',
+          targetId: String(templeId),
+          detailsJson: JSON.stringify({ updatedBy: admin.email, changes: body }),
+        },
+      });
+    } catch {}
+
+    return { success: true, temple: updated };
+  }
+
+  @Get('temples/:id/documents')
+  async getTempleVerificationDocuments(@Param('id') id: string) {
+    const templeId = parseInt(id, 10);
+    const docs = await this.prisma.templeVerificationDocument.findMany({
+      where: { templeId },
+      include: { uploadedBy: { select: { id: true, fullName: true, phoneNumber: true, email: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { success: true, documents: docs };
+  }
+
+  @Post('temples/:id/documents/:docId/review')
+  async reviewTempleDocument(
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('id') id: string,
+    @Param('docId') docId: string,
+    @Body() body: { status: 'APPROVED' | 'REJECTED' | 'MORE_INFO_REQUIRED'; reviewNotes?: string },
+  ) {
+    const allowed = new Set(['APPROVED', 'REJECTED', 'MORE_INFO_REQUIRED']);
+    const nextStatus = (body?.status || '').toUpperCase();
+    if (!allowed.has(nextStatus)) {
+      throw new BadRequestException('Invalid document review status.');
+    }
+    const updated = await this.prisma.templeVerificationDocument.update({
+      where: { id: parseInt(docId, 10) },
+      data: {
+        status: nextStatus,
+        reviewNotes: body?.reviewNotes?.slice(0, 500) || null,
+        reviewedBy: admin.email,
+        reviewedAt: new Date(),
+      },
+    });
+    try {
+      await this.prisma.adminAuditLog.create({
+        data: {
+          adminId: admin.id,
+          action: `TEMPLE_DOC_${nextStatus}`,
+          targetType: 'TEMPLE_DOCUMENT',
+          targetId: `${id}:${docId}`,
+          detailsJson: JSON.stringify({ reviewedBy: admin.email, reviewNotes: body?.reviewNotes || '' }),
+        },
+      });
+    } catch {}
+    return { success: true, document: updated };
   }
 
   @Get('temples/:id')

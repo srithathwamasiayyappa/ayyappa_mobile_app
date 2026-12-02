@@ -1,5 +1,7 @@
 'use client';
 
+import { adminFetch } from '../lib/adminApi';
+
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   Bell,
@@ -79,7 +81,7 @@ export default function LatestUpdatesCenter({
         audience: audienceFilter,
         channel: channelFilter,
       });
-      const res = await fetch(`${apiBaseUrl}/admin/latest-updates?${params.toString()}`);
+      const res = await adminFetch(`${apiBaseUrl}/admin/latest-updates?${params.toString()}`);
       const json = await res.json();
       if (res.ok && json.success) {
         setHistory(json.data || []);
@@ -116,7 +118,7 @@ export default function LatestUpdatesCenter({
           ? new Date(Date.now() + hoursNum * 3600 * 1000).toISOString()
           : null;
 
-      const res = await fetch(`${apiBaseUrl}/admin/latest-updates`, {
+      const res = await adminFetch(`${apiBaseUrl}/admin/latest-updates`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -154,7 +156,7 @@ export default function LatestUpdatesCenter({
 
   const handleToggleActive = async (id: number) => {
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/latest-updates/${id}/toggle`, { method: 'PATCH' });
+      const res = await adminFetch(`${apiBaseUrl}/admin/latest-updates/${id}/toggle`, { method: 'PATCH' });
       if (res.ok) {
         onNotify?.('Flash status updated.');
         loadHistory();
@@ -164,7 +166,7 @@ export default function LatestUpdatesCenter({
 
   const handleDelete = async (id: number) => {
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/latest-updates/${id}`, { method: 'DELETE' });
+      const res = await adminFetch(`${apiBaseUrl}/admin/latest-updates/${id}`, { method: 'DELETE' });
       if (res.ok) {
         onNotify?.('Broadcast removed from history.');
         loadHistory();

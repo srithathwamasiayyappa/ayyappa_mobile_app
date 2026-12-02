@@ -2284,6 +2284,66 @@ export const ProfileScreen: React.FC<Props> = ({
 
             <View style={styles.groupedDivider} />
 
+            {/* 2B. My Pooja Bookings (M4) */}
+            <TouchableOpacity
+              style={styles.groupedMenuRow}
+              activeOpacity={0.75}
+              onPress={() => onNavigateDestination?.('my_pooja_bookings', { id: 'my_pooja_bookings', title: 'My Pooja Bookings' })}
+            >
+              <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+                <Text style={{ fontSize: 16 }}>🪔</Text>
+              </View>
+              <View style={styles.menuTextContainer}>
+                <Text style={styles.menuTitle}>My Pooja Bookings</Text>
+                <Text style={styles.menuSubtitle}>Track advance pooja requests & schedules</Text>
+              </View>
+              <View style={styles.chevronContainer}>
+                <ChevronRightIcon />
+              </View>
+            </TouchableOpacity>
+
+            <View style={styles.groupedDivider} />
+
+            {/* 2C. Identity Verification / KYC (M5) */}
+            <TouchableOpacity
+              style={styles.groupedMenuRow}
+              activeOpacity={0.75}
+              onPress={() => onNavigateDestination?.('devotee_kyc', { id: 'devotee_kyc', title: 'Identity Verification (KYC)' })}
+            >
+              <View style={[styles.menuIconBadge, { backgroundColor: '#EAF4EF', borderColor: '#C5DFD2' }]}>
+                <Text style={{ fontSize: 16 }}>🪪</Text>
+              </View>
+              <View style={styles.menuTextContainer}>
+                <Text style={styles.menuTitle}>Identity Verification (KYC)</Text>
+                <Text style={styles.menuSubtitle}>Manage purpose-specific temple verification</Text>
+              </View>
+              <View style={styles.chevronContainer}>
+                <ChevronRightIcon />
+              </View>
+            </TouchableOpacity>
+
+            <View style={styles.groupedDivider} />
+
+            {/* 2D. My Temple Activities / QR Passes / Support (M6) */}
+            <TouchableOpacity
+              style={styles.groupedMenuRow}
+              activeOpacity={0.75}
+              onPress={() => onNavigateDestination?.('my_operations', { id: 'my_operations', title: 'My Temple Activities' })}
+            >
+              <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+                <Text style={{ fontSize: 16 }}>🎟️</Text>
+              </View>
+              <View style={styles.menuTextContainer}>
+                <Text style={styles.menuTitle}>Prasadam, Events, QR Passes &amp; Support</Text>
+                <Text style={styles.menuSubtitle}>Reservations, QR passes, visit history &amp; tickets</Text>
+              </View>
+              <View style={styles.chevronContainer}>
+                <ChevronRightIcon />
+              </View>
+            </TouchableOpacity>
+
+            <View style={styles.groupedDivider} />
+
             {/* 3. Notifications */}
             <TouchableOpacity
               style={styles.groupedMenuRow}

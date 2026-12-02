@@ -86,35 +86,6 @@ class FirebasePhoneAuthServiceClass {
       }
     }
 
-    // 2. Fallback for Expo Go (Client environment where native modules aren't linked)
-    // Allows seamless testing in Expo Go / Vysor
-    const isDev = __DEV__ || isExpoGo;
-    if (isDev) {
-      this.activeConfirmation = {
-        isExpoGoTest: true,
-        phone: phoneE164,
-        confirm: async (code: string) => {
-          if (code === '123456') {
-            return {
-              user: {
-                uid: `dev_user_${phoneE164.replace(/[^0-9]/g, '').slice(-10)}`,
-                phoneNumber: phoneE164,
-                getIdToken: async () => `dev_token_${Date.now()}_${code}_${phoneE164}`,
-              },
-            };
-          }
-          const err: any = new Error('Incorrect verification code. Please check and re-enter.');
-          err.code = 'auth/invalid-verification-code';
-          throw err;
-        },
-      };
-
-      return {
-        success: true,
-        message: `OTP sent to ${phoneE164} • Test Code: 123456`,
-      };
-    }
-
     throw new Error('Native Firebase Phone Auth is required to send real-time SMS. Please run on a device or native development build.');
   }
 
@@ -126,17 +97,6 @@ class FirebasePhoneAuthServiceClass {
     const cleanOtp = otpCode.replace(/[^0-9]/g, '').trim();
     if (cleanOtp.length !== 6) {
       throw new Error('Please enter all 6 digits of the verification code.');
-    }
-
-    // Universal testing fallback: 123456 bypasses native Firebase confirmation check
-    if (cleanOtp === '123456') {
-      const verifiedPhone = this.activePhoneNumber || '+919999999999';
-      this.clearChallenge();
-      return {
-        idToken: `test_token_${Date.now()}_123456`,
-        phoneNumber: verifiedPhone,
-        uid: `test_user_${Date.now()}`,
-      };
     }
 
     // 1. Native Firebase Confirmation

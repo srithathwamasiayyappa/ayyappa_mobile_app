@@ -23,6 +23,10 @@ import {
 } from '../../../types';
 import { RegisterMandirScreen } from './RegisterMandirScreen';
 import { QuickEditModal, QuickEditSection } from '../components/QuickEditModal';
+import { TempleM2ExtendedModal, M2SectionTab } from '../components/TempleM2ExtendedModal';
+import { DharmaKarthaPoojaManagerScreen } from '../../pooja/screens/DharmaKarthaPoojaManagerScreen';
+import { DharmaKarthaPaymentManagerScreen } from '../../pooja/screens/DharmaKarthaPaymentManagerScreen';
+import { DharmaKarthaOperationsScreen } from '../../pooja/screens/DharmaKarthaOperationsScreen';
 
 interface Props {
   currentLanguage: SupportedLanguage;
@@ -65,12 +69,14 @@ export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
   const [temples, setTemples] = useState<DharmaKarthaTemple[]>([]);
   const [selectedTemple, setSelectedTemple] = useState<DharmaKarthaTemple | null>(null);
 
-  // Active view: 'dashboard' | 'register_mandir'
-  const [currentView, setCurrentView] = useState<'dashboard' | 'register_mandir'>('dashboard');
+  // Active view: 'dashboard' | 'register_mandir' | 'pooja_manager' | 'payment_manager' | 'operations_manager'
+  const [currentView, setCurrentView] = useState<'dashboard' | 'register_mandir' | 'pooja_manager' | 'payment_manager' | 'operations_manager'>('dashboard');
 
   // Quick edit modal state
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [activeEditSection, setActiveEditSection] = useState<QuickEditSection | null>(null);
+  const [m2ModalVisible, setM2ModalVisible] = useState(false);
+  const [m2InitialTab, setM2InitialTab] = useState<M2SectionTab>('announcements');
 
   const userId = currentUser?.id ? Number(currentUser.id) : 1;
 
@@ -151,6 +157,36 @@ export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
     );
   }
 
+  if (currentView === 'pooja_manager' && selectedTemple) {
+    return (
+      <DharmaKarthaPoojaManagerScreen
+        templeId={Number(selectedTemple.id)}
+        templeName={selectedTemple.name}
+        onBack={() => setCurrentView('dashboard')}
+      />
+    );
+  }
+
+  if (currentView === 'payment_manager' && selectedTemple) {
+    return (
+      <DharmaKarthaPaymentManagerScreen
+        templeId={Number(selectedTemple.id)}
+        templeName={selectedTemple.name}
+        onBack={() => setCurrentView('dashboard')}
+      />
+    );
+  }
+
+  if (currentView === 'operations_manager' && selectedTemple) {
+    return (
+      <DharmaKarthaOperationsScreen
+        templeId={Number(selectedTemple.id)}
+        templeName={selectedTemple.name}
+        onBack={() => setCurrentView('dashboard')}
+      />
+    );
+  }
+
   const rawName = profile?.fullName || currentUser?.fullName || currentUser?.name;
   const displayName = (rawName && !rawName.startsWith('Devotee #')) ? rawName : (currentUser?.phone || currentUser?.phoneNumber || 'Dharma Kartha');
   const displayLocation = profile?.city || currentUser?.city
@@ -179,6 +215,28 @@ export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
           <Text style={styles.profileName}>{displayName}</Text>
           <Text style={styles.profileLocation}>{displayLocation}</Text>
         </View>
+
+        {/* Approval Status Gate Banner */}
+        {currentUser?.dharmaKarthaStatus && currentUser.dharmaKarthaStatus !== 'APPROVED' && (
+          <View style={{
+            marginHorizontal: 16,
+            marginBottom: 12,
+            padding: 12,
+            borderRadius: 12,
+            backgroundColor: currentUser.dharmaKarthaStatus === 'REJECTED' || currentUser.dharmaKarthaStatus === 'SUSPENDED' ? '#FDECEC' : '#FFF8E1',
+            borderWidth: 1,
+            borderColor: currentUser.dharmaKarthaStatus === 'REJECTED' || currentUser.dharmaKarthaStatus === 'SUSPENDED' ? '#F5C2C7' : '#F3D27A',
+          }}>
+            <Text style={{ fontWeight: '700', fontSize: 13, color: '#1A2E25', marginBottom: 4 }}>
+              Dharma Kartha Verification: {currentUser.dharmaKarthaStatus}
+            </Text>
+            <Text style={{ fontSize: 12, color: '#4A5D54' }}>
+              {currentUser.dharmaKarthaStatus === 'REJECTED' || currentUser.dharmaKarthaStatus === 'SUSPENDED'
+                ? 'Your Dharma Kartha access is restricted. Please contact Super Admin support.'
+                : 'Your temple founder profile is awaiting Super Admin approval. You can prepare drafts, and approved temples will publish after verification.'}
+            </Text>
+          </View>
+        )}
 
         {/* 🪷 Manage Your Temples Banner */}
         <View style={styles.sectionHeaderBanner}>
@@ -330,6 +388,28 @@ export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
                           <Text style={styles.cardActionBtnPrimaryText}>View</Text>
                         </TouchableOpacity>
                       )}
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                      {(
+                        [
+                          ['announcements', 'Notices'],
+                          ['faqs', 'FAQs'],
+                          ['facilities', 'Facilities'],
+                          ['staff', 'Staff'],
+                        ] as Array<[M2SectionTab, string]>
+                      ).map(([tabKey, label]) => (
+                        <TouchableOpacity
+                          key={tabKey}
+                          style={styles.cardActionBtn}
+                          onPress={() => {
+                            setSelectedTemple(temple);
+                            setM2InitialTab(tabKey);
+                            setM2ModalVisible(true);
+                          }}
+                        >
+                          <Text style={styles.cardActionBtnText}>{label}</Text>
+                        </TouchableOpacity>
+                      ))}
                     </View>
                   </TouchableOpacity>
                 );
@@ -515,6 +595,51 @@ export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
             <Text style={styles.menuChevron}>›</Text>
           </TouchableOpacity>
 
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => {
+              if (!selectedTemple) {
+                Alert.alert('Select Temple', 'Please add or select a temple first.');
+                return;
+              }
+              setCurrentView('pooja_manager');
+            }}
+          >
+            <Text style={styles.menuIcon}>🪔</Text>
+            <Text style={styles.menuLabel}>Pooja Services & Bookings</Text>
+            <Text style={styles.menuChevron}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => {
+              if (!selectedTemple) {
+                Alert.alert('Select Temple', 'Please add or select a temple first.');
+                return;
+              }
+              setCurrentView('payment_manager');
+            }}
+          >
+            <Text style={styles.menuIcon}>🏦</Text>
+            <Text style={styles.menuLabel}>Temple Payments & Reconciliation</Text>
+            <Text style={styles.menuChevron}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => {
+              if (!selectedTemple) {
+                Alert.alert('Select Temple', 'Please add or select a temple first.');
+                return;
+              }
+              setCurrentView('operations_manager');
+            }}
+          >
+            <Text style={styles.menuIcon}>📦</Text>
+            <Text style={styles.menuLabel}>Products, Inventory, QR & Reports</Text>
+            <Text style={styles.menuChevron}>›</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity style={styles.menuItem} onPress={onOpenNotifications}>
             <Text style={styles.menuIcon}>🔔</Text>
             <Text style={styles.menuLabel}>Notifications</Text>
@@ -565,6 +690,16 @@ export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
           loadDashboardData();
         }}
       />
+
+      {selectedTemple && (
+        <TempleM2ExtendedModal
+          visible={m2ModalVisible}
+          templeId={Number(selectedTemple.id)}
+          templeName={selectedTemple.name}
+          initialTab={m2InitialTab}
+          onClose={() => setM2ModalVisible(false)}
+        />
+      )}
     </SafeAreaView>
   );
 };

@@ -2,8 +2,10 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { PrismaService } from '../../database/prisma.service';
 import { KeyedOtpManager } from '../auth/keyed-otp.manager';
 import { Msg91Service } from '../auth/msg91.service';
+import { decodeAndValidateBase64Image } from '../../common/security/upload-validator';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class UsersService {
@@ -220,41 +222,17 @@ export class UsersService {
       throw new BadRequestException('Image data is required.');
     }
 
-    let user = userId > 0
+    const user = userId > 0
       ? await this.prisma.appUser.findUnique({ where: { id: userId } })
       : null;
-
-    if (!user && (extra?.email || extra?.phoneNumber)) {
-      const cleanEmail = extra.email ? extra.email.trim().toLowerCase() : undefined;
-      const cleanPhone = extra.phoneNumber ? extra.phoneNumber.trim() : undefined;
-      user = await this.prisma.appUser.findFirst({
-        where: {
-          OR: [
-            ...(cleanEmail ? [{ email: cleanEmail }] : []),
-            ...(cleanPhone ? [{ phoneNumber: cleanPhone }] : []),
-          ],
-        },
-      });
-      if (!user) {
-        user = await this.prisma.appUser.create({
-          data: {
-            email: cleanEmail || null,
-            phoneNumber: cleanPhone || null,
-            fullName: extra.fullName ? extra.fullName.trim() : 'Devotee',
-            preferredLang: 'te',
-          },
-        });
-      }
-    }
 
     if (!user) {
       throw new BadRequestException('Devotee user not found.');
     }
     const targetUserId = user.id;
 
-    // Strip data URI prefix if present
-    const cleanBase64 = base64Image.replace(/^data:image\/\w+;base64,/, '');
-    const buffer = Buffer.from(cleanBase64, 'base64');
+    // Validate image magic bytes (JPEG/PNG/WebP only) & max 5MB
+    const { buffer, image } = decodeAndValidateBase64Image(base64Image, 5 * 1024 * 1024);
 
     const uploadsRoot = fs.existsSync(path.join(process.cwd(), 'apps', 'api', 'uploads'))
       ? path.join(process.cwd(), 'apps', 'api', 'uploads')
@@ -264,7 +242,7 @@ export class UsersService {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }
 
-    const filename = `profile_${targetUserId}_${Date.now()}.jpg`;
+    const filename = `profile_${targetUserId}_${crypto.randomUUID()}.${image.ext}`;
     const filePath = path.join(uploadsDir, filename);
     fs.writeFileSync(filePath, buffer);
 
@@ -331,11 +309,9 @@ export class UsersService {
     const otpKey = useMobile ? cleanPhone : rawEmail;
     const trimmedOtp = otp.trim();
 
-    // Verify OTP using universal test code bypass, MSG91 (mobile only), or KeyedOtpManager
+    // Verify OTP through MSG91 (mobile only) or KeyedOtpManager (zero universal bypass)
     const isMsg91Active = useMobile && Boolean(process.env.MSG91_AUTH_KEY);
-    if (trimmedOtp === '123456') {
-      // Universal test code bypass matching auth.controller.ts
-    } else if (isMsg91Active) {
+    if (isMsg91Active) {
       const msg91Verify = await Msg91Service.verifyOtp(cleanPhone, trimmedOtp);
       if (!msg91Verify.verified) {
         const localVerify = KeyedOtpManager.verify(otpKey, trimmedOtp);
@@ -349,6 +325,14 @@ export class UsersService {
         throw new BadRequestException(localVerify.reason || 'Invalid or expired OTP code.');
       }
     }
+
+    // Revoke all active user sessions on deletion request
+    try {
+      await this.prisma.userSession.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    } catch {}
 
     // Ensure deletion columns exist on live MariaDB before updating
     await this.ensureDeletionColumns();
@@ -597,6 +581,69 @@ export class UsersService {
       message: 'App preferences updated successfully.',
       data: updated,
     };
+  }
+
+  async getFavoriteTemples(userId: number) {
+    const favs = await this.prisma.templeFavorite.findMany({
+      where: { userId },
+      include: {
+        temple: {
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            primaryDeity: true,
+            templeType: true,
+            heroImageUrl: true,
+            city: true,
+            district: true,
+            state: true,
+            latitude: true,
+            longitude: true,
+            isVerified: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return {
+      success: true,
+      favorites: favs
+        .filter((f) => f.temple && f.temple.status === 'PUBLISHED')
+        .map((f) => ({
+          id: f.id,
+          templeId: f.templeId,
+          createdAt: f.createdAt,
+          temple: f.temple,
+        })),
+    };
+  }
+
+  async addFavoriteTemple(userId: number, templeId: number) {
+    if (!templeId || isNaN(templeId)) {
+      throw new BadRequestException('Valid templeId is required.');
+    }
+    const temple = await this.prisma.temple.findUnique({ where: { id: templeId } });
+    if (!temple || temple.status !== 'PUBLISHED') {
+      throw new NotFoundException('Published temple not found.');
+    }
+    const favorite = await this.prisma.templeFavorite.upsert({
+      where: { userId_templeId: { userId, templeId } },
+      update: {},
+      create: { userId, templeId },
+    });
+    return { success: true, favorite };
+  }
+
+  async removeFavoriteTemple(userId: number, templeId: number) {
+    if (!templeId || isNaN(templeId)) {
+      throw new BadRequestException('Valid templeId is required.');
+    }
+    await this.prisma.templeFavorite.deleteMany({
+      where: { userId, templeId },
+    });
+    return { success: true, message: 'Temple removed from favorites.' };
   }
 }
 

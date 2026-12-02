@@ -1,3 +1,4 @@
+import { websiteAuthorizedFetch } from './apiClient';
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
@@ -33,6 +34,17 @@ import DharmaKarthaFestivalsPage from './DharmaKarthaFestivalsPage';
 import DharmaKarthaEventsPage from './DharmaKarthaEventsPage';
 import DharmaKarthaGalleryPage from './DharmaKarthaGalleryPage';
 import DharmaKarthaNotificationsPage from './DharmaKarthaNotificationsPage';
+import PoojaBookingPage from './PoojaBookingPage';
+import MyBookingsPage from './MyBookingsPage';
+import DharmaKarthaPoojaServicesPage from './DharmaKarthaPoojaServicesPage';
+import DharmaKarthaBookingsPage from './DharmaKarthaBookingsPage';
+import DevoteeKycPage from './DevoteeKycPage';
+import BookingPaymentPage from './BookingPaymentPage';
+import DharmaKarthaPaymentAccountsPage from './DharmaKarthaPaymentAccountsPage';
+import DharmaKarthaPaymentVerificationsPage from './DharmaKarthaPaymentVerificationsPage';
+import TempleProductsPage from './TempleProductsPage';
+import MyOperationsPage from './MyOperationsPage';
+import DharmaKarthaOperationsPage from './DharmaKarthaOperationsPage';
 import FestivalsPage from './FestivalsPage';
 import DharmaKarthaPendingModule from './DharmaKarthaPendingModule';
 import ProfilePortalLayout from './ProfilePortalLayout';
@@ -749,6 +761,17 @@ function App() {
       {path === '/dharma-kartha/festivals' && <DharmaKarthaFestivalsPage notify={notify} profile={profile} />}
       {path === '/dharma-kartha/gallery' && <DharmaKarthaGalleryPage notify={notify} profile={profile} />}
       {path === '/dharma-kartha/notifications' && <DharmaKarthaNotificationsPage notify={notify} profile={profile} />}
+      {path === '/dharma-kartha/pooja-services' && <DharmaKarthaPoojaServicesPage notify={notify} profile={profile} />}
+      {path === '/dharma-kartha/bookings' && <DharmaKarthaBookingsPage notify={notify} profile={profile} />}
+      {path === '/dharma-kartha/payment-accounts' && <DharmaKarthaPaymentAccountsPage notify={notify} profile={profile} />}
+      {path === '/dharma-kartha/payment-verifications' && <DharmaKarthaPaymentVerificationsPage notify={notify} profile={profile} />}
+      {path === '/dharma-kartha/operations' && <DharmaKarthaOperationsPage notify={notify} profile={profile} />}
+      {path === '/pooja-booking' && <PoojaBookingPage notify={notify} />}
+      {path === '/my-bookings' && <MyBookingsPage notify={notify} />}
+      {path === '/kyc' && <DevoteeKycPage notify={notify} />}
+      {path === '/booking-payment' && <BookingPaymentPage notify={notify} />}
+      {path === '/temple-products' && <TempleProductsPage notify={notify} />}
+      {path === '/my-activities' && <MyOperationsPage notify={notify} />}
       {path === '/notifications' && (
         <ProfilePortalLayout profile={profile} god={god}>
           <NotificationsPage notify={notify} onUnreadChange={setUnread} />

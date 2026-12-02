@@ -1000,6 +1000,9 @@ export class DharmaKarthaService {
     const description = (body.description || body.applicableDays || '').trim() || null;
     const sortOrder = Number(body.sortOrder) || 0;
     const isActive = body.isActive !== false;
+    const isSpecialHours = Boolean(body.isSpecialHours);
+    const specialDate = body.specialDate ? new Date(body.specialDate) : null;
+    const dayOfWeek = body.dayOfWeek ? String(body.dayOfWeek).trim().slice(0, 30) : null;
 
     try {
       const timing = await (this.prisma as any).templeTiming.create({
@@ -1008,6 +1011,9 @@ export class DharmaKarthaService {
           title,
           timeWindow,
           description,
+          isSpecialHours,
+          specialDate,
+          dayOfWeek,
           sortOrder,
           isActive,
         },

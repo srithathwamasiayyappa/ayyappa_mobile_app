@@ -164,6 +164,14 @@ import { BhajansSongsScreen } from './src/features/services/screens/BhajansSongs
 import { LiveStreamsScreen } from './src/features/services/screens/LiveStreamsScreen';
 import { TemplesListScreen } from './src/features/services/screens/TemplesListScreen';
 import { TempleProfileScreen } from './src/features/services/screens/TempleProfileScreen';
+import { PoojaServicesListScreen } from './src/features/pooja/screens/PoojaServicesListScreen';
+import { PoojaServiceDetailScreen } from './src/features/pooja/screens/PoojaServiceDetailScreen';
+import { PoojaBookingFlowScreen } from './src/features/pooja/screens/PoojaBookingFlowScreen';
+import { MyPoojaBookingsScreen } from './src/features/pooja/screens/MyPoojaBookingsScreen';
+import { DevoteeKycScreen } from './src/features/pooja/screens/DevoteeKycScreen';
+import { BookingPaymentScreen } from './src/features/pooja/screens/BookingPaymentScreen';
+import { TempleProductsScreen } from './src/features/pooja/screens/TempleProductsScreen';
+import { MyOperationsScreen } from './src/features/pooja/screens/MyOperationsScreen';
 import { FoodDonationScreen } from './src/features/services/screens/FoodDonationScreen';
 import { DonationsScreen } from './src/features/services/screens/DonationsScreen';
 import { BottomTabBar } from './src/components/navigation/BottomTabBar';
@@ -277,6 +285,8 @@ export default function App() {
   const [currentScreen, setCurrentScreen] = useState<MobileScreen>('splash');
   const [navHistory, setNavHistory] = useState<NavHistoryEntry[]>([]);
   const [selectedLanguage, setSelectedLanguage] = useState<SupportedLanguage>('en');
+  const [activePoojaTemple, setActivePoojaTemple] = useState<{ id: number; name: string } | null>(null);
+  const [activePoojaService, setActivePoojaService] = useState<any | null>(null);
 
   // Strictly apply SreeKrushnadevaraya_400Regular for Telugu, Kannada, Hindi, Tamil; Poppins for English
   useEffect(() => {
@@ -840,11 +850,33 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    await ApiService.logoutSession();
     setCurrentUser(null);
     StorageService.setStoredUser(null);
     setNavHistory([]);
     setCurrentScreen('auth');
     StorageService.saveNavigationState('auth', null);
+  };
+
+  const handleRoleSwitch = async (nextRole: 'DEVOTEE' | 'DHARMA_KARTHA') => {
+    const backendRole = nextRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER';
+    try {
+      const res = await ApiService.switchRole(backendRole);
+      setSelectedRole(nextRole);
+      StorageService.setPendingRole(nextRole);
+      if (currentUser) {
+        const updatedUser = {
+          ...currentUser,
+          role: res?.activeRole || backendRole,
+          roles: res?.roles || currentUser.roles,
+          dharmaKarthaStatus: res?.dharmaKarthaStatus || currentUser.dharmaKarthaStatus,
+        };
+        setCurrentUser(updatedUser);
+        StorageService.setStoredUser(updatedUser);
+      }
+    } catch (e) {
+      console.warn('Role switch failed:', e);
+    }
   };
 
   const handleProfileSaved = (updated?: any) => {
@@ -1061,15 +1093,7 @@ export default function App() {
               currentDeity={currentDeity}
               selectedRole={selectedRole}
               userRole={selectedRole}
-              onRoleSwitch={(role) => {
-                setSelectedRole(role);
-                StorageService.setPendingRole(role);
-                if (currentUser) {
-                  const u = { ...currentUser, role };
-                  setCurrentUser(u);
-                  StorageService.setStoredUser(u);
-                }
-              }}
+              onRoleSwitch={handleRoleSwitch}
               onOpenEditProfile={() => navigateTo('edit_profile')}
               onOpenNotifications={() => navigateTo('notifications')}
               onOpenTerms={() => navigateTo('terms')}
@@ -1312,7 +1336,84 @@ export default function App() {
               onOpenLiveDarshan={(streamId, templeTitle) => {
                 navigateTo('live_streams', { id: streamId, title: templeTitle });
               }}
+              onOpenPoojaBooking={(tId, tName) => {
+                setActivePoojaTemple({ id: tId, name: tName });
+                navigateTo('pooja_services', { id: String(tId), title: tName });
+              }}
+              onOpenTempleProducts={(tId, tName) => {
+                setActivePoojaTemple({ id: tId, name: tName });
+                navigateTo('temple_products', { id: String(tId), title: tName });
+              }}
             />
+          )}
+
+          {currentScreen === 'pooja_services' && activePoojaTemple && (
+            <PoojaServicesListScreen
+              templeId={activePoojaTemple.id}
+              templeName={activePoojaTemple.name}
+              currentLanguage={selectedLanguage}
+              onBack={handleGoBack}
+              onSelectService={(svc) => {
+                setActivePoojaService(svc);
+                navigateTo('pooja_service_detail', { id: String(svc.id), title: svc.name });
+              }}
+            />
+          )}
+
+          {currentScreen === 'pooja_service_detail' && activePoojaTemple && activePoojaService && (
+            <PoojaServiceDetailScreen
+              templeId={activePoojaTemple.id}
+              serviceId={activePoojaService.id}
+              initialService={activePoojaService}
+              currentLanguage={selectedLanguage}
+              onBack={handleGoBack}
+              onProceedToBook={(svc) => {
+                setActivePoojaService(svc);
+                navigateTo('pooja_booking_flow', { id: String(svc.id), title: svc.name });
+              }}
+            />
+          )}
+
+          {currentScreen === 'pooja_booking_flow' && activePoojaTemple && activePoojaService && (
+            <PoojaBookingFlowScreen
+              templeId={activePoojaTemple.id}
+              service={activePoojaService}
+              currentUser={currentUser}
+              onBack={handleGoBack}
+              onBookingComplete={() => {
+                navigateTo('my_pooja_bookings', { id: 'my_pooja_bookings', title: 'My Pooja Bookings' });
+              }}
+            />
+          )}
+
+          {currentScreen === 'my_pooja_bookings' && (
+            <MyPoojaBookingsScreen
+              onBack={handleGoBack}
+              onOpenPayment={(bookingId) => {
+                navigateTo('booking_payment', { id: String(bookingId), title: 'Booking Payment' });
+              }}
+            />
+          )}
+
+          {currentScreen === 'devotee_kyc' && (
+            <DevoteeKycScreen currentUser={currentUser} onBack={handleGoBack} />
+          )}
+
+          {currentScreen === 'booking_payment' && activeDetail && (
+            <BookingPaymentScreen bookingId={Number(activeDetail.id)} onBack={handleGoBack} />
+          )}
+
+          {currentScreen === 'temple_products' && activePoojaTemple && (
+            <TempleProductsScreen
+              templeId={activePoojaTemple.id}
+              templeName={activePoojaTemple.name}
+              currentLanguage={selectedLanguage}
+              onBack={handleGoBack}
+            />
+          )}
+
+          {currentScreen === 'my_operations' && (
+            <MyOperationsScreen currentLanguage={selectedLanguage} onBack={handleGoBack} />
           )}
 
           {(currentScreen === 'pooja_detail' ||

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from './database/prisma.module';
+import { SecurityModule } from './common/security/security.module';
 import { HealthModule } from './modules/health/health.module';
 import { LanguagesModule } from './modules/languages/languages.module';
 import { CategoriesModule } from './modules/categories/categories.module';
@@ -14,10 +15,14 @@ import { UsersModule } from './modules/users/users.module';
 import { DharmaKarthaModule } from './modules/dharma-kartha/dharma-kartha.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { TemplesModule } from './modules/temples/temples.module';
+import { PoojaBookingsModule } from './modules/pooja-bookings/pooja-bookings.module';
+import { PoojaPaymentsModule } from './modules/pooja-payments/pooja-payments.module';
+import { TempleOperationsModule } from './modules/temple-operations/temple-operations.module';
 
 @Module({
   imports: [
     PrismaModule,
+    SecurityModule,
     HealthModule,
     LanguagesModule,
     CategoriesModule,
@@ -32,6 +37,9 @@ import { TemplesModule } from './modules/temples/temples.module';
     DharmaKarthaModule,
     NotificationsModule,
     TemplesModule,
+    PoojaBookingsModule,
+    PoojaPaymentsModule,
+    TempleOperationsModule,
   ],
 })
 export class AppModule {}

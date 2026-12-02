@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { adminFetch } from '../../lib/adminApi';
 import {
   Search,
   RefreshCw,
@@ -92,9 +93,9 @@ export const DharmaKarthaManager: React.FC<DharmaKarthaManagerProps> = ({
     setLoading(true);
     try {
       // Try primary endpoint under /dharma-kartha/admin/temples, fallback to /admin/dharma-kartha/temples
-      let res = await fetch(`${baseUrl}/dharma-kartha/admin/temples`);
+      let res = await adminFetch(`${baseUrl}/dharma-kartha/admin/temples`);
       if (!res.ok) {
-        res = await fetch(`${baseUrl}/admin/dharma-kartha/temples`);
+        res = await adminFetch(`${baseUrl}/admin/dharma-kartha/temples`);
       }
       const data = await res.json();
       if (data && Array.isArray(data.temples)) {
@@ -115,6 +116,22 @@ export const DharmaKarthaManager: React.FC<DharmaKarthaManagerProps> = ({
   useEffect(() => {
     loadTemples();
   }, [loadTemples]);
+
+  const toggleFeaturedTemple = async (templeId: number, currentFeatured: boolean) => {
+    try {
+      const res = await adminFetch(`${baseUrl}/admin/temples/${templeId}/discovery-update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isFeatured: !currentFeatured }),
+      });
+      if (res.ok) {
+        notify(`Temple #${templeId} featured status updated.`);
+        loadTemples();
+      }
+    } catch {
+      notify('Failed to update featured status.', 'error');
+    }
+  };
 
   // Review Temple (Approve or Reject)
   const handleReview = async (
@@ -139,7 +156,7 @@ export const DharmaKarthaManager: React.FC<DharmaKarthaManagerProps> = ({
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      let res = await fetch(`${baseUrl}/dharma-kartha/admin/temples/${templeId}/review`, {
+      let res = await adminFetch(`${baseUrl}/dharma-kartha/admin/temples/${templeId}/review`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(payload),
@@ -147,7 +164,7 @@ export const DharmaKarthaManager: React.FC<DharmaKarthaManagerProps> = ({
 
       if (!res.ok) {
         // Fallback to /admin/dharma-kartha/temples/:id/review
-        res = await fetch(`${baseUrl}/admin/dharma-kartha/temples/${templeId}/review`, {
+        res = await adminFetch(`${baseUrl}/admin/dharma-kartha/temples/${templeId}/review`, {
           method: 'PUT',
           headers,
           body: JSON.stringify(payload),

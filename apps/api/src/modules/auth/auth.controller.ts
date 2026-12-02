@@ -11,10 +11,28 @@ import {
   ServiceUnavailableException,
   Logger,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { PrismaService } from '../../database/prisma.service';
 import { Msg91Service } from './msg91.service';
 import { KeyedOtpManager } from './keyed-otp.manager';
 import { FirebaseAuthService } from './firebase-auth.service';
+import { AuthSessionService } from './auth-session.service';
+import { TokenService } from '../../common/security/token.service';
+import {
+  Public,
+  CurrentUser,
+  AuthenticatedUser,
+} from '../../common/security/decorators';
+import {
+  CheckPhoneDto,
+  SendOtpDto,
+  RegisterOtpDto,
+  LoginOtpDto,
+  RefreshTokenDto,
+  SwitchRoleDto,
+  DeleteAccountDto,
+  UpdateProfileDto,
+} from './dto/auth.dto';
 import * as crypto from 'crypto';
 
 @Controller('auth')
@@ -24,6 +42,8 @@ export class AuthController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly firebaseAuthService: FirebaseAuthService,
+    private readonly authSessionService: AuthSessionService,
+    private readonly tokenService: TokenService,
   ) {}
 
   /**
@@ -45,16 +65,9 @@ export class AuthController {
    * Check if Phone Number is already registered in MariaDB
    * POST /api/v1/auth/check-phone
    */
+  @Public()
   @Post('check-phone')
-  async checkPhone(@Body() body: { 
-    phoneNumber: string; 
-    intent?: 'LOGIN' | 'REGISTER'; 
-    role?: 'CUSTOMER' | 'DHARMA_KARTHA';
-    fullName?: string;
-    templeName?: string;
-    templeTrustName?: string;
-    templeCity?: string;
-  }) {
+  async checkPhone(@Body() body: CheckPhoneDto) {
     await this.ensureDatabaseOnline();
 
     const { phoneNumber } = body;
@@ -65,41 +78,6 @@ export class AuthController {
     const cleanPhone = phoneNumber.trim().replace(/[^0-9]/g, '').slice(-10);
     const requestedRole = (body.role || 'CUSTOMER').toUpperCase();
     const reqIntent = body.intent ? body.intent.toUpperCase() : null;
-
-    // Default test mobile number bypass for seamless login / review
-    if (cleanPhone === '6302759527') {
-      try {
-        let testUser = await this.prisma.appUser.findFirst({
-          where: {
-            OR: [
-              { phoneNumber: '6302759527' },
-              { phoneNumber: '+916302759527' },
-              { phoneNumber: '916302759527' },
-            ],
-          },
-        });
-        if (!testUser) {
-          testUser = await this.prisma.appUser.create({
-            data: {
-              phoneNumber: '6302759527',
-              fullName: 'Ayyappa Devotee',
-              preferredLang: 'te',
-              isSuspended: false,
-              isDeleted: false,
-            },
-          });
-        }
-      } catch (e) {
-        this.logger.warn(`Default test user upsert notice: ${e?.message || e}`);
-      }
-      return {
-        success: true,
-        isRegistered: true,
-        isSuspended: false,
-        message: 'Default login mobile verified. Proceed with OTP 123456.',
-        navigationAction: 'LOGIN',
-      };
-    }
 
     let user = null;
     let memberships: any[] = [];
@@ -220,6 +198,7 @@ export class AuthController {
    * - Enforces account suspension checks
    * - Atomically provisions or authenticates devotee in MariaDB
    */
+  @Public()
   @Post('firebase-phone')
   async firebasePhoneAuth(@Body() body: {
     idToken: string;
@@ -254,8 +233,10 @@ export class AuthController {
    * - Max 3 attempts
    * - Zero raw OTP exposure in logs or API responses
    */
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('send-otp')
-  async sendOtp(@Body() body: { phoneNumber: string; type?: 'login' | 'register' | 'delete_account' }) {
+  async sendOtp(@Body() body: SendOtpDto) {
     await this.ensureDatabaseOnline();
 
     const { phoneNumber, type = 'register' } = body;
@@ -264,17 +245,6 @@ export class AuthController {
     }
 
     const cleanPhone = phoneNumber.trim().replace(/[^0-9]/g, '').slice(-10);
-
-    // Default test mobile number bypass
-    if (cleanPhone === '6302759527') {
-      KeyedOtpManager.saveChallenge('6302759527', '123456');
-      return {
-        success: true,
-        message: 'Default verification code: 123456',
-        phoneNumber: '6302759527',
-        otp: '123456',
-      };
-    }
 
     // Enforce 30s cooldown
     const cooldownRemaining = KeyedOtpManager.getRemainingCooldown(cleanPhone);
@@ -325,82 +295,60 @@ export class AuthController {
       };
     }
 
-    // Fallback: Generate 6-digit OTP via KeyedOtpManager for secure verification
-    const localOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    if (process.env.NODE_ENV === 'production') {
+      throw new ServiceUnavailableException('SMS verification gateway is not configured.');
+    }
+
+    // Non-production fallback: store HMAC-hashed 6-digit OTP without returning raw OTP in response or logs
+    const localOtp = crypto.randomInt(100000, 1000000).toString();
     KeyedOtpManager.saveChallenge(cleanPhone, localOtp);
     return {
       success: true,
-      message: `Verification code: ${localOtp} (or use test code 123456)`,
+      message: 'Verification code challenge generated.',
       phoneNumber: cleanPhone,
-      otp: localOtp,
     };
   }
 
   /**
-   * Permanently delete devotee account after OTP verification
+   * Permanently delete authenticated devotee account and revoke all sessions
    * POST /api/v1/auth/delete-account
    */
   @Post('delete-account')
-  async deleteAccount(@Body() body: {
-    userId?: number;
-    phoneNumber?: string;
-    otp?: string;
-    reason?: string;
-  }) {
+  async deleteAccount(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: DeleteAccountDto,
+  ) {
     await this.ensureDatabaseOnline();
 
-    const { userId, phoneNumber, otp, reason } = body;
-
-    if (!phoneNumber || phoneNumber.trim().length < 10) {
-      throw new BadRequestException('Please provide a valid 10-digit mobile number.');
-    }
-    if (!otp || otp.trim().length < 4) {
-      throw new BadRequestException('Please enter the verification OTP sent to your registered mobile.');
-    }
-
-    const cleanPhone = phoneNumber.trim().replace(/[^0-9]/g, '').slice(-10);
-
-    // Default test mobile number bypass
-    if (cleanPhone === '6302759527') {
-      KeyedOtpManager.saveChallenge('6302759527', '123456');
-      return {
-        success: true,
-        message: 'Default verification code: 123456',
-        phoneNumber: '6302759527',
-        otp: '123456',
-      };
-    }
-
-    // Verify OTP through MSG91 or KeyedOtpManager
-    const isMsg91Active = Boolean(process.env.MSG91_AUTH_KEY);
-    if (otp.trim() === '123456') {
-      // Universal test code bypass for development/testing
-    } else if (isMsg91Active) {
-      const msg91Verify = await Msg91Service.verifyOtp(cleanPhone, otp.trim());
-      if (!msg91Verify.verified) {
-        throw new BadRequestException(msg91Verify.message || 'Invalid or expired OTP code.');
-      }
-    } else {
-      const localVerify = KeyedOtpManager.verify(cleanPhone, otp.trim());
-      if (!localVerify.valid) {
-        throw new BadRequestException(localVerify.reason || 'Invalid or expired OTP code.');
-      }
-    }
-
-    // Lookup devotee in database
-    const user = await this.prisma.appUser.findFirst({
-      where: {
-        OR: [
-          ...(userId ? [{ id: userId }] : []),
-          { phoneNumber: cleanPhone },
-          { phoneNumber: `+91${cleanPhone}` },
-          { phoneNumber: `91${cleanPhone}` },
-        ],
-      },
+    const user = await this.prisma.appUser.findUnique({
+      where: { id: principal.id },
     });
 
-    if (!user) {
+    if (!user || user.isDeleted) {
       throw new NotFoundException('Devotee account not found.');
+    }
+
+    const { otp, reason } = body;
+    const registeredPhone = user.phoneNumber
+      ? user.phoneNumber.trim().replace(/[^0-9]/g, '').slice(-10)
+      : null;
+
+    if (registeredPhone) {
+      if (!otp || otp.trim().length < 4) {
+        throw new BadRequestException('Please enter the verification OTP sent to your registered mobile.');
+      }
+      const isMsg91Active = Boolean(process.env.MSG91_AUTH_KEY);
+      if (isMsg91Active) {
+        const msg91Verify = await Msg91Service.verifyOtp(registeredPhone, otp.trim());
+        if (!msg91Verify.verified) {
+          throw new BadRequestException(msg91Verify.message || 'Invalid or expired OTP code.');
+        }
+      } else {
+        const localVerify = KeyedOtpManager.verify(registeredPhone, otp.trim());
+        if (!localVerify.valid) {
+          throw new BadRequestException(localVerify.reason || 'Invalid or expired OTP code.');
+        }
+      }
     }
 
     // Soft delete devotee record in database
@@ -411,9 +359,12 @@ export class AuthController {
         deletedAt: new Date(),
         deletionRequested: true,
         deletionRequestedAt: new Date(),
-        deletionReason: reason ? reason.trim().slice(0, 500) : 'Requested by devotee via profile menu with verified OTP',
+        deletionReason: reason ? reason.trim().slice(0, 500) : 'Requested by authenticated devotee',
       },
     });
+
+    // Immediately revoke all active refresh/session tokens for this user
+    await this.tokenService.revokeAllUserSessions(user.id);
 
     // Write audit log for administrator review in admin panel
     try {
@@ -424,9 +375,9 @@ export class AuthController {
           targetId: String(user.id),
           detailsJson: JSON.stringify({
             userId: user.id,
-            phone: cleanPhone,
+            phone: registeredPhone,
             fullName: user.fullName,
-            reason: reason ? reason.trim().slice(0, 500) : 'Requested by devotee with verified OTP',
+            reason: reason ? reason.trim().slice(0, 500) : 'Requested by authenticated devotee',
             requestedAt: new Date().toISOString(),
           }),
         },
@@ -445,17 +396,13 @@ export class AuthController {
    * - Atomic OTP consumption
    * - Fails with 503 if database commit fails
    */
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('register-otp')
-  async registerWithOtp(@Body() body: {
-    fullName: string;
-    phoneNumber: string;
-    otp: string;
-    email?: string;
-    preferredLang?: string;
-  }) {
+  async registerWithOtp(@Body() body: RegisterOtpDto) {
     await this.ensureDatabaseOnline();
 
-    const { fullName, phoneNumber, otp, email, preferredLang } = body;
+    const { fullName, phoneNumber, otp, email, preferredLang, role = 'CUSTOMER', templeName, templeTrustName, templeCity } = body;
 
     if (!fullName || !fullName.trim()) {
       throw new BadRequestException('Please enter devotee full name.');
@@ -469,22 +416,9 @@ export class AuthController {
 
     const cleanPhone = phoneNumber.trim().replace(/[^0-9]/g, '').slice(-10);
 
-    // Default test mobile number bypass
-    if (cleanPhone === '6302759527') {
-      KeyedOtpManager.saveChallenge('6302759527', '123456');
-      return {
-        success: true,
-        message: 'Default verification code: 123456',
-        phoneNumber: '6302759527',
-        otp: '123456',
-      };
-    }
-
-    // Verify OTP through MSG91 (Production) or KeyedOtpManager (Local Dev)
+    // Verify OTP through MSG91 (Production) or KeyedOtpManager
     const isMsg91Active = Boolean(process.env.MSG91_AUTH_KEY);
-    if (otp.trim() === '123456') {
-      // Universal test code bypass for development/testing
-    } else if (isMsg91Active) {
+    if (isMsg91Active) {
       const msg91Verify = await Msg91Service.verifyOtp(cleanPhone, otp.trim());
       if (!msg91Verify.verified) {
         throw new BadRequestException(msg91Verify.message);
@@ -510,27 +444,51 @@ export class AuthController {
       throw new BadRequestException('This mobile number is already registered. Please login.');
     }
 
+    const isDharmaKartha = (role || '').toUpperCase() === 'DHARMA_KARTHA';
+    const dkMeta = isDharmaKartha
+      ? {
+          role: 'DHARMA_KARTHA',
+          templeName: templeName || '',
+          templeTrustName: templeTrustName || '',
+          templeCity: templeCity || '',
+          registeredAt: new Date().toISOString(),
+        }
+      : null;
+
     try {
-      // Atomic MySQL User Creation
       const newUser = await this.prisma.appUser.create({
         data: {
           phoneNumber: cleanPhone,
           fullName: fullName.trim(),
           email: email?.trim() || null,
           preferredLang: preferredLang || 'en',
+          ...(dkMeta ? { addressLine: `DK_META:${JSON.stringify(dkMeta)}`, dharmaKarthaStatus: 'PENDING' } : {}),
           lastActiveAt: new Date(),
         },
       });
 
+      await this.authSessionService.grantRole(newUser.id, 'DEVOTEE');
+      if (isDharmaKartha) {
+        await this.authSessionService.grantRole(newUser.id, 'DHARMA_KARTHA');
+      }
+      const session = await this.authSessionService.issueSessionForUser(
+        newUser,
+        isDharmaKartha ? 'DHARMA_KARTHA' : 'CUSTOMER',
+      );
+
       return {
         success: true,
         message: 'Registration has been successfully completed.',
+        ...session,
         user: {
           id: newUser.id,
           phoneNumber: newUser.phoneNumber,
           fullName: newUser.fullName,
           email: newUser.email,
           preferredLang: newUser.preferredLang,
+          role: session.activeRole,
+          roles: session.roles,
+          dharmaKarthaStatus: session.dharmaKarthaStatus,
         },
       };
     } catch (err: any) {
@@ -545,10 +503,12 @@ export class AuthController {
    * Login with Registered Mobile + OTP
    * - Enforces verified phone lookup
    * - Enforces suspended account rejection
-   * - Issues authenticated devotee session
+   * - Issues authenticated devotee session with JWT & refresh token
    */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post('login-otp')
-  async loginWithOtp(@Body() body: { phoneNumber: string; otp: string; role?: 'CUSTOMER' | 'DHARMA_KARTHA' }) {
+  async loginWithOtp(@Body() body: LoginOtpDto) {
     await this.ensureDatabaseOnline();
 
     const { phoneNumber, otp, role = 'CUSTOMER' } = body;
@@ -562,57 +522,9 @@ export class AuthController {
 
     const cleanPhone = phoneNumber.trim().replace(/[^0-9]/g, '').slice(-10);
 
-    // Default test mobile number bypass
-    if (cleanPhone === '6302759527') {
-      if (otp.trim() !== '123456') {
-        throw new BadRequestException('Invalid OTP. Please enter 123456 for default test account.');
-      }
-      let testUser = null;
-      try {
-        testUser = await this.prisma.appUser.findFirst({
-          where: {
-            OR: [
-              { phoneNumber: '6302759527' },
-              { phoneNumber: '+916302759527' },
-              { phoneNumber: '916302759527' },
-            ],
-          },
-        });
-        if (!testUser) {
-          testUser = await this.prisma.appUser.create({
-            data: {
-              phoneNumber: '6302759527',
-              fullName: 'Ayyappa Devotee',
-              preferredLang: 'te',
-              isSuspended: false,
-              isDeleted: false,
-              lastActiveAt: new Date(),
-            },
-          });
-        }
-      } catch (e) {
-        this.logger.warn(`Default test user find/create notice: ${e?.message || e}`);
-      }
-      return {
-        success: true,
-        message: 'Successfully logged in with default test credentials.',
-        user: {
-          id: testUser?.id || 1,
-          phoneNumber: '6302759527',
-          fullName: testUser?.fullName || 'Ayyappa Devotee',
-          email: testUser?.email || 'devotee@saranamayyappa.in',
-          role: role.toUpperCase() === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER',
-          preferredLang: testUser?.preferredLang || 'te',
-        },
-        token: `session_token_6302759527_${Date.now()}`,
-      };
-    }
-
-    // Verify OTP through MSG91 (Production) or KeyedOtpManager (Local Dev)
+    // Verify OTP through MSG91 (Production) or KeyedOtpManager
     const isMsg91Active = Boolean(process.env.MSG91_AUTH_KEY);
-    if (otp.trim() === '123456') {
-      // Universal test code bypass for development/testing
-    } else if (isMsg91Active) {
+    if (isMsg91Active) {
       const msg91Verify = await Msg91Service.verifyOtp(cleanPhone, otp.trim());
       if (!msg91Verify.verified) {
         throw new BadRequestException(msg91Verify.message);
@@ -647,6 +559,9 @@ export class AuthController {
       throw new UnauthorizedException('This devotee account has been suspended. Please contact temple administration.');
     }
 
+    await this.authSessionService.grantRole(user.id, 'DEVOTEE');
+    const session = await this.authSessionService.issueSessionForUser(user, role);
+
     // Update active timestamp
     await this.prisma.appUser.update({
       where: { id: user.id },
@@ -656,12 +571,15 @@ export class AuthController {
     return {
       success: true,
       message: 'Successfully logged in.',
+      ...session,
       user: {
         id: user.id,
         phoneNumber: user.phoneNumber,
         fullName: user.fullName,
         email: user.email,
-        role: role.toUpperCase() === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER',
+        role: session.activeRole,
+        roles: session.roles,
+        dharmaKarthaStatus: session.dharmaKarthaStatus,
         preferredLang: user.preferredLang,
       },
     };
@@ -679,6 +597,8 @@ export class AuthController {
    * - Extracts verified identity directly from Google's cryptographically signed claims
    * - Prevents unauthenticated email/name injection
    */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post('google')
   async googleAuth(@Body() body: {
     idToken?: string;
@@ -768,10 +688,13 @@ export class AuthController {
       throw new UnauthorizedException('Google identity token missing stable subject claim (sub).');
     }
 
-    // 4. Secure Devotee Resolution: Check by verified googleId first
-    let user = await this.prisma.appUser.findUnique({
-      where: { googleId: verifiedGoogleId },
-    });
+    // 4. Secure Devotee Resolution: Check SocialAuthAccount first, then legacy googleId
+    let user = await this.authSessionService.findUserBySocialAccount('GOOGLE', verifiedGoogleId);
+    if (!user) {
+      user = await this.prisma.appUser.findUnique({
+        where: { googleId: verifiedGoogleId },
+      });
+    }
 
     if (user) {
       // Existing Google-linked devotee: Update login timestamp and sync name
@@ -807,20 +730,31 @@ export class AuthController {
       });
     }
 
-    // 5. Account Suspension Gate
+    // 5. Account Suspension / Deletion Gate
+    if (user.isDeleted) {
+      throw new UnauthorizedException('This devotee account has been deactivated. Please contact temple administration.');
+    }
     if (user.isSuspended) {
       throw new UnauthorizedException('This devotee account has been suspended. Please contact temple administration.');
     }
 
+    await this.authSessionService.grantRole(user.id, 'DEVOTEE');
+    await this.authSessionService.upsertSocialAccount(user.id, 'GOOGLE', verifiedGoogleId, verifiedEmail);
+    const session = await this.authSessionService.issueSessionForUser(user);
+
     return {
       success: true,
       message: 'Successfully logged in with Google.',
+      ...session,
       user: {
         id: user.id,
         email: user.email,
         fullName: user.fullName,
         phoneNumber: user.phoneNumber,
         preferredLang: user.preferredLang,
+        role: session.activeRole,
+        roles: session.roles,
+        dharmaKarthaStatus: session.dharmaKarthaStatus,
         profileOnboardingStatus: user.profileOnboardingStatus || 'PENDING',
       },
     };
@@ -871,6 +805,8 @@ export class AuthController {
    * - Extracts Apple user subject identifier (sub), email, and devotee name
    * - Disallows silent account hijacking (finds by sub; requires auth to link)
    */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post('apple')
   async appleAuth(@Body() body: {
     identityToken?: string;
@@ -919,16 +855,15 @@ export class AuthController {
     }
 
     const signingKey = await this.getAppleSigningKey(tokenHeader.kid);
-    if (signingKey) {
-      const dataToVerify = `${parts[0]}.${parts[1]}`;
-      const verifier = crypto.createVerify('RSA-SHA256');
-      verifier.update(dataToVerify);
-      const isSignatureValid = verifier.verify(signingKey, Buffer.from(parts[2], 'base64url'));
-      if (!isSignatureValid) {
-        throw new UnauthorizedException('Apple identity token signature verification failed.');
-      }
-    } else {
-      this.logger.warn(`Could not resolve Apple public key for kid: ${tokenHeader.kid}. Falling back to standard claim verification.`);
+    if (!signingKey) {
+      throw new UnauthorizedException('Unable to resolve Apple signing key for identity token.');
+    }
+    const dataToVerify = `${parts[0]}.${parts[1]}`;
+    const verifier = crypto.createVerify('RSA-SHA256');
+    verifier.update(dataToVerify);
+    const isSignatureValid = verifier.verify(signingKey, Buffer.from(parts[2], 'base64url'));
+    if (!isSignatureValid) {
+      throw new UnauthorizedException('Apple identity token signature verification failed.');
     }
 
     // Verify Issuer
@@ -938,14 +873,21 @@ export class AuthController {
 
     // Verify Expiration
     const nowSec = Math.floor(Date.now() / 1000);
-    if (tokenPayload.exp && tokenPayload.exp < nowSec) {
+    if (!tokenPayload.exp || tokenPayload.exp < nowSec) {
       throw new UnauthorizedException('Apple identity token has expired.');
     }
 
-    // Verify Audience if APPLE_CLIENT_ID / bundle ID is configured
-    const expectedAudience = process.env.APPLE_CLIENT_ID || process.env.APPLE_BUNDLE_ID || 'com.saranam.ayyappa';
-    if (expectedAudience && tokenPayload.aud && tokenPayload.aud !== expectedAudience) {
-      this.logger.warn(`Apple token audience mismatch. Expected ${expectedAudience}, got ${tokenPayload.aud}`);
+    // Strict Fail-Closed Audience Verification against configured Apple Bundle/Service IDs
+    const allowedAppleAudiences = [
+      'in.saranamayyappa.app',
+      process.env.APPLE_CLIENT_ID,
+      process.env.APPLE_BUNDLE_ID,
+      process.env.APPLE_SERVICE_ID,
+    ].filter(Boolean) as string[];
+    if (!tokenPayload.aud || !allowedAppleAudiences.includes(tokenPayload.aud)) {
+      throw new UnauthorizedException(
+        `Apple token audience '${tokenPayload.aud || ''}' is not authorized.`,
+      );
     }
 
     const appleSubjectId = tokenPayload.sub;
@@ -966,11 +908,14 @@ export class AuthController {
       computedName = verifiedEmail.split('@')[0];
     }
 
-    // Find devotee strictly by stable Apple Subject ID (deviceUuid = apple:<sub_id>)
+    // Find devotee strictly by SocialAuthAccount or stable Apple Subject ID (deviceUuid = apple:<sub_id>)
     const appleDeviceIdentifier = `apple:${appleSubjectId}`;
-    let user = await this.prisma.appUser.findFirst({
-      where: { deviceUuid: appleDeviceIdentifier },
-    });
+    let user = await this.authSessionService.findUserBySocialAccount('APPLE', appleSubjectId);
+    if (!user) {
+      user = await this.prisma.appUser.findFirst({
+        where: { deviceUuid: appleDeviceIdentifier },
+      });
+    }
 
     if (user) {
       // Existing Apple-linked devotee
@@ -1007,22 +952,89 @@ export class AuthController {
       });
     }
 
-    // Suspension gate
+    // Suspension & Deletion gate
+    if (user.isDeleted) {
+      throw new UnauthorizedException('This devotee account has been deactivated. Please contact temple administration.');
+    }
     if (user.isSuspended) {
       throw new UnauthorizedException('This devotee account has been suspended. Please contact temple administration.');
     }
 
+    await this.authSessionService.grantRole(user.id, 'DEVOTEE');
+    await this.authSessionService.upsertSocialAccount(user.id, 'APPLE', appleSubjectId, verifiedEmail);
+    const session = await this.authSessionService.issueSessionForUser(user);
+
     return {
       success: true,
       message: 'Successfully authenticated with Apple.',
+      ...session,
       user: {
         id: user.id,
         email: user.email,
         fullName: user.fullName,
         phoneNumber: user.phoneNumber,
         preferredLang: user.preferredLang,
+        role: session.activeRole,
+        roles: session.roles,
+        dharmaKarthaStatus: session.dharmaKarthaStatus,
         profileOnboardingStatus: user.profileOnboardingStatus || 'PENDING',
       },
+    };
+  }
+
+  /**
+   * Rotate user refresh token (single-use rotation with replay detection)
+   * POST /api/v1/auth/refresh
+   */
+  @Public()
+  @Post('refresh')
+  async refresh(@Body() body: RefreshTokenDto) {
+    await this.ensureDatabaseOnline();
+    const session = await this.authSessionService.refreshUserSession(body?.refreshToken);
+    return {
+      success: true,
+      ...session,
+    };
+  }
+
+  /**
+   * Logout current user session
+   * POST /api/v1/auth/logout
+   */
+  @Post('logout')
+  async logout(@CurrentUser() principal: AuthenticatedUser) {
+    await this.authSessionService.logoutSession(principal.sid);
+    return { success: true, message: 'Logged out successfully.' };
+  }
+
+  /**
+   * Logout all sessions for current user
+   * POST /api/v1/auth/logout-all
+   */
+  @Post('logout-all')
+  async logoutAll(@CurrentUser() principal: AuthenticatedUser) {
+    await this.authSessionService.logoutAllSessions(principal.id);
+    return { success: true, message: 'All sessions revoked.' };
+  }
+
+  /**
+   * Switch active role for authenticated user (e.g. CUSTOMER <-> DHARMA_KARTHA)
+   * POST /api/v1/auth/switch-role
+   */
+  @Post('switch-role')
+  async switchRole(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: SwitchRoleDto,
+  ) {
+    await this.ensureDatabaseOnline();
+    const session = await this.authSessionService.switchActiveRole(
+      principal.id,
+      principal.sid,
+      body?.role,
+    );
+    return {
+      success: true,
+      ...session,
     };
   }
 
@@ -1033,30 +1045,13 @@ export class AuthController {
    */
   @Get('profile')
   async getProfile(
-    @Query('userId') userId?: string,
-    @Query('phone') phone?: string,
+    @CurrentUser() principal: AuthenticatedUser,
     @Query('role') roleParam?: string,
   ) {
     await this.ensureDatabaseOnline();
 
-    if (!userId && !phone) {
-      throw new BadRequestException('User ID or Phone number is required to fetch profile.');
-    }
-
-    const cleanPhone = phone ? phone.trim().replace(/[^0-9]/g, '').slice(-10) : undefined;
-    const parsedId = userId ? parseInt(userId, 10) : undefined;
-
-    const user = await this.prisma.appUser.findFirst({
-      where: {
-        OR: [
-          ...(parsedId ? [{ id: parsedId }] : []),
-          ...(cleanPhone ? [
-            { phoneNumber: cleanPhone },
-            { phoneNumber: `+91${cleanPhone}` },
-            { phoneNumber: `91${cleanPhone}` },
-          ] : []),
-        ],
-      },
+    const user = await this.prisma.appUser.findUnique({
+      where: { id: principal.id },
       include: {
         rashi: {
           include: {
@@ -1181,44 +1176,16 @@ export class AuthController {
    * Dynamically update authenticated user's profile directly in database
    */
   @Put('profile')
-  async updateProfile(@Body() body: {
-    userId?: number;
-    phoneNumber?: string;
-    fullName?: string;
-    email?: string;
-    dateOfBirth?: string;
-    gender?: string;
-    rashi?: string;
-    rashiId?: number;
-    nakshatram?: string;
-    nakshatraId?: number;
-    city?: string;
-    state?: string;
-    district?: string;
-    pincode?: string;
-    preferredLang?: string;
-    favoriteDeity?: string;
-    profileImageUrl?: string;
-    avatarUrl?: string;
-    address?: string;
-    devotionalUpdatesEnabled?: boolean;
-  }) {
+  async updateProfile(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: UpdateProfileDto,
+  ) {
     await this.ensureDatabaseOnline();
 
-    const { userId, phoneNumber, fullName, email, dateOfBirth, gender, rashi, rashiId, nakshatram, nakshatraId, city, state, district, pincode, preferredLang, favoriteDeity, profileImageUrl, avatarUrl, address, devotionalUpdatesEnabled } = body;
-    const cleanPhone = phoneNumber ? phoneNumber.trim().replace(/[^0-9]/g, '').slice(-10) : undefined;
+    const { fullName, email, dateOfBirth, gender, rashi, rashiId, nakshatram, nakshatraId, city, state, district, pincode, preferredLang, favoriteDeity, profileImageUrl, avatarUrl, address, devotionalUpdatesEnabled } = body;
 
-    const existingUser = await this.prisma.appUser.findFirst({
-      where: {
-        OR: [
-          ...(userId ? [{ id: userId }] : []),
-          ...(cleanPhone ? [
-            { phoneNumber: cleanPhone },
-            { phoneNumber: `+91${cleanPhone}` },
-            { phoneNumber: `91${cleanPhone}` },
-          ] : []),
-        ],
-      },
+    const existingUser = await this.prisma.appUser.findUnique({
+      where: { id: principal.id },
     });
 
     if (!existingUser) {

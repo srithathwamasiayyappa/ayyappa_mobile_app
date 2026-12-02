@@ -1,6 +1,8 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { MasterService } from './master.service';
+import { Public } from '../../common/security/decorators';
 
+@Public()
 @Controller('master')
 export class MasterController {
   constructor(private readonly masterService: MasterService) {}

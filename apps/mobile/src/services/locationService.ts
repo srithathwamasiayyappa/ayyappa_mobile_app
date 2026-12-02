@@ -1,4 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
+import { Linking } from 'react-native';
+
+const RECENT_LOCATIONS_KEY = '@ayyappa_recent_locations';
 
 export interface UserLiveLocation {
   cityName: string;
@@ -187,7 +191,79 @@ export const LocationService = {
       }
     } catch {}
 
-    // Return previously saved location or Bengaluru default
+    // Return previously saved location or null
     return await this.getSavedLocation();
+  },
+
+  async requestForegroundCoordinates(): Promise<{
+    status: 'granted' | 'denied' | 'blocked';
+    lat?: number;
+    lng?: number;
+    cityName?: string;
+    state?: string;
+  }> {
+    try {
+      const existing = await Location.getForegroundPermissionsAsync();
+      let finalStatus = existing.status;
+      let canAskAgain = existing.canAskAgain;
+
+      if (finalStatus !== 'granted') {
+        const req = await Location.requestForegroundPermissionsAsync();
+        finalStatus = req.status;
+        canAskAgain = req.canAskAgain;
+      }
+
+      if (finalStatus !== 'granted') {
+        return { status: canAskAgain ? 'denied' : 'blocked' };
+      }
+
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+
+      let cityName = 'Current Location';
+      let state = '';
+      try {
+        const geo = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+        if (geo && geo[0]) {
+          cityName = geo[0].city || geo[0].subregion || geo[0].district || cityName;
+          state = geo[0].region || '';
+        }
+      } catch {}
+
+      return { status: 'granted', lat, lng, cityName, state };
+    } catch {
+      return { status: 'denied' };
+    }
+  },
+
+  async openLocationSettings(): Promise<void> {
+    try {
+      await Linking.openSettings();
+    } catch {}
+  },
+
+  async getRecentLocations(): Promise<UserLiveLocation[]> {
+    try {
+      const raw = await AsyncStorage.getItem(RECENT_LOCATIONS_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async saveRecentLocation(loc: UserLiveLocation): Promise<void> {
+    try {
+      const existing = await this.getRecentLocations();
+      const filtered = existing.filter(
+        (x) => x.cityName.toLowerCase() !== loc.cityName.toLowerCase(),
+      );
+      const next = [loc, ...filtered].slice(0, 5);
+      await AsyncStorage.setItem(RECENT_LOCATIONS_KEY, JSON.stringify(next));
+    } catch {}
   },
 };

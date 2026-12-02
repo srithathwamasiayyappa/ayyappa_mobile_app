@@ -1,47 +1,33 @@
-# Dependencies
 node_modules/
-.pnp
-.pnp.js
-
-# Testing & Coverage
-coverage/
-
-# Expo & Builds
 .expo/
 dist/
-web-build/
-
-# Android build artifacts and caches
-android/.gradle/
-android/build/
-android/app/build/
-android/.idea/
-android/*.iml
-android/app/*.iml
-android/local.properties
-android/release-signing.properties
-android/app/src/main/res/drawable-mdpi/
-android/app/src/main/res/raw/
-*.apk
-*.aab
-*.keystore
+out/
+apps/admin-panel/out/
+apps/website/dist/
+apps/website/dist-subpath/
+.next/
+apps/admin-panel/.next/
+npm-debug.*
 *.jks
 *.p8
 *.p12
 *.key
+*.mobileprovision
+*.orig.*
+.env
+.env.local
+cpanel.env
 
-# Backup & Temp
-*.bak
-*.bak.*
-*.tmp
+# Build outputs and deployment archives
+*.apk
+*.aab
+*.zip
+*.tar.gz
 
-# OS files
-.DS_Store
-Thumbs.db
+# Temporary root test dumps and screenshots
+/*.xml
+/*.png
+/*.jpg
+/*.jpeg
+/mapping.txt
 
-# Logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
