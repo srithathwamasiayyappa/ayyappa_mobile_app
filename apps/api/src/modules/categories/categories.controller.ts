@@ -736,7 +736,20 @@ export class CategoriesController {
           include: {
             parent: { include: { translations: { include: { language: true } } } },
             translations: { include: { language: true } },
-            devotionalContents: { select: { id: true, title: true, isPublished: true } },
+            devotionalContents: {
+              select: {
+                id: true,
+                title: true,
+                isPublished: true,
+                deities: {
+                  select: {
+                    deity: {
+                      select: { id: true, slug: true, name: true },
+                    },
+                  },
+                },
+              },
+            },
             subcategories: { select: { id: true } },
           },
         }),
@@ -753,7 +766,27 @@ export class CategoriesController {
 
           const titleFormatted = cat.slug.replace(/-/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
           const finalTitle = preferred?.title && preferred.title !== cat.slug ? preferred.title : titleFormatted;
+
+          // Collect explicit DB deity links from Admin Panel (DevotionalContentDeity)
+          const linkedDeities: Array<{ id: string; slug: string; name: string }> = [];
+          if (Array.isArray(cat.devotionalContents)) {
+            for (const dc of cat.devotionalContents as any[]) {
+              if (Array.isArray(dc?.deities)) {
+                for (const link of dc.deities) {
+                  if (link?.deity) {
+                    linkedDeities.push({
+                      id: String(link.deity.id),
+                      slug: String(link.deity.slug || '').toLowerCase(),
+                      name: String(link.deity.name || '').toLowerCase(),
+                    });
+                  }
+                }
+              }
+            }
+          }
+
           const deityResolved = this.resolveDeityFromDb(cat.slug, finalTitle, dbDeities);
+          const primaryLinked = linkedDeities[0];
 
           // Pure database-driven count: actual devotional contents or child subcategories from DB
           const count = cat.devotionalContents?.length || cat.subcategories?.length || 0;
@@ -777,8 +810,9 @@ export class CategoriesController {
             badge: null,
             badgeClass: null,
             filterTag: null,
-            deityId: deityResolved.deityId,
-            deityName: deityResolved.deityName,
+            deityId: primaryLinked ? primaryLinked.slug.replace(/^(lord-|goddess-|sri-)/, '') : deityResolved.deityId,
+            deityName: primaryLinked ? primaryLinked.name : deityResolved.deityName,
+            linkedDeities,
             type: cat.isAudio
               ? 'Audio / Bhajan'
               : pSlug === 'pooja'
@@ -791,28 +825,40 @@ export class CategoriesController {
           };
         });
 
-        // 1. Server-side Deity Filtering
+        // 1. Server-side Deity Filtering (strictly matches Admin-linked DevotionalContentDeity or explicit deity slug/title)
         if (deity && deity !== 'all') {
-          const normDeity = deity.toLowerCase().replace(/^(lord-|goddess-)/, '');
-          mappedItems = mappedItems.filter((item) => {
-            const itemD = (item.deityId || '').toLowerCase().replace(/^(lord-|goddess-)/, '');
+          const rawDeity = deity.toLowerCase().trim();
+          const normDeity = rawDeity.replace(/^(lord-|goddess-|sri-)/, '');
+          mappedItems = mappedItems.filter((item: any) => {
+            const itemD = (item.deityId || '').toLowerCase().replace(/^(lord-|goddess-|sri-)/, '');
             const itemSlug = (item.slug || '').toLowerCase();
             const itemTitle = (item.title || '').toLowerCase();
             const pSlug = (item.parentSlug || '').toLowerCase();
             const pTitle = (item.parentTitle || '').toLowerCase();
 
-            // Universal all-deity daily slokas (like Morning, Meal, Night Prayers, Nithya Paarayana)
+            // Check explicit DB links from DevotionalContentDeity (set in Admin Panel)
+            const hasDbDeityLink = Array.isArray(item.linkedDeities) && item.linkedDeities.some((ld: any) => {
+              const ldSlug = (ld.slug || '').replace(/^(lord-|goddess-|sri-)/, '');
+              return (
+                ld.id === rawDeity ||
+                ld.slug === rawDeity ||
+                ldSlug === normDeity ||
+                (ld.name || '').includes(normDeity)
+              );
+            });
+            if (hasDbDeityLink) return true;
+
+            // Only explicitly universal daily prayers (never arbitrary itemD === 'all')
             const isUniversal =
               itemSlug.includes('nithya-paarayana') ||
               itemSlug.includes('morning-prayers') ||
               itemSlug.includes('meal-prayers') ||
               itemSlug.includes('night-prayers') ||
-              itemD === 'all' ||
               itemSlug === 'nithya-paarayana-shlokamulu';
 
             return (
               isUniversal ||
-              itemD === normDeity ||
+              (itemD !== 'all' && itemD === normDeity) ||
               itemSlug.includes(normDeity) ||
               itemTitle.includes(normDeity) ||
               pSlug.includes(normDeity) ||
