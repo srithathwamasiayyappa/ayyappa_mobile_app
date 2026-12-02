@@ -419,7 +419,7 @@ export const ApiService = {
         if (res.ok) {
           const json = await res.json();
           const list = json?.data || (Array.isArray(json) ? json : []);
-          if (Array.isArray(list) && list.length > 0) {
+          if (Array.isArray(list)) {
             return list.map((item: any) => ({
               ...item,
               imageUrl: resolveMediaUrl(item.imageUrl || item.image),

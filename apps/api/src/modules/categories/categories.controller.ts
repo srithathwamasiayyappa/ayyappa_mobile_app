@@ -736,26 +736,32 @@ export class CategoriesController {
           include: {
             parent: { include: { translations: { include: { language: true } } } },
             translations: { include: { language: true } },
-            devotionalContents: {
-              select: {
-                id: true,
-                title: true,
-                isPublished: true,
-                deities: {
-                  select: {
-                    deity: {
-                      select: { id: true, slug: true, name: true },
-                    },
-                  },
-                },
-              },
-            },
+            devotionalContents: { select: { id: true, title: true, isPublished: true } },
             subcategories: { select: { id: true } },
           },
         }),
         this.getCustomImagesMap(),
         this.getDbDeities(),
       ]);
+
+      // Fetch explicit Admin Panel deity links (devotional_content_deities) safely via SQL
+      const contentDeitiesMap: Record<number, Array<{ id: string; slug: string; name: string }>> = {};
+      try {
+        const rows: any[] = await this.prisma.$queryRawUnsafe(`
+          SELECT dcd.devotional_content_id AS contentId, d.id AS deityId, d.slug AS deitySlug, d.name AS deityName
+          FROM devotional_content_deities dcd
+          INNER JOIN deities d ON d.id = dcd.deity_id
+        `);
+        for (const r of rows || []) {
+          const cid = Number(r.contentId);
+          if (!contentDeitiesMap[cid]) contentDeitiesMap[cid] = [];
+          contentDeitiesMap[cid].push({
+            id: String(r.deityId),
+            slug: String(r.deitySlug || '').toLowerCase(),
+            name: String(r.deityName || '').toLowerCase(),
+          });
+        }
+      } catch (_) {}
 
       if (items && items.length > 0) {
         let mappedItems = items.map((cat) => {
@@ -767,20 +773,13 @@ export class CategoriesController {
           const titleFormatted = cat.slug.replace(/-/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
           const finalTitle = preferred?.title && preferred.title !== cat.slug ? preferred.title : titleFormatted;
 
-          // Collect explicit DB deity links from Admin Panel (DevotionalContentDeity)
+          // Collect explicit DB deity links from Admin Panel (devotional_content_deities)
           const linkedDeities: Array<{ id: string; slug: string; name: string }> = [];
           if (Array.isArray(cat.devotionalContents)) {
             for (const dc of cat.devotionalContents as any[]) {
-              if (Array.isArray(dc?.deities)) {
-                for (const link of dc.deities) {
-                  if (link?.deity) {
-                    linkedDeities.push({
-                      id: String(link.deity.id),
-                      slug: String(link.deity.slug || '').toLowerCase(),
-                      name: String(link.deity.name || '').toLowerCase(),
-                    });
-                  }
-                }
+              const links = contentDeitiesMap[Number(dc.id)];
+              if (Array.isArray(links)) {
+                linkedDeities.push(...links);
               }
             }
           }

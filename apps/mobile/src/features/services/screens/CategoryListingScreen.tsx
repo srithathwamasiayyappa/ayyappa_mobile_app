@@ -369,8 +369,9 @@ export const CategoryListingScreen: React.FC<Props> = ({
       <SacredHeader title={displayTitle} onBack={onBack} />
 
       {/* =========================================================
-          2. HORIZONTAL DEITY FILTER ROW (All | Ayyappa | Shiva | Devi | Ganesha)
+          2. HORIZONTAL DEITY FILTER ROW (Only shown when no God was pre-selected)
          ========================================================= */}
+      {(!initialDeity || initialDeity === 'all') && (
       <View style={styles.filterBarContainer}>
         <ScrollView
           horizontal
@@ -413,6 +414,7 @@ export const CategoryListingScreen: React.FC<Props> = ({
           })}
         </ScrollView>
       </View>
+      )}
 
       {/* =========================================================
           3. VERTICAL LIST OF POOJA / CATEGORY CARDS
