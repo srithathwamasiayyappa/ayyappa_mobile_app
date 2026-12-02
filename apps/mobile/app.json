@@ -4,7 +4,7 @@
     "slug": "saranam-ayyappa",
     "version": "1.0.16",
     "orientation": "portrait",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
