@@ -25,6 +25,7 @@ import { CategorySkeleton } from '../../../components/common/CategorySkeleton';
 
 export interface ChooseDeityScreenProps {
   currentLanguage?: SupportedLanguage;
+  serviceFilter?: string;
   onContinue: (selectedDeity: DeityItem) => void;
   onBack: () => void;
 }
@@ -71,6 +72,7 @@ const SEARCH_PLACEHOLDERS: Record<string, string> = {
 
 export const ChooseDeityScreen: React.FC<ChooseDeityScreenProps> = ({
   currentLanguage = 'en',
+  serviceFilter,
   onContinue,
   onBack,
 }) => {
@@ -103,9 +105,47 @@ export const ChooseDeityScreen: React.FC<ChooseDeityScreenProps> = ({
       try {
         const data = await ApiService.getDeities({
           search: queryText || undefined,
+          service: serviceFilter || undefined,
           lang: currentLanguage,
         });
-        setDeities(Array.isArray(data) ? data : []);
+        let list = Array.isArray(data) ? data : [];
+        if (serviceFilter && serviceFilter !== 'all') {
+          const canonMap: Record<string, string> = {
+            pooja: 'pooja',
+            'pooja-vidhanam': 'pooja',
+            stotras: 'stotras',
+            'divine-stotras': 'stotras',
+            slokas: 'slokas',
+            'daily-slokas': 'slokas',
+            songs: 'bhajans',
+            bhajans: 'bhajans',
+            'bhajans-songs': 'bhajans',
+            darshan: 'darshan',
+            live: 'darshan',
+            'live-streams': 'darshan',
+            'temple-darshan': 'darshan',
+            festivals: 'festivals',
+            temples: 'temples',
+            'sacred-temples': 'temples',
+            sevas: 'annadanam',
+            annadanam: 'annadanam',
+            'associated-sevas': 'annadanam',
+          };
+          const rawSvc = serviceFilter.toLowerCase().trim();
+          const targetCanon = canonMap[rawSvc] || rawSvc;
+          list = list.filter((d: any) => {
+            const assigned: string[] =
+              Array.isArray(d?.devotionalServices) && d.devotionalServices.length > 0
+                ? d.devotionalServices
+                : (Array.isArray(d?.linkedCategoryIds) ? d.linkedCategoryIds : []);
+            return assigned.some((s) => {
+              const norm = String(s || '').toLowerCase().trim();
+              return (canonMap[norm] || norm) === targetCanon;
+            });
+          });
+        }
+        console.log('[ChooseDeityScreen] serviceFilter:', serviceFilter, 'rawCount:', Array.isArray(data) ? data.length : 0, 'filteredCount:', list.length);
+        setDeities(list);
       } catch (err: any) {
         console.warn('[ChooseDeityScreen] DB fetch notice:', err?.message || err);
         setError(err?.message || 'Failed to load deities from database.');
@@ -115,7 +155,7 @@ export const ChooseDeityScreen: React.FC<ChooseDeityScreenProps> = ({
         setRefreshing(false);
       }
     },
-    [currentLanguage]
+    [currentLanguage, serviceFilter]
   );
 
   useEffect(() => {

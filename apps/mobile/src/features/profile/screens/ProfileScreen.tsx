@@ -716,12 +716,12 @@ const PROFILE_I18N: Record<string, Record<string, string>> = {
     ml: 'ഭക്ത അക്കൗണ്ട് ഇല്ലാതാക്കൽ',
   },
   deleteWarningMsg: {
-    en: 'Swamiye Saranam Ayyappa! Requesting deletion will deactivate your account and revoke access to saved bookmarks and offerings. An OTP will be sent to your registered mobile number for verification.',
-    te: 'స్వామియే శరణం అయ్యప్ప! ఖాతా తొలగింపు అభ్యర్థన ప్రారంభించిన తర్వాత మీ నమోదిత మొబైల్ నంబరుకు ధృవీకరణ OTP పంపబడుతుంది.',
-    kn: 'ಸ್ವಾಮಿಯೇ ಶರಣಂ ಅಯ್ಯಪ್ಪ! ಖಾತೆ ಅಳಿಸುವಿಕೆ ಪ್ರಾರಂಭಿಸಲು ನಿಮ್ಮ ನೋಂದಾಯಿತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ ಪರಿಶೀಲನಾ OTP ಕಳುಹಿಸಲಾಗುತ್ತದೆ.',
-    ta: 'சுவாமியே சரணம் ஐயப்பா! கணக்கு நீக்க கோரிக்கையை தொடங்க உங்கள் பதிவு செய்யப்பட்ட மொபைல் எண்ணிற்கு OTP அனுப்பப்படும்.',
-    hi: 'स्वामीये शरणम अय्यप्पा! खाता हटाने का अनुरोध करने के लिए आपके पंजीकृत मोबाइल नंबर पर ओटीपी भेजा जाएगा।',
-    ml: 'സ്വാമിയേ ശരണം അയ്യപ്പാ! അക്കൗണ്ട് ഇല്ലാതാക്കൽ ആരംഭിക്കുന്നതിന് നിങ്ങളുടെ രജിസ്റ്റർ ചെയ്ത മൊബൈലിലേക്ക് ഒടിപി അയയ്ക്കും.',
+    en: 'Swamiye Saranam Ayyappa! Requesting deletion will deactivate your account and revoke access to saved bookmarks and offerings. An OTP will be sent to your registered email for verification.',
+    te: 'స్వామియే శరణం అయ్యప్ప! ఖాతా తొలగింపు అభ్యర్థన ప్రారంభించిన తర్వాత మీ నమోదిత ఇమెయిల్‌కు ధృవీకరణ OTP పంపబడుతుంది.',
+    kn: 'ಸ್ವಾಮಿಯೇ ಶರಣಂ ಅಯ್ಯಪ್ಪ! ಖಾತೆ ಅಳಿಸುವಿಕೆ ಪ್ರಾರಂಭಿಸಲು ನಿಮ್ಮ ನೋಂದಾಯಿತ ಇಮೇಲ್‌ಗೆ ಪರಿಶೀಲನಾ OTP ಕಳುಹಿಸಲಾಗುತ್ತದೆ.',
+    ta: 'சுவாமியே சரணம் ஐயப்பா! கணக்கு நீக்க கோரிக்கையை தொடங்க உங்கள் பதிவு செய்யப்பட்ட மின்னஞ்சலுக்கு OTP அனுப்பப்படும்.',
+    hi: 'स्वामीये शरणम अय्यप्पा! खाता हटाने का अनुरोध करने के लिए आपके पंजीकृत ईमेल पर ओटीपी भेजा जाएगा।',
+    ml: 'സ്വാമിയേ ശരണം അയ്യപ്പാ! അക്കൗണ്ട് ഇല്ലാതാക്കൽ ആരംഭിക്കുന്നതിന് നിങ്ങളുടെ രജിസ്റ്റർ ചെയ്ത ഇമെയിലിലേക്ക് ഒടിപി അയയ്ക്കും.',
   },
   reasonPlaceholder: {
     en: 'Reason for deletion (Optional)',
@@ -748,12 +748,12 @@ const PROFILE_I18N: Record<string, Record<string, string>> = {
     ml: '6 അക്ക ഒടിപി നൽകുക',
   },
   otpSentTo: {
-    en: 'OTP sent to registered number:',
-    te: 'నమోదిత నంబరుకు OTP పంపబడింది:',
-    kn: 'ನೋಂದಾಯಿತ ಸಂಖ್ಯೆಗೆ OTP ಕಳುಹಿಸಲಾಗಿದೆ:',
-    ta: 'பதிவு செய்யப்பட்ட எண்ணிற்கு OTP அனுப்பப்பட்டது:',
-    hi: 'पंजीकृत नंबर पर ओटीपी भेजा गया:',
-    ml: 'രജിസ്റ്റർ ചെയ്ത നമ്പറിലേക്ക് ഒടിപി അയച്ചു:',
+    en: 'OTP sent to registered email:',
+    te: 'నమోదిత ఇమెయిల్‌కు OTP పంపబడింది:',
+    kn: 'ನೋಂದಾಯಿತ ಇಮೇಲ್‌ಗೆ OTP ಕಳುಹಿಸಲಾಗಿದೆ:',
+    ta: 'பதிவு செய்யப்பட்ட மின்னஞ்சலுக்கு OTP அனுப்பப்பட்டது:',
+    hi: 'पंजीकृत ईमेल पर ओटीपी भेजा गया:',
+    ml: 'രജിസ്റ്റർ ചെയ്ത ഇമെയിലിലേക്ക് ഒടിപി അയച്ചു:',
   },
   confirmDeleteAction: {
     en: 'Verify OTP & Request Deletion',
@@ -1017,22 +1017,30 @@ export const ProfileScreen: React.FC<Props> = ({
     return () => clearTimeout(timer);
   }, [otpCountdown]);
 
-  const handleSendDeletionOtp = async () => {
-    const candidatePhone = profile?.phoneNumber || currentUser?.phoneNumber || currentUser?.phone || '';
+  const getRegisteredEmail = () => {
     const candidateEmail = profile?.email || currentUser?.email || '';
-    const rawPhone = candidatePhone && !String(candidatePhone).includes('@') ? String(candidatePhone).trim() : '';
-    const rawEmail = String(candidateEmail || (String(candidatePhone).includes('@') ? candidatePhone : '')).trim();
-    // Default to mobile number if both are present; otherwise use email
-    const otpTarget = rawPhone || rawEmail;
+    const candidatePhone = profile?.phoneNumber || currentUser?.phoneNumber || currentUser?.phone || '';
+    const rawEmail = String(
+      candidateEmail || (String(candidatePhone).includes('@') ? candidatePhone : '')
+    ).trim();
+    return rawEmail.includes('@') ? rawEmail : '';
+  };
 
-    if (!otpTarget) {
-      showAlert('Verification Error', 'Registered mobile number or email not found. Please log in again.', undefined, 'error');
+  const handleSendDeletionOtp = async () => {
+    const registeredEmail = getRegisteredEmail();
+    if (!registeredEmail) {
+      showAlert(
+        'Email Required',
+        'Email is not added in your profile. Please add your email in Edit Profile to delete your account.',
+        undefined,
+        'error'
+      );
       return;
     }
     setDeleteLoading(true);
     setDeleteError(null);
     try {
-      const res = await ApiService.sendOtp(otpTarget, 'delete_account');
+      const res = await ApiService.sendDeletionEmailOtp();
       if (res && res.error) {
         setDeleteError(res.error || 'Failed to send verification OTP');
       } else {
@@ -1048,7 +1056,7 @@ export const ProfileScreen: React.FC<Props> = ({
 
   const handleConfirmDeletion = async () => {
     if (!deleteOtp || deleteOtp.trim().length < 4) {
-      setDeleteError('Please enter the 6-digit OTP received on your mobile.');
+      setDeleteError('Please enter the 6-digit OTP received on your email.');
       return;
     }
     const userId = currentUser?.id || profile?.id;
@@ -2451,6 +2459,16 @@ export const ProfileScreen: React.FC<Props> = ({
                   style={styles.groupedMenuRow}
                   activeOpacity={0.75}
                   onPress={() => {
+                    const registeredEmail = getRegisteredEmail();
+                    if (!registeredEmail) {
+                      showAlert(
+                        'Email Required',
+                        'Email is not added in your profile. Please add your email in Edit Profile to delete your account.',
+                        undefined,
+                        'error'
+                      );
+                      return;
+                    }
                     setDeleteReason('');
                     setDeleteOtp('');
                     setDeleteError(null);
@@ -2917,15 +2935,13 @@ export const ProfileScreen: React.FC<Props> = ({
                   />
 
                   <View style={styles.phoneVerificationRow}>
-                    <Text style={styles.phoneVerificationLabel}>
-                      {String(displayPhone || '').includes('@') ? 'Registered Email:' : 'Registered Phone:'}
-                    </Text>
+                    <Text style={styles.phoneVerificationLabel}>Registered Email:</Text>
                     <Text
                       style={[styles.phoneVerificationValue, { flex: 1, textAlign: 'right' }]}
                       numberOfLines={1}
                       ellipsizeMode="middle"
                     >
-                      {displayPhone}
+                      {getRegisteredEmail()}
                     </Text>
                   </View>
 
@@ -2947,7 +2963,7 @@ export const ProfileScreen: React.FC<Props> = ({
                   <Text style={styles.deleteOtpHeading}>{t('enterOtpTitle')}</Text>
                   <Text style={styles.deleteOtpSub}>
                     {t('otpSentTo')}{' '}
-                    <Text style={{ fontWeight: '700', color: '#0C251E' }}>{displayPhone}</Text>
+                    <Text style={{ fontWeight: '700', color: '#0C251E' }}>{getRegisteredEmail()}</Text>
                   </Text>
 
                   <TextInput

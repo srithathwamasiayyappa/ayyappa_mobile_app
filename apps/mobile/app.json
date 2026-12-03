@@ -2,9 +2,9 @@
   "expo": {
     "name": "Saranam Ayyappa",
     "slug": "saranam-ayyappa",
-    "version": "1.0.16",
+    "version": "1.0.17",
     "orientation": "portrait",
-    "newArchEnabled": false,
+    "newArchEnabled": true,
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
@@ -27,7 +27,7 @@
     },
     "android": {
       "package": "com.saranam.ayyappa",
-      "versionCode": 16,
+      "versionCode": 17,
       "googleServicesFile": "./google-services.json",
       "splash": {
         "image": "./assets/splash.png",

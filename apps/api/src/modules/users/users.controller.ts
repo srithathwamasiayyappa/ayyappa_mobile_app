@@ -56,13 +56,106 @@ export class UsersController {
     });
   }
 
+  @Post('me/send-deletion-otp')
+  async sendDeletionOtp(@CurrentUser() principal: AuthenticatedUser) {
+    return this.usersService.sendDeletionEmailOtp(principal.id);
+  }
+
+  @Post('me/create-password')
+  async createPassword(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: { password: string; confirmPassword: string },
+  ) {
+    return this.usersService.createUserPassword(principal.id, body.password, body.confirmPassword);
+  }
+
+  @Post('me/change-password')
+  async changePassword(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: { currentPassword?: string; newPassword: string; confirmPassword: string },
+  ) {
+    return this.usersService.changeUserPassword(
+      principal.id,
+      body.currentPassword,
+      body.newPassword,
+      body.confirmPassword,
+      (principal as any).sessionId,
+    );
+  }
+
+  @Post('me/mobile/request-otp')
+  async requestMobileLinkOtp(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: { phoneNumber: string },
+  ) {
+    return this.usersService.requestMobileLinkOtp(principal.id, body.phoneNumber);
+  }
+
+  @Post('me/mobile/verify')
+  async verifyMobileLink(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: { phoneNumber: string; otp: string },
+  ) {
+    return this.usersService.verifyAndLinkMobile(principal.id, body.phoneNumber, body.otp);
+  }
+
+  @Post('me/email/request-otp')
+  async requestEmailLinkOtp(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: { email: string },
+  ) {
+    return this.usersService.requestEmailLinkOtp(principal.id, body.email);
+  }
+
+  @Post('me/email/verify')
+  async verifyEmailLink(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: { email: string; otp: string },
+  ) {
+    return this.usersService.verifyAndLinkEmail(principal.id, body.email, body.otp);
+  }
+
+  @Get('me/linked-accounts')
+  async getLinkedAccounts(@CurrentUser() principal: AuthenticatedUser) {
+    return this.usersService.getLinkedAccounts(principal.id);
+  }
+
+  @Post('me/unlink-provider')
+  async unlinkProvider(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: { provider: 'google' | 'apple' },
+  ) {
+    if (body?.provider !== 'google' && body?.provider !== 'apple') {
+      throw new BadRequestException('Provider must be google or apple.');
+    }
+    return this.usersService.unlinkProvider(principal.id, body.provider, (principal as any).sessionId);
+  }
+
+  @Get('me/sessions')
+  async getActiveSessions(@CurrentUser() principal: AuthenticatedUser) {
+    return this.usersService.getActiveSessions(principal.id, (principal as any).sessionId);
+  }
+
+  @Delete('me/sessions/:sessionId')
+  async revokeSession(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Param('sessionId') sessionId: string,
+  ) {
+    return this.usersService.revokeUserSession(principal.id, sessionId);
+  }
+
+  @Post('me/sessions/logout-all')
+  async logoutAllSessions(@CurrentUser() principal: AuthenticatedUser) {
+    return this.usersService.logoutAllUserSessions(principal.id);
+  }
+
   @Post('me/request-deletion')
   async requestAccountDeletion(
     @CurrentUser() principal: AuthenticatedUser,
     @Body() body: { otp: string; reason?: string },
   ) {
     if (!body.otp || body.otp.trim().length !== 6) {
-      throw new BadRequestException('Please enter the 6-digit OTP sent to your mobile number.');
+      throw new BadRequestException('Please enter the 6-digit OTP sent to your registered email.');
     }
     return this.usersService.requestAccountDeletion(principal.id, body.otp.trim(), body.reason);
   }

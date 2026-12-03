@@ -141,6 +141,7 @@ import { OnboardingScreen } from './src/features/onboarding/screens/OnboardingSc
 import { ChooseDeityScreen } from './src/features/deity/screens/ChooseDeityScreen';
 import { RoleSelectionScreen, UserRole } from './src/features/auth/screens/RoleSelectionScreen';
 import { AuthScreen } from './src/features/auth/screens/AuthScreen';
+import { CompleteAccountScreen } from './src/features/auth/screens/CompleteAccountScreen';
 import { LanguageSelectionScreen } from './src/features/language/screens/LanguageSelectionScreen';
 import { HomeScreen } from './src/features/home/screens/HomeScreen';
 import { ServicesScreen } from './src/features/services/screens/ServicesScreen';
@@ -683,7 +684,11 @@ export default function App() {
   const handleAuthSuccess = (user: any) => {
     setCurrentUser(user);
     StorageService.setStoredUser(user);
-    // After login screen -> strictly proceed to Language Selection
+    if (user?.accountCompletion?.needsCompletion) {
+      setCurrentScreen('complete_account');
+      StorageService.saveNavigationState('complete_account', null);
+      return;
+    }
     setCurrentScreen(hasLanguageSelected ? 'home' : 'language');
     StorageService.saveNavigationState(hasLanguageSelected ? 'home' : 'language', null);
   };
@@ -761,7 +766,7 @@ export default function App() {
   const handleOpenDetail = (id: string, title: string, deity?: string, forceDirect = false) => {
     if (!forceDirect && isGodSelectionService(id)) {
       setPendingServiceTarget({ id, title });
-      navigateTo('choose_deity');
+      navigateTo('choose_deity', { id, title });
       return;
     }
     const activeDeity = deity || currentDeity?.id || currentDeity?.slug || 'all';
@@ -1017,6 +1022,7 @@ export default function App() {
           {currentScreen === 'choose_deity' && (
             <ChooseDeityScreen
               currentLanguage={selectedLanguage}
+              serviceFilter={pendingServiceTarget?.id || activeDetail?.id}
               onContinue={handleDeityContinue}
               onBack={handleDeityBack}
             />
@@ -1030,6 +1036,20 @@ export default function App() {
               onLoginSuccess={handleAuthSuccess}
               onSkip={handleSkipAuth}
               onBack={handleAuthBack}
+            />
+          )}
+
+          {currentScreen === 'complete_account' && (
+            <CompleteAccountScreen
+              currentLanguage={selectedLanguage}
+              onComplete={() => {
+                setCurrentScreen(hasLanguageSelected ? 'home' : 'language');
+                StorageService.saveNavigationState(hasLanguageSelected ? 'home' : 'language', null);
+              }}
+              onSkip={() => {
+                setCurrentScreen(hasLanguageSelected ? 'home' : 'language');
+                StorageService.saveNavigationState(hasLanguageSelected ? 'home' : 'language', null);
+              }}
             />
           )}
 

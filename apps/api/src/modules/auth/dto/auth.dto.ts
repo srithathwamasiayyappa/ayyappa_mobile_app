@@ -231,3 +231,138 @@ export class UpdateProfileDto {
   @IsBoolean()
   devotionalUpdatesEnabled?: boolean;
 }
+
+export class MobileContinueDto {
+  @IsString()
+  @MinLength(10)
+  @MaxLength(25)
+  phoneNumber!: string;
+}
+
+export class LoginPasswordDto {
+  @IsString()
+  @MinLength(5)
+  @MaxLength(150)
+  identifier!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(256)
+  password!: string;
+
+  @IsOptional()
+  @IsIn(['CUSTOMER', 'DHARMA_KARTHA', 'DEVOTEE'])
+  role?: 'CUSTOMER' | 'DHARMA_KARTHA' | 'DEVOTEE';
+}
+
+export class LoginEmailPasswordDto {
+  @IsEmail()
+  @MaxLength(150)
+  email!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(256)
+  password!: string;
+
+  @IsOptional()
+  @IsIn(['CUSTOMER', 'DHARMA_KARTHA', 'DEVOTEE'])
+  role?: 'CUSTOMER' | 'DHARMA_KARTHA' | 'DEVOTEE';
+}
+
+export class CompleteAccountDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  fullName!: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(15)
+  @MaxLength(256)
+  password?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(256)
+  confirmPassword?: string;
+
+  @IsOptional()
+  @IsIn(['CUSTOMER', 'DHARMA_KARTHA', 'DEVOTEE'])
+  desiredRole?: 'CUSTOMER' | 'DHARMA_KARTHA' | 'DEVOTEE';
+
+  @IsOptional()
+  @IsBoolean()
+  acceptedTerms?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  preferredLang?: string;
+}
+
+export class CreatePasswordDto {
+  @IsString()
+  @MinLength(15)
+  @MaxLength(256)
+  password!: string;
+
+  @IsString()
+  @MinLength(15)
+  @MaxLength(256)
+  confirmPassword!: string;
+}
+
+export class ChangePasswordDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(256)
+  currentPassword?: string;
+
+  @IsString()
+  @MinLength(15)
+  @MaxLength(256)
+  newPassword!: string;
+
+  @IsString()
+  @MinLength(15)
+  @MaxLength(256)
+  confirmPassword!: string;
+}
+
+export class ForgotPasswordDto {
+  @IsString()
+  @MinLength(5)
+  @MaxLength(150)
+  identifier!: string;
+
+  @IsOptional()
+  @IsIn(['MOBILE', 'EMAIL'])
+  channel?: 'MOBILE' | 'EMAIL';
+}
+
+export class ResetPasswordDto {
+  @IsString()
+  @MinLength(5)
+  @MaxLength(150)
+  identifier!: string;
+
+  @IsString()
+  @MinLength(4)
+  @MaxLength(12)
+  otp!: string;
+
+  @IsString()
+  @MinLength(15)
+  @MaxLength(256)
+  newPassword!: string;
+
+  @IsString()
+  @MinLength(15)
+  @MaxLength(256)
+  confirmPassword!: string;
+
+  @IsOptional()
+  @IsIn(['MOBILE', 'EMAIL'])
+  channel?: 'MOBILE' | 'EMAIL';
+}

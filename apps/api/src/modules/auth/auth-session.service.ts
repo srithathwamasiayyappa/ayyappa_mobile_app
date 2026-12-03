@@ -220,4 +220,108 @@ export class AuthSessionService {
   async logoutAllSessions(userId: number): Promise<void> {
     await this.tokenService.revokeAllUserSessions(userId);
   }
+
+  /**
+   * Verifies that the original credential authentication for this session family
+   * occurred within `maxAgeMs` (default 30 minutes). Refresh-token rotation does
+   * NOT renew this timestamp because we check the earliest session in `sessionFamilyId`.
+   */
+  async assertRecentAuthentication(
+    userId: number,
+    sessionId?: string,
+    maxAgeMs = 30 * 60 * 1000,
+  ): Promise<void> {
+    if (!sessionId || !this.prisma.userSession?.findUnique) {
+      return;
+    }
+    const currentSession = await this.prisma.userSession.findUnique({
+      where: { id: sessionId },
+    });
+    if (!currentSession || currentSession.userId !== userId || currentSession.revokedAt) {
+      throw new UnauthorizedException('Session is no longer valid. Please sign in again.');
+    }
+
+    let originalAuthTime = currentSession.createdAt ? new Date(currentSession.createdAt).getTime() : Date.now();
+    if (currentSession.sessionFamilyId && this.prisma.userSession?.findFirst) {
+      const rootSession = await this.prisma.userSession.findFirst({
+        where: {
+          sessionFamilyId: currentSession.sessionFamilyId,
+          userId,
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+      if (rootSession?.createdAt) {
+        originalAuthTime = new Date(rootSession.createdAt).getTime();
+      }
+    }
+
+    if (Date.now() - originalAuthTime > maxAgeMs) {
+      throw new UnauthorizedException(
+        'Recent authentication required for this security action. Please sign in again.',
+      );
+    }
+  }
+
+  async getAccountCompletionStatus(userId: number, activeRole?: string) {
+    const user = await this.prisma.appUser.findUnique({
+      where: { id: userId },
+      include: {
+        socialAccounts: true,
+      },
+    });
+    if (!user || user.isDeleted) {
+      throw new UnauthorizedException('User account not found.');
+    }
+
+    const { roles, dharmaKarthaStatus } = await this.resolveUserEntitlements(userId);
+    const hasPhone = Boolean(user.phoneNumber && !user.phoneNumber.includes('@'));
+    const mobileVerified = Boolean((user as any).mobileVerified || hasPhone);
+    const hasEmail = Boolean(user.email && user.email.includes('@'));
+    const emailVerified = Boolean((user as any).emailVerified);
+    const hasPassword = Boolean(user.passwordHash);
+    const profileCompleted =
+      Boolean(user.profileCompletedAt) || user.profileOnboardingStatus === 'COMPLETED';
+
+    const providerSet = new Set<string>();
+    for (const sa of user.socialAccounts || []) {
+      if (sa.provider) providerSet.add(sa.provider.toUpperCase());
+    }
+    if (user.googleId) providerSet.add('GOOGLE');
+    if ((user as any).appleId) providerSet.add('APPLE');
+    if (hasPassword) providerSet.add('PASSWORD');
+    if (mobileVerified) providerSet.add('MOBILE_OTP');
+
+    const requiredSetupActions: string[] = [];
+    if (!profileCompleted || !user.fullName?.trim()) {
+      requiredSetupActions.push('COMPLETE_PROFILE');
+    }
+    if (!hasPassword) {
+      requiredSetupActions.push('CREATE_PASSWORD');
+    }
+    if (!mobileVerified) {
+      requiredSetupActions.push('VERIFY_MOBILE');
+    }
+    if (!emailVerified) {
+      requiredSetupActions.push('VERIFY_EMAIL');
+    }
+
+    const resolvedActiveRole = activeRole
+      ? toLegacyClientRole(normalizeRole(activeRole))
+      : toLegacyClientRole(roles.includes('DHARMA_KARTHA') && dharmaKarthaStatus !== 'NONE' ? 'DHARMA_KARTHA' : 'DEVOTEE');
+
+    return {
+      profileCompleted,
+      mobileVerified,
+      emailVerified,
+      hasPassword,
+      linkedProviders: Array.from(providerSet),
+      availableRoles: roles.map((r) => toLegacyClientRole(r)),
+      activeRole: resolvedActiveRole,
+      dharmaKarthaStatus,
+      requiredSetupActions,
+      fullName: user.fullName || '',
+      phoneNumber: hasPhone ? user.phoneNumber : null,
+      email: hasEmail ? user.email : null,
+    };
+  }
 }

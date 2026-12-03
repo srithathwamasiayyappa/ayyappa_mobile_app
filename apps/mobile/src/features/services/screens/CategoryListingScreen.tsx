@@ -249,20 +249,45 @@ export const CategoryListingScreen: React.FC<Props> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [dynamicItems, setDynamicItems] = useState<ListingItem[] | null>(null);
+  const [serviceDeities, setServiceDeities] = useState<Array<{ id: string; label: string }>>([]);
+  const [deitiesLoaded, setDeitiesLoaded] = useState<boolean>(false);
 
-  // Dynamic filter tabs including active deity
+  // Fetch deities assigned to this devotional service strictly from DB (no static fallback)
+  useEffect(() => {
+    let isCancelled = false;
+    setDeitiesLoaded(false);
+    ApiService.getDeities({ service: categoryId, lang: currentLanguage })
+      .then((rows) => {
+        if (isCancelled) return;
+        const mapped = (Array.isArray(rows) ? rows : []).map((d) => ({
+          id: String((d as any).slug || d.id || '').toLowerCase().trim(),
+          label: d.name || String((d as any).slug || d.id || ''),
+        })).filter((d) => Boolean(d.id));
+        setServiceDeities(mapped);
+        setDeitiesLoaded(true);
+      })
+      .catch(() => {
+        if (isCancelled) return;
+        setServiceDeities([]);
+        setDeitiesLoaded(true);
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [categoryId, currentLanguage]);
+
+  // Dynamic filter tabs strictly from DB-assigned deities for this service
   const filterTabs = React.useMemo(() => {
-    if (!initialDeity || initialDeity === 'all') return BASE_FILTER_TABS;
-    const exists = BASE_FILTER_TABS.some((t) => t.id === initialDeity);
-    if (!exists) {
-      const cleanLabel = initialDeity
-        .replace(/^lord-/, '')
-        .replace(/-/g, ' ')
-        .replace(/\b\w/g, (l) => l.toUpperCase());
-      return [...BASE_FILTER_TABS, { id: initialDeity, label: cleanLabel }];
+    const allLabel = DEITY_TAB_LABELS[(currentLanguage || 'en').toLowerCase()]?.all || 'All';
+    const base = [{ id: 'all', label: allLabel }, ...serviceDeities];
+    if (!initialDeity || initialDeity === 'all') return base;
+    const normInit = initialDeity.toLowerCase().trim();
+    const exists = base.some((t) => t.id === normInit);
+    if (!exists && deitiesLoaded) {
+      return base;
     }
-    return BASE_FILTER_TABS;
-  }, [initialDeity]);
+    return base;
+  }, [serviceDeities, initialDeity, currentLanguage, deitiesLoaded]);
 
   // Load subcategories dynamically from DB via API (Instant live sync with Admin Panel)
   const fetchSubcategories = useCallback(async (isRefresh = false, overrideDeity?: string) => {
@@ -353,11 +378,26 @@ export const CategoryListingScreen: React.FC<Props> = ({
     CATEGORY_TITLES_BY_LANG.en[normCatId] ||
     'Devotional Services';
 
-  // Strictly database-driven via API: zero mock or fallback data
+  // Strictly database-driven via API: filter to only deities assigned to this devotional service in DB
   const allCategoryItems = dynamicItems || [];
+  const allowedDeitySet = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const d of serviceDeities) {
+      const raw = d.id.toLowerCase().trim();
+      set.add(raw);
+      set.add(raw.replace(/^(lord-|goddess-|sri-)/, ''));
+    }
+    return set;
+  }, [serviceDeities]);
 
-  // Strictly server-side filtered by backend /categories/subcategories?deity=...
-  const filteredItems = allCategoryItems;
+  const filteredItems = React.useMemo(() => {
+    if (!deitiesLoaded) return allCategoryItems;
+    return allCategoryItems.filter((item) => {
+      const d = (item.deityId || '').toLowerCase().trim();
+      const norm = d.replace(/^(lord-|goddess-|sri-)/, '');
+      return d === 'all' || allowedDeitySet.has(d) || allowedDeitySet.has(norm);
+    });
+  }, [allCategoryItems, deitiesLoaded, allowedDeitySet]);
 
   return (
     <View style={styles.root}>

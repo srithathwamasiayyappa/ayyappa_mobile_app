@@ -4,6 +4,7 @@ import {
   InternalServerErrorException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { execFileSync } from 'child_process';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -63,10 +64,8 @@ export class PrivateDocumentService {
       );
     }
 
-    if (process.env.MALWARE_SCAN_REQUIRED === 'true' && !process.env.CLAMSCAN_PATH?.trim()) {
-      throw new ServiceUnavailableException(
-        'Document upload is disabled until server-side malware scanning is configured.',
-      );
+    if (process.env.MALWARE_SCAN_REQUIRED === 'true') {
+      this.scanBufferWithScanner(buffer, detected.ext);
     }
 
     const sha256Hash = crypto.createHash('sha256').update(buffer).digest('hex');
@@ -102,6 +101,44 @@ export class PrivateDocumentService {
       sha256Hash,
       byteSize: buffer.length,
     };
+  }
+
+  private scanBufferWithScanner(buffer: Buffer, ext: string): void {
+    const scannerPath = process.env.CLAMSCAN_PATH?.trim();
+    if (!scannerPath || !fs.existsSync(scannerPath)) {
+      throw new ServiceUnavailableException(
+        'Document upload is disabled until server-side malware scanning is configured.',
+      );
+    }
+    const tmpDir = path.join(this.baseDir, '_tmp_scan');
+    if (!fs.existsSync(tmpDir)) {
+      fs.mkdirSync(tmpDir, { recursive: true, mode: 0o700 });
+    }
+    const tempFile = path.join(tmpDir, `scan_${crypto.randomUUID()}.${ext}`);
+    fs.writeFileSync(tempFile, buffer, { mode: 0o600 });
+    try {
+      execFileSync(scannerPath, ['--no-summary', tempFile], {
+        timeout: 15000,
+        windowsHide: true,
+        stdio: 'pipe',
+      });
+    } catch (err: any) {
+      if (err && err.status === 1) {
+        const quarantineDir = path.join(this.baseDir, '_quarantine');
+        if (!fs.existsSync(quarantineDir)) {
+          fs.mkdirSync(quarantineDir, { recursive: true, mode: 0o700 });
+        }
+        try {
+          fs.renameSync(tempFile, path.join(quarantineDir, path.basename(tempFile)));
+        } catch {}
+        throw new BadRequestException('Uploaded document failed malware scan and was quarantined.');
+      }
+      throw new ServiceUnavailableException('Malware scanning failed; upload rejected.');
+    } finally {
+      try {
+        if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
+      } catch {}
+    }
   }
 
   encryptSecretString(plainText: string): string {

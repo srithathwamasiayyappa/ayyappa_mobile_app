@@ -6,6 +6,7 @@ import {
   Put,
   Query,
   BadRequestException,
+  ConflictException,
   UnauthorizedException,
   NotFoundException,
   ServiceUnavailableException,
@@ -15,6 +16,7 @@ import { Throttle } from '@nestjs/throttler';
 import { PrismaService } from '../../database/prisma.service';
 import { Msg91Service } from './msg91.service';
 import { KeyedOtpManager } from './keyed-otp.manager';
+import { EmailOtpService } from '../../common/email/email-otp.service';
 import { FirebaseAuthService } from './firebase-auth.service';
 import { AuthSessionService } from './auth-session.service';
 import { TokenService } from '../../common/security/token.service';
@@ -32,7 +34,16 @@ import {
   SwitchRoleDto,
   DeleteAccountDto,
   UpdateProfileDto,
+  MobileContinueDto,
+  LoginPasswordDto,
+  LoginEmailPasswordDto,
+  CompleteAccountDto,
+  CreatePasswordDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
 } from './dto/auth.dto';
+import { normalizeMobileNumber, getPhoneLookupVariants } from '../../common/utils/phone.util';
+import { validatePasswordPolicy, hashPassword, verifyPassword } from '../../common/security/password.util';
 import * as crypto from 'crypto';
 
 @Controller('auth')
@@ -1363,6 +1374,584 @@ export class AuthController {
         addressLine: userDisplayAddress,
         profileOnboardingStatus: updatedUser.profileOnboardingStatus,
       },
+    };
+  }
+
+  /**
+   * Non-enumerating Mobile Number Continuation
+   * POST /api/v1/auth/mobile/continue
+   * Validates & normalizes the mobile number without disclosing whether it is registered or has a password.
+   */
+  @Public()
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
+  @Post('mobile/continue')
+  async mobileContinue(@Body() body: MobileContinueDto) {
+    await this.ensureDatabaseOnline();
+    const normalized = normalizeMobileNumber(body.phoneNumber);
+    return {
+      success: true,
+      normalizedPhone: normalized.canonicalE164,
+      nextStep: 'AUTH_METHODS',
+      methods: ['PASSWORD', 'OTP'],
+      message: 'Continue with your password or request a verification OTP.',
+    };
+  }
+
+  /**
+   * Unified Password Login (Mobile Number or Verified Email + Password)
+   * POST /api/v1/auth/login-password
+   */
+  @Public()
+  @Throttle({ default: { limit: 8, ttl: 60000 } })
+  @Post('login-password')
+  async loginWithPassword(@Body() body: LoginPasswordDto) {
+    await this.ensureDatabaseOnline();
+    const rawIdentifier = String(body.identifier || '').trim();
+    const isEmail = rawIdentifier.includes('@');
+
+    let user: any = null;
+    if (isEmail) {
+      const cleanEmail = rawIdentifier.toLowerCase();
+      user = await this.prisma.appUser.findUnique({
+        where: { email: cleanEmail },
+      });
+      if (!user || !(user as any).emailVerified) {
+        throw new UnauthorizedException('Invalid credentials or email is not verified.');
+      }
+    } else {
+      const variants = getPhoneLookupVariants(rawIdentifier);
+      user = await this.prisma.appUser.findFirst({
+        where: {
+          phoneNumber: { in: variants },
+        },
+      });
+    }
+
+    if (!user || user.isDeleted) {
+      throw new UnauthorizedException('Invalid credentials.');
+    }
+    if (user.isSuspended) {
+      throw new UnauthorizedException('This devotee account has been suspended. Please contact temple administration.');
+    }
+    if (!user.passwordHash) {
+      throw new UnauthorizedException('Invalid credentials. If you have not set a password yet, please continue with OTP.');
+    }
+
+    const passwordOk = await verifyPassword(body.password, user.passwordHash);
+    if (!passwordOk) {
+      throw new UnauthorizedException('Invalid credentials.');
+    }
+
+    const session = await this.authSessionService.issueSessionForUser(
+      { id: user.id },
+      body.role,
+    );
+    const accountCompletion = await this.authSessionService.getAccountCompletionStatus(
+      user.id,
+      session.activeRole,
+    );
+
+    return {
+      success: true,
+      ...session,
+      user: {
+        id: user.id,
+        fullName: user.fullName || '',
+        phoneNumber: user.phoneNumber,
+        email: user.email,
+        preferredLang: user.preferredLang || 'te',
+        role: session.activeRole,
+        roles: session.roles,
+        profileImageUrl: user.profileImageUrl || '',
+        profileOnboardingStatus: user.profileOnboardingStatus,
+      },
+      accountCompletion,
+    };
+  }
+
+  /**
+   * Verified Email + Password Login
+   * POST /api/v1/auth/login-email-password
+   */
+  @Public()
+  @Throttle({ default: { limit: 8, ttl: 60000 } })
+  @Post('login-email-password')
+  async loginWithEmailPassword(@Body() body: LoginEmailPasswordDto) {
+    return this.loginWithPassword({
+      identifier: body.email,
+      password: body.password,
+      role: body.role,
+    });
+  }
+
+  /**
+   * Authoritative Account Completion Status (Authenticated Owner Only)
+   * GET /api/v1/auth/account-status
+   */
+  @Get('account-status')
+  async getAccountStatus(@CurrentUser() principal: AuthenticatedUser) {
+    await this.ensureDatabaseOnline();
+    const accountCompletion = await this.authSessionService.getAccountCompletionStatus(
+      principal.id,
+      (principal as any).activeRole || (principal as any).role,
+    );
+    return {
+      success: true,
+      accountCompletion,
+    };
+  }
+
+  /**
+   * Complete Your Account Setup (Authenticated User)
+   * POST /api/v1/auth/complete-account
+   */
+  @Post('complete-account')
+  async completeAccount(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: CompleteAccountDto,
+  ) {
+    await this.ensureDatabaseOnline();
+    const user = await this.prisma.appUser.findUnique({
+      where: { id: principal.id },
+    });
+    if (!user || user.isDeleted) {
+      throw new NotFoundException('Devotee account not found.');
+    }
+
+    const updateData: any = {
+      fullName: body.fullName.trim(),
+      profileOnboardingStatus: 'COMPLETED',
+      profileCompletedAt: user.profileCompletedAt || new Date(),
+    };
+    if (body.preferredLang) {
+      updateData.preferredLang = body.preferredLang.trim();
+    }
+
+    if (body.password) {
+      validatePasswordPolicy(body.password, body.confirmPassword);
+      const { hash, algo } = await hashPassword(body.password);
+      updateData.passwordHash = hash;
+      updateData.passwordAlgo = algo;
+      updateData.passwordUpdatedAt = new Date();
+    }
+
+    if (body.desiredRole === 'DHARMA_KARTHA' && user.dharmaKarthaStatus === 'NONE') {
+      updateData.dharmaKarthaStatus = 'PENDING_ONBOARDING';
+    }
+
+    await this.prisma.appUser.update({
+      where: { id: principal.id },
+      data: updateData,
+    });
+
+    const accountCompletion = await this.authSessionService.getAccountCompletionStatus(
+      principal.id,
+      (principal as any).activeRole || (principal as any).role,
+    );
+
+    return {
+      success: true,
+      message: 'Account setup completed successfully.',
+      accountCompletion,
+    };
+  }
+
+  /**
+   * Create Password for Authenticated User without Password
+   * POST /api/v1/auth/create-password
+   */
+  @Post('create-password')
+  async createPassword(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: CreatePasswordDto,
+  ) {
+    await this.ensureDatabaseOnline();
+    validatePasswordPolicy(body.password, body.confirmPassword);
+
+    const user = await this.prisma.appUser.findUnique({
+      where: { id: principal.id },
+    });
+    if (!user || user.isDeleted) {
+      throw new NotFoundException('Devotee account not found.');
+    }
+    if (user.passwordHash) {
+      throw new BadRequestException('A password is already configured. Please use Change Password.');
+    }
+
+    await this.authSessionService.assertRecentAuthentication(
+      principal.id,
+      (principal as any).sessionId,
+    );
+
+    const { hash, algo } = await hashPassword(body.password);
+    await this.prisma.appUser.update({
+      where: { id: principal.id },
+      data: {
+        passwordHash: hash,
+        passwordAlgo: algo,
+        passwordUpdatedAt: new Date(),
+      } as any,
+    });
+
+    const accountCompletion = await this.authSessionService.getAccountCompletionStatus(
+      principal.id,
+      (principal as any).activeRole || (principal as any).role,
+    );
+
+    return {
+      success: true,
+      message: 'Password created successfully.',
+      accountCompletion,
+    };
+  }
+
+  /**
+   * Initiate Forgot Password Recovery (Non-enumerating, purpose-bound)
+   * POST /api/v1/auth/forgot-password
+   */
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('forgot-password')
+  async forgotPassword(@Body() body: ForgotPasswordDto) {
+    await this.ensureDatabaseOnline();
+    const rawIdentifier = String(body.identifier || '').trim();
+    const isEmail = body.channel === 'EMAIL' || rawIdentifier.includes('@');
+    const genericResponse = {
+      success: true,
+      message: 'If an eligible verified account exists, a password recovery code has been sent.',
+    };
+
+    if (isEmail) {
+      const cleanEmail = rawIdentifier.toLowerCase();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return genericResponse;
+      }
+      const user = await this.prisma.appUser.findFirst({
+        where: { email: cleanEmail, isDeleted: false },
+      });
+      if (!user || user.isSuspended || !(user as any).emailVerified) {
+        return genericResponse;
+      }
+
+      const key = `recovery:email:${cleanEmail}`;
+      if (KeyedOtpManager.getRemainingCooldown(key) > 0) {
+        return genericResponse;
+      }
+      const otp = String(crypto.randomInt(100000, 999999));
+      KeyedOtpManager.saveChallenge(key, otp);
+      try {
+        await EmailOtpService.sendDeletionOtpEmail(cleanEmail, otp, user.fullName || 'Devotee');
+      } catch {
+        // Never leak delivery errors or account existence on public recovery initiation
+      }
+      return genericResponse;
+    }
+
+    let normalized;
+    try {
+      normalized = normalizeMobileNumber(rawIdentifier);
+    } catch {
+      return genericResponse;
+    }
+
+    const user = await this.prisma.appUser.findFirst({
+      where: {
+        phoneNumber: { in: normalized.variants },
+        isDeleted: false,
+      },
+    });
+    if (!user || user.isSuspended || !(user as any).mobileVerified) {
+      return genericResponse;
+    }
+
+    const key = `recovery:mobile:${normalized.canonicalE164}`;
+    if (KeyedOtpManager.getRemainingCooldown(key) > 0) {
+      return genericResponse;
+    }
+    if (process.env.MSG91_AUTH_KEY) {
+      try {
+        await Msg91Service.sendOtp(normalized.national10);
+      } catch {
+        // Do not leak account existence
+      }
+    } else {
+      const otp = String(crypto.randomInt(100000, 999999));
+      KeyedOtpManager.saveChallenge(key, otp);
+    }
+    return genericResponse;
+  }
+
+  /**
+   * Complete Password Reset using Recovery-Purpose OTP
+   * POST /api/v1/auth/reset-password
+   */
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('reset-password')
+  async resetPassword(@Body() body: ResetPasswordDto) {
+    await this.ensureDatabaseOnline();
+    validatePasswordPolicy(body.newPassword, body.confirmPassword);
+
+    const rawIdentifier = String(body.identifier || '').trim();
+    const isEmail = body.channel === 'EMAIL' || rawIdentifier.includes('@');
+
+    let user: any = null;
+    let recoveryKey = '';
+
+    if (isEmail) {
+      const cleanEmail = rawIdentifier.toLowerCase();
+      recoveryKey = `recovery:email:${cleanEmail}`;
+      const check = KeyedOtpManager.verify(recoveryKey, body.otp);
+      if (!check.valid) {
+        throw new BadRequestException(check.reason || 'Invalid or expired recovery verification code.');
+      }
+      user = await this.prisma.appUser.findFirst({
+        where: { email: cleanEmail, isDeleted: false },
+      });
+      if (!user || !(user as any).emailVerified) {
+        throw new BadRequestException('Invalid or expired recovery verification code.');
+      }
+    } else {
+      const normalized = normalizeMobileNumber(rawIdentifier);
+      recoveryKey = `recovery:mobile:${normalized.canonicalE164}`;
+      if (process.env.MSG91_AUTH_KEY) {
+        const msg91Verify = await Msg91Service.verifyOtp(normalized.national10, body.otp);
+        if (!msg91Verify.verified) {
+          throw new BadRequestException(msg91Verify.message || 'Invalid or expired recovery verification code.');
+        }
+      } else {
+        const check = KeyedOtpManager.verify(recoveryKey, body.otp);
+        if (!check.valid) {
+          throw new BadRequestException(check.reason || 'Invalid or expired recovery verification code.');
+        }
+      }
+      user = await this.prisma.appUser.findFirst({
+        where: { phoneNumber: { in: normalized.variants }, isDeleted: false },
+      });
+      if (!user || !(user as any).mobileVerified) {
+        throw new BadRequestException('Invalid or expired recovery verification code.');
+      }
+    }
+
+    if (user.isSuspended) {
+      throw new UnauthorizedException('This devotee account has been suspended.');
+    }
+
+    const { hash, algo } = await hashPassword(body.newPassword);
+    await this.prisma.appUser.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: hash,
+        passwordAlgo: algo,
+        passwordUpdatedAt: new Date(),
+      } as any,
+    });
+
+    if (this.prisma.userSession?.updateMany) {
+      await this.prisma.userSession.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+
+    return {
+      success: true,
+      message: 'Password reset successfully. Please sign in with your new password.',
+    };
+  }
+
+  /**
+   * Securely Link Google Identity to Authenticated Account
+   * POST /api/v1/auth/link-google
+   */
+  @Post('link-google')
+  async linkGoogleAccount(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: { idToken?: string },
+  ) {
+    await this.ensureDatabaseOnline();
+    await this.authSessionService.assertRecentAuthentication(
+      principal.id,
+      (principal as any).sessionId,
+    );
+
+    const tokenStr = String(body?.idToken || '').trim();
+    if (!tokenStr) {
+      throw new BadRequestException('Google ID token is required.');
+    }
+    if (tokenStr.startsWith('dev_') || tokenStr.startsWith('dynamic_') || tokenStr.includes('_payload_')) {
+      throw new UnauthorizedException('Simulated or mock Google credentials are not accepted.');
+    }
+
+    let tokenInfo: any;
+    try {
+      const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(tokenStr)}`);
+      if (!verifyRes.ok) {
+        throw new UnauthorizedException('Invalid or expired Google identity token.');
+      }
+      tokenInfo = await verifyRes.json();
+    } catch (err: any) {
+      if (err instanceof UnauthorizedException) throw err;
+      throw new ServiceUnavailableException('Google identity verification service unreachable.');
+    }
+
+    const validIssuers = ['accounts.google.com', 'https://accounts.google.com'];
+    if (tokenInfo.iss && !validIssuers.includes(tokenInfo.iss)) {
+      throw new UnauthorizedException('Google identity token issuer is invalid.');
+    }
+
+    const allowedClientIds = [
+      process.env.GOOGLE_OAUTH_CLIENT_ID,
+      process.env.GOOGLE_WEB_CLIENT_ID,
+      process.env.GOOGLE_ANDROID_CLIENT_ID,
+      process.env.GOOGLE_IOS_CLIENT_ID,
+    ].filter(Boolean) as string[];
+    if (allowedClientIds.length === 0) {
+      throw new ServiceUnavailableException('Google OAuth authentication is not configured.');
+    }
+    const tokenAud = (tokenInfo.aud || tokenInfo.azp || '').trim();
+    if (!allowedClientIds.includes(tokenAud)) {
+      throw new UnauthorizedException('Google identity token audience is not authorized.');
+    }
+    if (tokenInfo.email_verified === 'false' || tokenInfo.email_verified === false || !tokenInfo.sub) {
+      throw new UnauthorizedException('Google identity token is not verified.');
+    }
+
+    const existingOwner = await this.prisma.appUser.findFirst({
+      where: {
+        googleId: tokenInfo.sub,
+        id: { not: principal.id },
+      },
+      select: { id: true },
+    });
+    if (existingOwner) {
+      throw new ConflictException('This Google account is already linked to another user.');
+    }
+    const existingSocial = await this.authSessionService.findUserBySocialAccount('GOOGLE', tokenInfo.sub);
+    if (existingSocial && existingSocial.id !== principal.id) {
+      throw new ConflictException('This Google account is already linked to another user.');
+    }
+
+    await this.prisma.appUser.update({
+      where: { id: principal.id },
+      data: { googleId: tokenInfo.sub },
+    });
+    await this.authSessionService.upsertSocialAccount(
+      principal.id,
+      'GOOGLE',
+      tokenInfo.sub,
+      tokenInfo.email || null,
+    );
+
+    const accountCompletion = await this.authSessionService.getAccountCompletionStatus(
+      principal.id,
+      (principal as any).activeRole || (principal as any).role,
+    );
+
+    return {
+      success: true,
+      message: 'Google account linked successfully.',
+      accountCompletion,
+    };
+  }
+
+  /**
+   * Securely Link Apple Identity to Authenticated Account
+   * POST /api/v1/auth/link-apple
+   */
+  @Post('link-apple')
+  async linkAppleAccount(
+    @CurrentUser() principal: AuthenticatedUser,
+    @Body() body: { identityToken?: string },
+  ) {
+    await this.ensureDatabaseOnline();
+    await this.authSessionService.assertRecentAuthentication(
+      principal.id,
+      (principal as any).sessionId,
+    );
+
+    const tokenClean = String(body?.identityToken || '').trim();
+    const parts = tokenClean.split('.');
+    if (!tokenClean || parts.length !== 3) {
+      throw new BadRequestException('Valid Apple identity token is required.');
+    }
+
+    let tokenHeader: any;
+    let tokenPayload: any;
+    try {
+      tokenHeader = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+      tokenPayload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    } catch {
+      throw new BadRequestException('Failed to decode Apple identity token.');
+    }
+
+    if (tokenHeader?.alg !== 'RS256') {
+      throw new UnauthorizedException('Unsupported Apple token algorithm.');
+    }
+    const signingKey = await this.getAppleSigningKey(tokenHeader.kid);
+    if (!signingKey) {
+      throw new UnauthorizedException('Unable to resolve Apple signing key.');
+    }
+    const verifier = crypto.createVerify('RSA-SHA256');
+    verifier.update(`${parts[0]}.${parts[1]}`);
+    if (!verifier.verify(signingKey, Buffer.from(parts[2], 'base64url'))) {
+      throw new UnauthorizedException('Apple identity token signature verification failed.');
+    }
+    if (tokenPayload?.iss !== 'https://appleid.apple.com') {
+      throw new UnauthorizedException('Untrusted Apple token issuer.');
+    }
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!tokenPayload?.exp || tokenPayload.exp < nowSec) {
+      throw new UnauthorizedException('Apple identity token has expired.');
+    }
+    const allowedAppleAudiences = [
+      'in.saranamayyappa.app',
+      process.env.APPLE_CLIENT_ID,
+      process.env.APPLE_BUNDLE_ID,
+      process.env.APPLE_SERVICE_ID,
+    ].filter(Boolean) as string[];
+    if (!tokenPayload?.aud || !allowedAppleAudiences.includes(tokenPayload.aud)) {
+      throw new UnauthorizedException('Apple token audience is not authorized.');
+    }
+    if (!tokenPayload?.sub) {
+      throw new UnauthorizedException('Apple token missing subject claim.');
+    }
+
+    const existingOwner = await this.prisma.appUser.findFirst({
+      where: {
+        appleId: tokenPayload.sub,
+        id: { not: principal.id },
+      } as any,
+      select: { id: true },
+    });
+    if (existingOwner) {
+      throw new ConflictException('This Apple account is already linked to another user.');
+    }
+    const existingSocial = await this.authSessionService.findUserBySocialAccount('APPLE', tokenPayload.sub);
+    if (existingSocial && existingSocial.id !== principal.id) {
+      throw new ConflictException('This Apple account is already linked to another user.');
+    }
+
+    await this.prisma.appUser.update({
+      where: { id: principal.id },
+      data: { appleId: tokenPayload.sub } as any,
+    });
+    await this.authSessionService.upsertSocialAccount(
+      principal.id,
+      'APPLE',
+      tokenPayload.sub,
+      tokenPayload.email || null,
+    );
+
+    const accountCompletion = await this.authSessionService.getAccountCompletionStatus(
+      principal.id,
+      (principal as any).activeRole || (principal as any).role,
+    );
+
+    return {
+      success: true,
+      message: 'Apple account linked successfully.',
+      accountCompletion,
     };
   }
 }

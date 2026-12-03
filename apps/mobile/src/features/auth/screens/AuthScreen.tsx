@@ -235,6 +235,98 @@ export const AuthScreen: React.FC<Props> = ({
   const [toastTitle, setToastTitle] = useState<string | undefined>(undefined);
   const [toastType, setToastType] = useState<'success' | 'error' | 'info'>('success');
   const [inputErrors, setInputErrors] = useState<{ phone?: boolean; name?: boolean; terms?: boolean }>({});
+  const [loginMethod, setLoginMethod] = useState<'OTP' | 'PASSWORD'>('OTP');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+
+  // Forgot Password Recovery Modal
+  const [forgotModalVisible, setForgotModalVisible] = useState(false);
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [forgotStep, setForgotStep] = useState<'REQUEST' | 'RESET'>('REQUEST');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
+  const [forgotSubmitting, setForgotSubmitting] = useState(false);
+
+  const handleRequestForgotOtp = async () => {
+    const clean = forgotIdentifier.trim();
+    if (!clean) {
+      showToast('Please enter your verified mobile number or email.', 'error');
+      return;
+    }
+    setForgotSubmitting(true);
+    try {
+      const res = await ApiService.forgotPassword(clean);
+      showToast(res?.message || 'Recovery code sent if an eligible account exists.', 'success');
+      setForgotStep('RESET');
+    } catch (err: any) {
+      showToast(err?.message || 'Unable to send recovery code.', 'error');
+    } finally {
+      setForgotSubmitting(false);
+    }
+  };
+
+  const handleCompletePasswordReset = async () => {
+    if (!forgotOtp.trim()) {
+      showToast('Please enter the recovery OTP.', 'error');
+      return;
+    }
+    if (forgotNewPassword.length < 15) {
+      showToast('Password must be at least 15 characters.', 'error');
+      return;
+    }
+    if (forgotNewPassword !== forgotConfirmPassword) {
+      showToast('Passwords do not match.', 'error');
+      return;
+    }
+    setForgotSubmitting(true);
+    try {
+      const res = await ApiService.resetPassword({
+        identifier: forgotIdentifier.trim(),
+        otp: forgotOtp.trim(),
+        newPassword: forgotNewPassword,
+        confirmPassword: forgotConfirmPassword,
+      });
+      showToast(res?.message || 'Password reset successfully. Please sign in.', 'success');
+      setForgotModalVisible(false);
+      setForgotStep('REQUEST');
+      setForgotOtp('');
+      setForgotNewPassword('');
+      setForgotConfirmPassword('');
+    } catch (err: any) {
+      showToast(err?.message || 'Password reset failed.', 'error');
+    } finally {
+      setForgotSubmitting(false);
+    }
+  };
+
+  const handlePasswordSignIn = async () => {
+    const idVal = (loginIdentifier || loginPhone || '').trim();
+    if (!idVal) {
+      showToast('Please enter your registered mobile number or verified email.', 'error');
+      return;
+    }
+    if (!loginPassword) {
+      showToast('Please enter your password.', 'error');
+      return;
+    }
+    setLoading(true);
+    try {
+      const mappedRole = activeRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER';
+      const res = await ApiService.loginWithPassword(idVal, loginPassword, mappedRole);
+      if (res?.user) {
+        showToast('Welcome back to Saranam Ayyappa.', 'success');
+        setTimeout(() => onLoginSuccess({ ...res.user, accountCompletion: res.accountCompletion }), 400);
+        return;
+      }
+      throw new Error(res?.message || 'Invalid credentials.');
+    } catch (err: any) {
+      showToast(err?.message || 'Invalid credentials.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const showToast = (msg: string, type: 'success' | 'error' | 'info' = 'success', title?: string) => {
     setToastVisible(false);
@@ -616,8 +708,8 @@ export const AuthScreen: React.FC<Props> = ({
       let res: any = null;
       let firebaseError: any = null;
 
-      // 1. Verify with Firebase Phone Auth first (for real SMS OTP)
-      if (FirebasePhoneAuthService.isNativeAvailable()) {
+      // 1. Verify with Firebase Phone Auth first (only if an active Firebase session exists)
+      if (FirebasePhoneAuthService.isNativeAvailable() && FirebasePhoneAuthService.hasActiveSession()) {
         try {
           const firebaseRes = await FirebasePhoneAuthService.confirmOtp(cleanOtp);
           if (firebaseRes && firebaseRes.idToken) {
@@ -652,7 +744,7 @@ export const AuthScreen: React.FC<Props> = ({
             res = await ApiService.loginWithOtp(clean10, cleanOtp, mappedRole);
           }
         } catch (backendErr: any) {
-          const failureMsg = firebaseError?.message || backendErr?.message || 'Verification failed. Please check the code and retry.';
+          const failureMsg = backendErr?.message || firebaseError?.message || 'Verification failed. Please check the code and retry.';
           throw new Error(failureMsg);
         }
       }
@@ -1152,6 +1244,100 @@ export const AuthScreen: React.FC<Props> = ({
                     </LinearGradient>
                   </TouchableOpacity>
 
+                  {/* 7. Password Login Option (Mobile or Verified Email + Password) */}
+                  {currentStep === 'LOGIN' && (
+                    <View style={{ marginTop: 10 }}>
+                      {loginMethod === 'PASSWORD' ? (
+                        <View style={{ gap: 8, marginBottom: 8 }}>
+                          <TextInput
+                            style={{
+                              borderWidth: 1,
+                              borderColor: '#DFCFA9',
+                              borderRadius: 12,
+                              paddingHorizontal: 14,
+                              paddingVertical: 11,
+                              backgroundColor: '#FFFCF5',
+                              color: '#173D32',
+                              fontSize: 14,
+                            }}
+                            placeholder="Mobile number or verified email"
+                            placeholderTextColor="#9A8F7D"
+                            value={loginIdentifier || loginPhone}
+                            onChangeText={setLoginIdentifier}
+                            autoCapitalize="none"
+                          />
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <TextInput
+                              style={{
+                                flex: 1,
+                                borderWidth: 1,
+                                borderColor: '#DFCFA9',
+                                borderRadius: 12,
+                                paddingHorizontal: 14,
+                                paddingVertical: 11,
+                                backgroundColor: '#FFFCF5',
+                                color: '#173D32',
+                                fontSize: 14,
+                              }}
+                              placeholder="Enter password"
+                              placeholderTextColor="#9A8F7D"
+                              secureTextEntry={!showLoginPassword}
+                              value={loginPassword}
+                              onChangeText={setLoginPassword}
+                            />
+                            <TouchableOpacity
+                              onPress={() => setShowLoginPassword((v) => !v)}
+                              style={{ paddingHorizontal: 12, paddingVertical: 11, backgroundColor: '#F3EAD4', borderRadius: 10 }}
+                            >
+                              <Text style={{ fontSize: 12, fontWeight: '700', color: '#173D32' }}>
+                                {showLoginPassword ? 'Hide' : 'Show'}
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                          <TouchableOpacity
+                            onPress={handlePasswordSignIn}
+                            disabled={loading}
+                            style={{
+                              backgroundColor: '#173D32',
+                              borderRadius: 12,
+                              paddingVertical: 13,
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Text style={{ color: '#F7D57F', fontWeight: '800', fontSize: 14 }}>
+                              {loading ? 'Signing In...' : 'Login with Password'}
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={() => setLoginMethod('OTP')} style={{ alignItems: 'center', paddingVertical: 4 }}>
+                            <Text style={{ color: '#173D32', fontSize: 12, fontWeight: '700' }}>Use OTP Login Instead</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => {
+                              setForgotIdentifier(loginIdentifier || loginPhone || '');
+                              setForgotStep('REQUEST');
+                              setForgotModalVisible(true);
+                            }}
+                            style={{ alignItems: 'center', paddingVertical: 4 }}
+                          >
+                            <Text style={{ color: '#8A5D18', fontSize: 12, fontWeight: '700' }}>Forgot Password?</Text>
+                          </TouchableOpacity>
+                        </View>
+                      ) : (
+                        <TouchableOpacity
+                          onPress={() => {
+                            setLoginIdentifier(loginPhone);
+                            setLoginMethod('PASSWORD');
+                          }}
+                          style={{ alignItems: 'center', paddingVertical: 8 }}
+                        >
+                          <Text style={{ color: '#173D32', fontSize: 13, fontWeight: '700' }}>
+                            Login with Mobile / Email & Password
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  )}
+
                   {/* 7. Centered "or" Divider */}
                   <View style={styles.orDividerRow}>
                     <View style={styles.orDividerLine} />
@@ -1299,6 +1485,69 @@ export const AuthScreen: React.FC<Props> = ({
             onBack={() => setLegalModalVisible(false)}
           />
         </SafeAreaView>
+      </Modal>
+
+      <Modal visible={forgotModalVisible} transparent animationType="fade" onRequestClose={() => setForgotModalVisible(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 }}>
+          <View style={{ backgroundColor: '#FFFDF7', borderRadius: 16, padding: 20, borderWidth: 1.5, borderColor: '#DFA62E' }}>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#173D32', marginBottom: 6 }}>Recover Your Account</Text>
+            <Text style={{ fontSize: 12.5, color: '#6B5441', marginBottom: 14 }}>
+              Enter your verified mobile number or email address to reset your password.
+            </Text>
+            {forgotStep === 'REQUEST' ? (
+              <>
+                <TextInput
+                  style={{ borderWidth: 1, borderColor: '#DFCFA9', borderRadius: 10, padding: 12, backgroundColor: '#FFFCF5', color: '#173D32', marginBottom: 12 }}
+                  placeholder="Mobile (+91...) or verified email"
+                  value={forgotIdentifier}
+                  onChangeText={setForgotIdentifier}
+                  autoCapitalize="none"
+                />
+                <TouchableOpacity
+                  onPress={handleRequestForgotOtp}
+                  disabled={forgotSubmitting}
+                  style={{ backgroundColor: '#173D32', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginBottom: 8 }}
+                >
+                  <Text style={{ color: '#F7D57F', fontWeight: '800' }}>{forgotSubmitting ? 'Sending...' : 'Send Recovery Code'}</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TextInput
+                  style={{ borderWidth: 1, borderColor: '#DFCFA9', borderRadius: 10, padding: 12, backgroundColor: '#FFFCF5', color: '#173D32', marginBottom: 10 }}
+                  placeholder="6-digit recovery OTP"
+                  value={forgotOtp}
+                  onChangeText={setForgotOtp}
+                  keyboardType="number-pad"
+                />
+                <TextInput
+                  style={{ borderWidth: 1, borderColor: '#DFCFA9', borderRadius: 10, padding: 12, backgroundColor: '#FFFCF5', color: '#173D32', marginBottom: 10 }}
+                  placeholder="New password (min 15 chars)"
+                  value={forgotNewPassword}
+                  onChangeText={setForgotNewPassword}
+                  secureTextEntry
+                />
+                <TextInput
+                  style={{ borderWidth: 1, borderColor: '#DFCFA9', borderRadius: 10, padding: 12, backgroundColor: '#FFFCF5', color: '#173D32', marginBottom: 12 }}
+                  placeholder="Confirm new password"
+                  value={forgotConfirmPassword}
+                  onChangeText={setForgotConfirmPassword}
+                  secureTextEntry
+                />
+                <TouchableOpacity
+                  onPress={handleCompletePasswordReset}
+                  disabled={forgotSubmitting}
+                  style={{ backgroundColor: '#173D32', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginBottom: 8 }}
+                >
+                  <Text style={{ color: '#F7D57F', fontWeight: '800' }}>{forgotSubmitting ? 'Resetting...' : 'Reset Password'}</Text>
+                </TouchableOpacity>
+              </>
+            )}
+            <TouchableOpacity onPress={() => setForgotModalVisible(false)} style={{ alignItems: 'center', paddingVertical: 6 }}>
+              <Text style={{ color: '#6B5441', fontWeight: '700' }}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </Modal>
     </View>
   );

@@ -18,6 +18,7 @@ function buildAllowedCorsOrigins(): Set<string> {
     'https://saranamayyappa.in',
     'https://www.saranamayyappa.in',
     'https://admin.saranamayyappa.in',
+    'https://sannidhi.saranamayyappa.in',
   ];
 
   if (process.env.NODE_ENV !== 'production') {

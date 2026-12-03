@@ -18,6 +18,7 @@ import { TemplesModule } from './modules/temples/temples.module';
 import { PoojaBookingsModule } from './modules/pooja-bookings/pooja-bookings.module';
 import { PoojaPaymentsModule } from './modules/pooja-payments/pooja-payments.module';
 import { TempleOperationsModule } from './modules/temple-operations/temple-operations.module';
+import { MaintenanceJobsService } from './jobs/maintenance-jobs.service';
 
 @Module({
   imports: [
@@ -41,5 +42,6 @@ import { TempleOperationsModule } from './modules/temple-operations/temple-opera
     PoojaPaymentsModule,
     TempleOperationsModule,
   ],
+  providers: [MaintenanceJobsService],
 })
 export class AppModule {}

@@ -311,10 +311,35 @@ export class CategoriesController {
       console.warn('[Categories] content_categories fallback notice:', err?.message || err);
     }
 
-    // Apply status filter if provided
+    // Apply status filter if provided and deduplicate alias slugs per canonical service
+    const canonicalGroupMap: Record<string, string> = {
+      pooja: 'pooja',
+      'pooja-vidhanam': 'pooja',
+      stotras: 'stotras',
+      'divine-stotras': 'stotras',
+      slokas: 'slokas',
+      'daily-slokas': 'slokas',
+      songs: 'bhajans',
+      bhajans: 'bhajans',
+      'bhajans-songs': 'bhajans',
+      darshan: 'darshan',
+      live: 'darshan',
+      'live-streams': 'darshan',
+      'temple-darshan': 'darshan',
+      festivals: 'festivals',
+      temples: 'temples',
+      'sacred-temples': 'temples',
+      sevas: 'annadanam',
+      annadanam: 'annadanam',
+      'associated-sevas': 'annadanam',
+    };
+    const seenCanonical = new Set<string>();
     let finalItems = allItems.filter((item: any) => {
       const sId = (item.serviceId || item.id || '').toLowerCase().trim();
-      return ['pooja', 'stotras', 'slokas', 'songs', 'bhajans', 'darshan', 'live', 'live-streams', 'temple-darshan', 'festivals', 'temples', 'sacred-temples', 'sevas', 'annadanam', 'associated-sevas', 'pooja-vidhanam', 'divine-stotras', 'daily-slokas', 'bhajans-songs'].includes(sId);
+      const canonical = canonicalGroupMap[sId];
+      if (!canonical || seenCanonical.has(canonical)) return false;
+      seenCanonical.add(canonical);
+      return true;
     });
 
     // Attach dynamic subcategoriesCount from MySQL DB before pagination

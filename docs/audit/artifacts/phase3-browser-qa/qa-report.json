@@ -1,0 +1,584 @@
+{
+  "startedAt": "2026-12-03T05:10:04.164Z",
+  "viewports": [
+    {
+      "width": 360,
+      "height": 800,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "horizontalOverflow": false
+    }
+  ],
+  "routes": [
+    {
+      "route": "/auth-login",
+      "rendered": true,
+      "hasForgotLink": true
+    },
+    {
+      "route": "/forgot-password",
+      "rendered": true
+    },
+    {
+      "route": "/complete-account",
+      "rendered": true
+    },
+    {
+      "route": "/account-security",
+      "rendered": true
+    },
+    {
+      "route": "/dharma-kartha/dashboard",
+      "rendered": true
+    }
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "heading": "Recover Your Account"
+    },
+    {
+      "lang": "te",
+      "heading": "ఖాతా పునరుద్ధరణ"
+    },
+    {
+      "lang": "kn",
+      "heading": "ಖಾತೆ ಮರುಪಡೆಯುವಿಕೆ"
+    },
+    {
+      "lang": "ta",
+      "heading": "கணக்கு மீட்பு"
+    },
+    {
+      "lang": "hi",
+      "heading": "खाता पुनर्प्राप्त करें"
+    }
+  ],
+  "apiRequests": [
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "POST",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/login-email-password",
+      "postData": "{\"email\":\"devotee@saranam.in\",\"password\":\"Swamiye Saranam Ayyappa 2026!\",\"role\":\"CUSTOMER\"}"
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/panchangam/day?date=2026-12-03&city=Hyderabad&lang=en",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/social-links",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/categories/services?lang=en",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=101&role=CUSTOMER",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/account-status",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/social-links",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=101&role=CUSTOMER",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/users/me/linked-accounts",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/users/me/sessions",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/social-links",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=102&role=DHARMA_KARTHA",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/festivals?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/events?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/media?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/temples?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=102&role=DHARMA_KARTHA",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/festivals?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/events?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/media?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/temples?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=102&role=DHARMA_KARTHA",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/festivals?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/events?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/media?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/temples?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=102&role=DHARMA_KARTHA",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/festivals?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/events?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/media?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/temples?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=102&role=DHARMA_KARTHA",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/festivals?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/events?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/media?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/temples?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=102&role=DHARMA_KARTHA",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/festivals?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/events?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/media?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/temples?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=102&role=DHARMA_KARTHA",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/festivals?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/events?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/media?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/temples?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=102&role=DHARMA_KARTHA",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/festivals?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/events?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/media?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/temples?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=102&role=DHARMA_KARTHA",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/festivals?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/events?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/media?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/temples?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=102&role=DHARMA_KARTHA",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/festivals?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/events?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/media?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/temples?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/home/logo",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/auth/profile?userId=102&role=DHARMA_KARTHA",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/festivals?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/events?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/media?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/dharma-kartha/temples?userId=102",
+      "postData": null
+    },
+    {
+      "method": "GET",
+      "url": "https://backendapis.saranamayyappa.in/api/v1/master/languages",
+      "postData": null
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "screenshots": [
+    "01-auth-login-password.png",
+    "02-forgot-password.png",
+    "03-complete-account.png",
+    "04-account-security.png",
+    "05-dk-dashboard.png",
+    "06-lang-te.png",
+    "07-lang-hi.png"
+  ],
+  "finishedAt": "2026-12-03T05:10:24.509Z"
+}

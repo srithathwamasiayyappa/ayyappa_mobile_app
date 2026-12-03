@@ -1,3 +1,5 @@
-// Root Monorepo Entry Point for Local Gradle Release Bundler
-import './apps/mobile/index';
+import './src/polyfills';
+import { registerRootComponent } from 'expo';
+import App from './App';
 
+registerRootComponent(App);

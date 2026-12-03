@@ -23,8 +23,8 @@ export default function RootLayout({
   return (
     <html lang="te" data-lang="te" suppressHydrationWarning>
       <head>
-        {/* Preload NTR font directly for instant 0ms rendering */}
-        <link rel="preload" href="/fonts/NTR-Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
+        {/* Preload Sree Krushnadevaraya font directly for instant 0ms rendering */}
+        <link rel="preload" href="/fonts/SreeKrushnadevaraya-Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         {/* Instant Synchronous Language Initializer (Eliminates 2-second font-shift on refresh) */}
         <script
           dangerouslySetInnerHTML={{

@@ -58,6 +58,7 @@ export default function ProfileSidebar({ profile: propProfile, god = 'Lord Ayyap
 
   const menuItems = [
     { id: 'edit-profile', label: t('menuEditProfile', 'Edit Profile'), icon: 'UserRoundPen', link: '/edit-profile' },
+    { id: 'account-security', label: t('menuAccountSecurity', 'Account Security'), icon: 'ShieldCheck', link: '/account-security' },
     { id: 'bookmarks', label: t('menuBookmarks', 'Bookmarks'), icon: 'Bookmark', link: '/bookmarks', badge: favCount > 0 ? favCount : null },
     { id: 'my-bookings', label: getM4M6Text(currentLanguage, 'navPoojaBookings'), icon: 'CalendarCheck', link: '/my-bookings' },
     { id: 'my-activities', label: getM4M6Text(currentLanguage, 'navMyOperations'), icon: 'QrCode', link: '/my-activities' },

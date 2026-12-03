@@ -91,6 +91,8 @@ interface DeityItem {
   alternateName?: string;
   category: string;
   deityType?: string;
+  devotionalServices?: string[];
+  linkedCategoryIds?: string[];
   vahana?: string;
   moolaMantra?: string;
   primaryTemple?: string;
@@ -660,11 +662,14 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleOpenCreateDeity = () => {
     setIsCustomDeityCategory(false);
     setIsCustomDeityType(false);
+    if (devotionalServices.length === 0) {
+      loadCategoryServices(1, '', 'all', 50);
+    }
     setEditingDeity({
       id: '',
       name: '',
-      category: '',
       deityType: '',
+      devotionalServices: [],
       description: '',
       imageUrl: '',
       displayOrder: (deityTotal || deities.length) + 1,
@@ -676,13 +681,19 @@ export default function EnterpriseSuperAdminDashboard() {
   const handleOpenEditDeity = async (deity: DeityItem) => {
     setIsCustomDeityCategory(false);
     setIsCustomDeityType(false);
+    if (devotionalServices.length === 0) {
+      loadCategoryServices(1, '', 'all', 50);
+    }
     setLoading(true);
     try {
-      const res = await adminFetch(`${API_BASE_URL}/admin/deities/${encodeURIComponent(deity.id)}?lang=${selectedLang || 'en'}`);
+      const res = await adminFetch(`${API_BASE_URL}/admin/deities/${encodeURIComponent(deity.id)}?lang=${selectedLang || 'en'}&_t=${Date.now()}`);
       if (res.ok) {
         const json = await res.json();
         if (json?.data) {
-          setEditingDeity(json.data);
+          setEditingDeity({
+            ...json.data,
+            devotionalServices: Array.isArray(json.data.devotionalServices) ? json.data.devotionalServices : (Array.isArray(json.data.linkedCategoryIds) ? json.data.linkedCategoryIds : (Array.isArray(deity.devotionalServices) ? deity.devotionalServices : (Array.isArray(deity.linkedCategoryIds) ? deity.linkedCategoryIds : []))),
+          });
           setIsDeityModalOpen(true);
           return;
         }
@@ -728,10 +739,12 @@ export default function EnterpriseSuperAdminDashboard() {
         : `${API_BASE_URL}/admin/deities`;
       const method = isExisting ? 'PUT' : 'POST';
 
+      const { category: _omitCategory, ...rawPayload } = editingDeity as any;
+      const deityPayload = { ...rawPayload, linkedCategoryIds: Array.isArray(rawPayload.devotionalServices) ? rawPayload.devotionalServices : [] };
       const res = await adminFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editingDeity),
+        body: JSON.stringify(deityPayload),
       });
 
       if (res.ok) {
@@ -775,6 +788,37 @@ export default function EnterpriseSuperAdminDashboard() {
     setDeities(prev => prev.map(d => d.id === deity.id ? updated : d));
     setNotification(`Deity status updated to ${updated.isActive ? 'Active' : 'Inactive'}.`);
     setTimeout(() => setNotification(null), 3000);
+  };
+
+  const handleQuickDeityImageUpload = async (deity: DeityItem, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      const base64Data = ev.target?.result as string;
+      if (!base64Data) return;
+      try {
+        setLoading(true);
+        const res = await adminFetch(`${API_BASE_URL}/admin/deities/${encodeURIComponent(deity.id)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageUrl: base64Data }),
+        });
+        if (res.ok) {
+          setNotification('Deity thumbnail updated successfully.');
+          setTimeout(() => setNotification(null), 3500);
+          loadDeities();
+        } else {
+          const errJson = await res.json().catch(() => ({}));
+          alert(errJson.message || 'Failed to update deity thumbnail.');
+        }
+      } catch (err: any) {
+        alert(err.message || 'Network error updating deity thumbnail.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const [pageMode, setPageMode] = useState<'LIST' | 'EDIT_CATEGORY' | 'VIEW_CATEGORY' | 'EDIT_SUBCATEGORY' | 'EDIT_TYPE'>('LIST');
@@ -4889,7 +4933,7 @@ export default function EnterpriseSuperAdminDashboard() {
     },
     {
       key: 'pooja_bookings',
-      label: adminT((selectedLang as AdminLang) || 'en', 'navPoojaBookings'),
+      label: adminT('en', 'navPoojaBookings'),
       icon: Calendar,
       onClick: () => {
         setActiveTab('pooja_bookings');
@@ -4899,7 +4943,7 @@ export default function EnterpriseSuperAdminDashboard() {
     },
     {
       key: 'payments_kyc_m5',
-      label: adminT((selectedLang as AdminLang) || 'en', 'navPaymentsKyc'),
+      label: adminT('en', 'navPaymentsKyc'),
       icon: ShieldCheck,
       onClick: () => {
         setActiveTab('payments_kyc_m5');
@@ -4909,7 +4953,7 @@ export default function EnterpriseSuperAdminDashboard() {
     },
     {
       key: 'operations_m6',
-      label: adminT((selectedLang as AdminLang) || 'en', 'navOperations'),
+      label: adminT('en', 'navOperations'),
       icon: Layers,
       onClick: () => {
         setActiveTab('operations_m6');
@@ -11828,7 +11872,8 @@ export default function EnterpriseSuperAdminDashboard() {
                                 />
                               </th>
                               <th className="py-3 px-4">Deity</th>
-                              <th className="py-3 px-4">Category / Type</th>
+                              <th className="py-3 px-4">God / Goddess Type</th>
+                              <th className="py-3 px-4">Devotional Services</th>
                               <th className="py-3 px-4">Description</th>
                               <th className="py-3 px-4">Order</th>
                               <th className="py-3 px-4">Status</th>
@@ -11859,33 +11904,62 @@ export default function EnterpriseSuperAdminDashboard() {
                                   </td>
                                   <td className="py-3 px-4">
                                     <div className="flex items-center gap-3">
-                                      {deity.imageUrl ? (
-                                        <img
-                                          src={resolveDeityImageUrl(deity.imageUrl)}
-                                          alt={deity.name}
-                                          className="w-10 h-10 rounded-lg object-cover border border-[#2C2C2C] bg-[#141414] flex-shrink-0"
-                                          onError={(e) => {
-                                            (e.target as HTMLImageElement).style.display = 'none';
-                                          }}
-                                        />
-                                      ) : (
-                                        <div className="w-10 h-10 rounded-lg border border-[#2C2C2C] bg-[#141414] flex items-center justify-center flex-shrink-0 text-gray-600">
-                                          <ImageIcon className="w-4 h-4" />
-                                        </div>
-                                      )}
+                                      <div className="relative group/deityart w-10 h-10 rounded-lg border border-[#2C2C2C] bg-[#141414] overflow-hidden flex items-center justify-center flex-shrink-0">
+                                        <ImageIcon className="w-4 h-4 text-amber-400/60" />
+                                        {deity.imageUrl && (
+                                          <img
+                                            src={resolveDeityImageUrl(deity.imageUrl)}
+                                            alt={deity.name}
+                                            className="absolute inset-0 w-full h-full object-cover"
+                                            onError={(e) => {
+                                              (e.target as HTMLImageElement).style.display = 'none';
+                                            }}
+                                          />
+                                        )}
+                                        <label
+                                          className="absolute inset-0 bg-black/75 opacity-0 group-hover/deityart:opacity-100 flex items-center justify-center cursor-pointer transition"
+                                          title="Upload / Change Deity Image"
+                                          onClick={(e) => e.stopPropagation()}
+                                        >
+                                          <Upload className="w-3.5 h-3.5 text-amber-400" />
+                                          <input
+                                            type="file"
+                                            accept="image/png, image/jpeg, image/webp"
+                                            onChange={(e) => handleQuickDeityImageUpload(deity, e)}
+                                            className="hidden"
+                                          />
+                                        </label>
+                                      </div>
                                       <div className="font-bold text-gray-100 truncate">{deity.name}</div>
                                     </div>
                                   </td>
                                   <td className="py-3 px-4">
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="px-2 py-0.5 rounded bg-[#141414] border border-[#2C2C2C] text-[11px] text-amber-300 font-semibold">
-                                        {deity.category || '—'}
+                                    {deity.deityType ? (
+                                      <span className="px-2 py-0.5 rounded bg-[#141414] border border-emerald-800/40 text-[11px] text-emerald-300 font-semibold">
+                                        {deity.deityType}
                                       </span>
-                                      {deity.deityType && (
-                                        <span className="px-2 py-0.5 rounded bg-[#141414] border border-emerald-800/40 text-[11px] text-emerald-300 font-semibold">
-                                          {deity.deityType}
-                                        </span>
-                                      )}
+                                    ) : (
+                                      <span className="text-gray-500 text-[11px]">—</span>
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-4">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      {(() => {
+                                        const assigned = (Array.isArray(deity.devotionalServices) && deity.devotionalServices.length > 0)
+                                          ? deity.devotionalServices
+                                          : (Array.isArray(deity.linkedCategoryIds) ? deity.linkedCategoryIds : []);
+                                        if (assigned.length === 0) {
+                                          return <span className="text-gray-500 text-[11px]">—</span>;
+                                        }
+                                        return assigned.map((sId: string) => {
+                                          const match = devotionalServices.find((s: any) => String(s.serviceId || s.id || '').toLowerCase() === String(sId).toLowerCase());
+                                          return (
+                                            <span key={sId} className="px-2 py-0.5 rounded bg-[#141414] border border-amber-500/30 text-[11px] text-amber-300 font-semibold">
+                                              {match?.title || sId}
+                                            </span>
+                                          );
+                                        });
+                                      })()}
                                     </div>
                                   </td>
                                   <td className="py-3 px-4 text-gray-300 max-w-xs truncate">
@@ -12151,58 +12225,7 @@ export default function EnterpriseSuperAdminDashboard() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="text-xs font-semibold text-gray-300 block mb-1">
-                          Category
-                        </label>
-                        {(() => {
-                          const dynamicCategories = Array.from(
-                            new Set(
-                              [
-                                ...deityCategories,
-                                ...(editingDeity.category ? [editingDeity.category] : []),
-                              ].filter(Boolean)
-                            )
-                          );
-                          return (
-                            <div className="space-y-2">
-                              <select
-                                value={isCustomDeityCategory ? '__custom__' : (editingDeity.category || '')}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  if (val === '__custom__') {
-                                    setIsCustomDeityCategory(true);
-                                    setEditingDeity({ ...editingDeity, category: '' });
-                                  } else {
-                                    setIsCustomDeityCategory(false);
-                                    setEditingDeity({ ...editingDeity, category: val });
-                                  }
-                                }}
-                                className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-amber-400 focus:outline-none focus:border-[#FFB300]"
-                              >
-                                <option value="">Select Category</option>
-                                {dynamicCategories.map((cat) => (
-                                  <option key={cat} value={cat}>
-                                    {cat}
-                                  </option>
-                                ))}
-                                <option value="__custom__">+ Add New Category...</option>
-                              </select>
-                              {isCustomDeityCategory && (
-                                <input
-                                  type="text"
-                                  placeholder="Enter category name (e.g. popular, shiva, devi)"
-                                  value={editingDeity.category || ''}
-                                  onChange={(e) => setEditingDeity({ ...editingDeity, category: e.target.value })}
-                                  className="w-full px-3 py-2 bg-[#141414] border border-[#2C2C2C] rounded-lg text-xs text-gray-100 focus:outline-none focus:border-[#FFB300]"
-                                />
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </div>
-
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="text-xs font-semibold text-gray-300 block mb-1">
                           God / Goddess Type
@@ -12298,6 +12321,71 @@ export default function EnterpriseSuperAdminDashboard() {
                           </div>
                         </div>
                       </div>
+                    </div>
+
+                    {/* Devotional Services Assignment (Fetched dynamically from DB) */}
+                    <div>
+                      <label className="text-xs font-semibold text-gray-300 block mb-1.5">
+                        Devotional Services
+                      </label>
+                      {loadingServices && devotionalServices.length === 0 ? (
+                        <div className="bg-[#141414] border border-[#2C2C2C] rounded-lg p-3 text-xs text-gray-400">
+                          Loading devotional services from database...
+                        </div>
+                      ) : devotionalServices.length === 0 ? (
+                        <div className="bg-[#141414] border border-[#2C2C2C] rounded-lg p-3 text-xs text-gray-400">
+                          No devotional services found in database.
+                        </div>
+                      ) : (
+                        <div className="bg-[#141414] border border-[#2C2C2C] rounded-lg p-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                          {devotionalServices.map((svc: any) => {
+                            const sId = String(svc.serviceId || svc.id || '').trim().toLowerCase();
+                            if (!sId) return null;
+                            const canonMap: Record<string, string> = {
+                              pooja: 'pooja', 'pooja-vidhanam': 'pooja',
+                              stotras: 'stotras', 'divine-stotras': 'stotras',
+                              slokas: 'slokas', 'daily-slokas': 'slokas',
+                              songs: 'bhajans', bhajans: 'bhajans', 'bhajans-songs': 'bhajans',
+                              darshan: 'darshan', live: 'darshan', 'live-streams': 'darshan', 'temple-darshan': 'darshan',
+                              festivals: 'festivals',
+                              temples: 'temples', 'sacred-temples': 'temples',
+                              sevas: 'annadanam', annadanam: 'annadanam', 'associated-sevas': 'annadanam',
+                            };
+                            const sCanon = canonMap[sId] || sId;
+                            const rawAssigned = Array.isArray(editingDeity.devotionalServices)
+                              ? editingDeity.devotionalServices
+                              : (Array.isArray(editingDeity.linkedCategoryIds) ? editingDeity.linkedCategoryIds : []);
+                            const selectedList: string[] = rawAssigned.map((x: string) => String(x).toLowerCase().trim());
+                            const isChecked = selectedList.some((x) => x === sId || (canonMap[x] || x) === sCanon);
+                            return (
+                              <label
+                                key={sId}
+                                className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-xs cursor-pointer transition ${
+                                  isChecked
+                                    ? 'bg-amber-500/15 border-[#FFB300] text-amber-300 font-semibold'
+                                    : 'bg-[#1A1A1A] border-[#2C2C2C] text-gray-300 hover:border-[#444]'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={(e) => {
+                                    const next = e.target.checked
+                                      ? Array.from(new Set([...selectedList, sId]))
+                                      : selectedList.filter((item) => item !== sId && (canonMap[item] || item) !== sCanon);
+                                    setEditingDeity({ ...editingDeity, devotionalServices: next });
+                                  }}
+                                  className="rounded border-[#2C2C2C] text-[#FFB300] focus:ring-0 bg-[#141414]"
+                                />
+                                <span className="truncate">{svc.title || sId}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                      <p className="text-[10px] text-gray-400 mt-1">
+                        Only the devotional services selected here will display this deity in the Website and Mobile App.
+                      </p>
                     </div>
 
                     <div>

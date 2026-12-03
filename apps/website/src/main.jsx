@@ -1,4 +1,4 @@
-import { websiteAuthorizedFetch } from './apiClient';
+import { websiteAuthorizedFetch, clearWebsiteSession } from './apiClient';
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
@@ -15,6 +15,9 @@ import LiveStreamsPage from './LiveStreamsPage';
 import NotificationsPage from './NotificationsPage';
 import PanchangamPage from './PanchangamPage';
 import AuthPage from './AuthPage';
+import CompleteAccountPage from './CompleteAccountPage';
+import ForgotPasswordPage from './ForgotPasswordPage';
+import AccountSecurityPage from './AccountSecurityPage';
 import RoleSelectionPage from './RoleSelectionPage';
 import ContactPage from './ContactPage';
 import AboutPage from './AboutPage';
@@ -421,7 +424,7 @@ function App() {
     }
   };
   const toggleFav = (v) => { setFavorites(old => old.includes(v) ? old.filter(x => x !== v) : [...old, v]); notify('Saved items updated') };
-  const pageTitle = routes.find(r => r[1] === path)?.[0] || 'Saranam Ayyappa'; const onboarding = ['/choose-god', '/choose-language', '/role-select', '/login', '/register', '/auth-login', '/auth-register', '/otp', '/complete-profile'].includes(path);
+  const pageTitle = routes.find(r => r[1] === path)?.[0] || 'Saranam Ayyappa'; const onboarding = ['/choose-god', '/choose-language', '/role-select', '/login', '/register', '/auth-login', '/auth-register', '/otp', '/complete-profile', '/complete-account', '/forgot-password'].includes(path);
   if (path === '/') { return <Navigate to="/home" replace />; }
   const isRolePage = ['/role-select', '/login', '/register'].includes(path);
   return <>
@@ -667,7 +670,7 @@ function App() {
         </button>
       </div>
     )}
-    <main className={isRolePage ? 'role-fullscreen-page' : ['/auth-login', '/auth-register'].includes(path) ? 'auth-fullscreen-page' : onboarding ? 'onboarding-page' : 'main-page'} key={path}>
+    <main className={isRolePage ? 'role-fullscreen-page' : ['/auth-login', '/auth-register', '/complete-account', '/forgot-password'].includes(path) ? 'auth-fullscreen-page' : onboarding ? 'onboarding-page' : 'main-page'} key={path}>
       {path === '/choose-god' && <section className="container wizard"><Progress step={1} /><div className="centered-heading"><Tag>PERSONALIZE YOUR DEVOTION</Tag><h1>Choose Your Divine Deity</h1><p>Select the deity you wish to follow to see devotional content personalized for you.</p></div><div className="deity-grid">{deities.map(([name, img]) => <button className={`deity-option ${god === name ? 'selected' : ''}`} key={name} onClick={() => setGod(name)}><img src={image(img)} alt="" /><span>{name}</span>{god === name && <Icon name="CheckCircle2" className="choice-check" size={23} />}</button>)}</div><div className="wizard-actions"><Button to="/" variant="outline">Back</Button><Button to="/choose-language">Continue <Icon name="ArrowRight" size={18} /></Button></div></section>}
       {path === '/choose-language' && <section className="container wizard narrow"><Progress step={2} /><div className="centered-heading"><Tag>FIND DEVOTION IN YOUR LANGUAGE</Tag><h1>Choose Your Language</h1><p>Explore prayers and sacred knowledge in the language closest to your heart.</p></div><div className="language-list">{languages.map(([name, script, code]) => <button key={code} className={`language-row ${language === code ? 'selected' : ''}`} onClick={() => setLanguage(code)}><span className="language-symbol"><Icon name="Languages" /></span><span><strong>{name}</strong><small>{script}</small></span><span className={`radio-dot ${language === code ? 'on' : ''}`} /></button>)}</div><div className="wizard-actions"><Button to="/login" variant="outline">Back</Button><Button to="/home">Continue <Icon name="ArrowRight" size={18} /></Button></div></section>}
       {path === '/role-select' && <RoleSelectionPage profile={profile} setProfile={setProfile} />}
@@ -675,6 +678,9 @@ function App() {
       {path === '/register' && <RoleSelectionPage profile={profile} setProfile={setProfile} />}
       {path === '/auth-login' && <AuthPage initialMode="login" profile={profile} setProfile={setProfile} phone={phone} setPhone={setPhone} notify={notify} />}
       {path === '/auth-register' && <AuthPage initialMode="register" profile={profile} setProfile={setProfile} phone={phone} setPhone={setPhone} notify={notify} />}
+      {path === '/complete-account' && <CompleteAccountPage profile={profile} setProfile={setProfile} notify={notify} />}
+      {path === '/forgot-password' && <ForgotPasswordPage notify={notify} />}
+      {path === '/account-security' && <AccountSecurityPage profile={profile} god={god} notify={notify} />}
       {path === '/otp' && <section className="auth-single container"><div className="auth-card"><div className="centered-heading compact"><div className="shield-circle"><Icon name="ShieldCheck" size={32} /></div><h1>Verify Mobile Number</h1><p>Enter the 6-digit real-time OTP sent to +91 {phone || '••••••••••'}</p></div><div className="otp-row">{[...Array(6)].map((_, i) => <input aria-label={`OTP digit ${i + 1}`} key={i} maxLength={1} inputMode="numeric" value={otp[i] || ''} onChange={e => { let v = e.target.value.replace(/\D/g, ''); setOtp(old => (old.slice(0, i) + v + old.slice(i + 1)).slice(0, 6)); if (v) e.target.nextElementSibling?.focus() }} />)}</div><p className="otp-caption">Real-time OTP via Firebase Carrier SMS</p><Button onClick={async () => {
         if (otp.length !== 6) return notify('Enter all 6 OTP digits');
         try {
@@ -1817,6 +1823,15 @@ function App() {
               notify('Profile update error');
             }
           }} action="Save Changes" />
+          <div className="dk-card" style={{ padding: 18, marginTop: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <div>
+              <strong style={{ color: '#173D32' }}>Account Security &amp; Identity Verification</strong>
+              <p style={{ margin: '4px 0 0', fontSize: 13, color: '#6b5441' }}>
+                Verify or update mobile number &amp; email, create or change password, manage Google/Apple links and logged-in devices.
+              </p>
+            </div>
+            <Button to="/account-security" variant="gold small">Manage Security</Button>
+          </div>
         </ProfilePortalLayout>
       )}
       {path === '/bookmarks' && (
@@ -1847,7 +1862,7 @@ function App() {
       {path === '/contact' && <ContactPage notify={notify} />}
       {path === '/help-center' && <ContactPage notify={notify} />}
       {path === '/add-mandir' && <AddMandirPage notify={notify} />}
-      {path === '/logout' && <div className="modal-scrim"><div className="logout-modal"><div className="logout-icon"><Icon name="LogOut" size={27} /></div><h2>Logout from Saranam Ayyappa?</h2><p>Are you sure you want to sign out from your devotional account?</p><div><Button to="/profile" variant="outline">Cancel</Button><Button onClick={() => { setLogged(false); notify('Logged out successfully'); navigate('/login') }}>Logout</Button></div></div></div>}
+      {path === '/logout' && <div className="modal-scrim"><div className="logout-modal"><div className="logout-icon"><Icon name="LogOut" size={27} /></div><h2>Logout from Saranam Ayyappa?</h2><p>Are you sure you want to sign out from your devotional account?</p><div><Button to="/profile" variant="outline">Cancel</Button><Button onClick={async () => { try { await websiteAuthorizedFetch(`${API_BASE_URL}/auth/logout`, { method: 'POST' }); } catch {} clearWebsiteSession(); setLogged(false); setProfile(null); notify('Logged out successfully'); navigate('/login'); }}>Logout</Button></div></div></div>}
       {flashUpdate && (
         <div className="modal-scrim" style={{ zIndex: 1200 }}>
           <div

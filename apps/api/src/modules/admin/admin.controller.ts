@@ -1,15 +1,15 @@
-import { 
-  Controller, 
-  Get, 
-  Post, 
-  Put, 
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
   Patch,
-  Delete, 
-  Body, 
-  Param, 
-  Query, 
+  Delete,
+  Body,
+  Param,
+  Query,
   Req,
-  NotFoundException, 
+  NotFoundException,
   BadRequestException,
   UnauthorizedException,
   HttpException,
@@ -104,7 +104,7 @@ export class AdminController {
     private readonly templesService: TemplesService,
     private readonly dkService: DharmaKarthaService,
     private readonly tokenService: TokenService,
-  ) {}
+  ) { }
 
   // Dharma Kartha Temple Management Endpoints
   @Get('dharma-kartha/temples')
@@ -211,7 +211,7 @@ export class AdminController {
           detailsJson: JSON.stringify({ email: admin.email, role: admin.role, ip: clientIp }),
         },
       });
-    } catch {}
+    } catch { }
 
     const session = await this.tokenService.issueAdminSession(admin.id, admin.role);
 
@@ -259,7 +259,7 @@ export class AdminController {
           detailsJson: JSON.stringify({ email: admin.email, revokedAt: new Date().toISOString() }),
         },
       });
-    } catch {}
+    } catch { }
     return { success: true, message: 'Server session revoked and invalidated successfully' };
   }
 
@@ -291,7 +291,7 @@ export class AdminController {
           role: dbAdmin.role,
         };
       }
-    } catch {}
+    } catch { }
     return {
       id: admin.id,
       email: admin.email,
@@ -427,7 +427,7 @@ export class AdminController {
         where: { key: settingKey },
         update: { value: body.nativeName.trim(), description: `Native name for ${code}` },
         create: { key: settingKey, value: body.nativeName.trim(), description: `Native name for ${code}` },
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     return { success: true, data: created };
@@ -455,7 +455,7 @@ export class AdminController {
         where: { key: settingKey },
         update: { value: body.nativeName.trim(), description: `Native name for ${targetCode}` },
         create: { key: settingKey, value: body.nativeName.trim(), description: `Native name for ${targetCode}` },
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     return { success: true, data: { ...updated, nativeName: body.nativeName || existing.name } };
@@ -486,7 +486,7 @@ export class AdminController {
       let services: any[] = [];
       const sSetting = await this.prisma.appSetting.findUnique({ where: { key: 'category_services' } });
       if (sSetting?.value) {
-        try { services = JSON.parse(sSetting.value); } catch (_) {}
+        try { services = JSON.parse(sSetting.value); } catch (_) { }
       }
       if (!Array.isArray(services) || services.length === 0) return;
 
@@ -511,9 +511,9 @@ export class AdminController {
           const transData = languages.length > 0
             ? languages.map(l => ({ languageId: l.id, title, description: desc }))
             : [
-                { languageId: 1, title, description: desc },
-                { languageId: 2, title, description: desc }
-              ];
+              { languageId: 1, title, description: desc },
+              { languageId: 2, title, description: desc }
+            ];
 
           await this.prisma.contentCategory.create({
             data: {
@@ -631,7 +631,7 @@ export class AdminController {
           });
         }
       }
-    } catch (_) {}
+    } catch (_) { }
 
     const formatted = items.map(cat => {
       const preferred = cat.translations?.find((t: any) => t?.language?.code === lang) || cat.translations?.[0];
@@ -704,7 +704,7 @@ export class AdminController {
         const setting = await this.prisma.appSetting.findUnique({ where: { key: 'subcategory_images' } });
         let map: Record<string, string> = {};
         if (setting && setting.value) {
-          try { map = JSON.parse(setting.value); } catch {}
+          try { map = JSON.parse(setting.value); } catch { }
         }
         map[String(created.id)] = finalImg;
         map[created.slug] = finalImg;
@@ -713,7 +713,7 @@ export class AdminController {
           update: { value: JSON.stringify(map) },
           create: { key: 'subcategory_images', value: JSON.stringify(map), description: 'Custom Subcategory Images Map' }
         });
-      } catch (_) {}
+      } catch (_) { }
     }
 
     const rawDeity = (body as any).deityId || (body as any).deity;
@@ -722,7 +722,7 @@ export class AdminController {
         const deitySetting = await this.prisma.appSetting.findUnique({ where: { key: 'subcategory_deities' } });
         let map: Record<string, string> = {};
         if (deitySetting && deitySetting.value) {
-          try { map = JSON.parse(deitySetting.value); } catch {}
+          try { map = JSON.parse(deitySetting.value); } catch { }
         }
         map[String(created.id)] = String(rawDeity).trim();
         map[created.slug] = String(rawDeity).trim();
@@ -731,7 +731,7 @@ export class AdminController {
           update: { value: JSON.stringify(map) },
           create: { key: 'subcategory_deities', value: JSON.stringify(map), description: 'Subcategory Deity Association Map' }
         });
-      } catch (_) {}
+      } catch (_) { }
     }
 
     if ((body as any).status) {
@@ -739,7 +739,7 @@ export class AdminController {
         const statusSetting = await this.prisma.appSetting.findUnique({ where: { key: 'subcategory_statuses' } });
         let map: Record<string, string> = {};
         if (statusSetting && statusSetting.value) {
-          try { map = JSON.parse(statusSetting.value); } catch {}
+          try { map = JSON.parse(statusSetting.value); } catch { }
         }
         const cleanStatus = ['active', 'coming_soon', 'inactive'].includes((body as any).status) ? (body as any).status : 'active';
         map[String(created.id)] = cleanStatus;
@@ -749,7 +749,7 @@ export class AdminController {
           update: { value: JSON.stringify(map) },
           create: { key: 'subcategory_statuses', value: JSON.stringify(map), description: 'Subcategory Statuses Map' }
         });
-      } catch (_) {}
+      } catch (_) { }
     }
 
     return { success: true, data: { id: String(created.id), ...body } };
@@ -783,7 +783,7 @@ export class AdminController {
         const setting = await this.prisma.appSetting.findUnique({ where: { key: 'subcategory_images' } });
         let map: Record<string, string> = {};
         if (setting && setting.value) {
-          try { map = JSON.parse(setting.value); } catch {}
+          try { map = JSON.parse(setting.value); } catch { }
         }
         map[String(numId)] = finalImg;
         map[existing.slug] = finalImg;
@@ -804,7 +804,7 @@ export class AdminController {
         const deitySetting = await this.prisma.appSetting.findUnique({ where: { key: 'subcategory_deities' } });
         let map: Record<string, string> = {};
         if (deitySetting && deitySetting.value) {
-          try { map = JSON.parse(deitySetting.value); } catch {}
+          try { map = JSON.parse(deitySetting.value); } catch { }
         }
         map[String(numId)] = String(rawDeity).trim();
         map[existing.slug] = String(rawDeity).trim();
@@ -824,7 +824,7 @@ export class AdminController {
         const statusSetting = await this.prisma.appSetting.findUnique({ where: { key: 'subcategory_statuses' } });
         let map: Record<string, string> = {};
         if (statusSetting && statusSetting.value) {
-          try { map = JSON.parse(statusSetting.value); } catch {}
+          try { map = JSON.parse(statusSetting.value); } catch { }
         }
         const cleanStatus = ['active', 'coming_soon', 'inactive'].includes(body.status) ? body.status : 'active';
         map[String(numId)] = cleanStatus;
@@ -884,7 +884,7 @@ export class AdminController {
     const setting = await this.prisma.appSetting.findUnique({ where: { key: 'subcategory_images' } });
     let map: Record<string, string> = {};
     if (setting && setting.value) {
-      try { map = JSON.parse(setting.value); } catch {}
+      try { map = JSON.parse(setting.value); } catch { }
     }
     map[id] = finalUrl;
     await this.prisma.appSetting.upsert({
@@ -1146,7 +1146,7 @@ export class AdminController {
         if (imgSetting && imgSetting.value) customImages = JSON.parse(imgSetting.value);
         if (deitySetting && deitySetting.value) customDeities = JSON.parse(deitySetting.value);
         if (statusSetting && statusSetting.value) customStatuses = JSON.parse(statusSetting.value);
-      } catch (_) {}
+      } catch (_) { }
 
       const totalPages = Math.ceil(totalRecords / take);
       let formatted = items.map(cat => {
@@ -1247,7 +1247,7 @@ export class AdminController {
       if (deitySetting && deitySetting.value) customDeities = JSON.parse(deitySetting.value);
       if (statusSetting && statusSetting.value) customStatuses = JSON.parse(statusSetting.value);
       if (typeStatusSetting && typeStatusSetting.value) typeStatuses = JSON.parse(typeStatusSetting.value);
-    } catch (_) {}
+    } catch (_) { }
 
     try {
       const cat = await this.prisma.contentCategory.findFirst({
@@ -1302,9 +1302,9 @@ export class AdminController {
               where: { key: { in: contentKeys } }
             });
             for (const s of contentSettings) {
-              try { contentSettingMap.set(s.key, JSON.parse(s.value)); } catch {}
+              try { contentSettingMap.set(s.key, JSON.parse(s.value)); } catch { }
             }
-          } catch {}
+          } catch { }
         }
 
         const contents = cat.devotionalContents.map((d: any) => {
@@ -1410,7 +1410,7 @@ export class AdminController {
 
       let typeStatuses: Record<string, string> = {};
       if (typeStatusSetting && typeStatusSetting.value) {
-        try { typeStatuses = JSON.parse(typeStatusSetting.value); } catch {}
+        try { typeStatuses = JSON.parse(typeStatusSetting.value); } catch { }
       }
 
       let formatted = items.map((i: any) => {
@@ -1488,7 +1488,7 @@ export class AdminController {
     try {
       const typeStatusSetting = await this.prisma.appSetting.findUnique({ where: { key: 'type_statuses' } });
       if (typeStatusSetting && typeStatusSetting.value) typeStatuses = JSON.parse(typeStatusSetting.value);
-    } catch {}
+    } catch { }
 
     // Check localized translations from appSetting for requested lang
     let locSetting: any = null;
@@ -1497,7 +1497,7 @@ export class AdminController {
         where: { key: `devotional_content_${item.id}_${lang.toLowerCase()}` }
       });
       if (s && s.value) locSetting = JSON.parse(s.value);
-    } catch {}
+    } catch { }
 
     // Find all translations for this content in appSetting
     const allSettings = await this.prisma.appSetting.findMany({
@@ -1514,7 +1514,7 @@ export class AdminController {
           sacredText: val.sacredText,
           meaning: val.meaning
         });
-      } catch {}
+      } catch { }
     }
 
     const itemStatus = typeStatuses[String(item.id)] || (item.isPublished !== false ? 'active' : 'inactive');
@@ -1586,7 +1586,7 @@ export class AdminController {
         const typeStatusSetting = await this.prisma.appSetting.findUnique({ where: { key: 'type_statuses' } });
         let map: Record<string, string> = {};
         if (typeStatusSetting && typeStatusSetting.value) {
-          try { map = JSON.parse(typeStatusSetting.value); } catch {}
+          try { map = JSON.parse(typeStatusSetting.value); } catch { }
         }
         map[String(created.id)] = body.status;
         await this.prisma.appSetting.upsert({
@@ -1594,7 +1594,7 @@ export class AdminController {
           update: { value: JSON.stringify(map) },
           create: { key: 'type_statuses', value: JSON.stringify(map), description: 'Subcategory Type Statuses Map' }
         });
-      } catch (_) {}
+      } catch (_) { }
     }
 
     if (body.lang) {
@@ -1658,7 +1658,7 @@ export class AdminController {
         const typeStatusSetting = await this.prisma.appSetting.findUnique({ where: { key: 'type_statuses' } });
         let map: Record<string, string> = {};
         if (typeStatusSetting && typeStatusSetting.value) {
-          try { map = JSON.parse(typeStatusSetting.value); } catch {}
+          try { map = JSON.parse(typeStatusSetting.value); } catch { }
         }
         map[String(numId)] = body.status;
         await this.prisma.appSetting.upsert({
@@ -1666,7 +1666,7 @@ export class AdminController {
           update: { value: JSON.stringify(map) },
           create: { key: 'type_statuses', value: JSON.stringify(map), description: 'Subcategory Type Statuses Map' }
         });
-      } catch (_) {}
+      } catch (_) { }
     }
 
     if (body.lang) {
@@ -1734,7 +1734,7 @@ export class AdminController {
   }
 
 
-    // 7. Audio & Media Asset Management
+  // 7. Audio & Media Asset Management
   @Get('media/audio')
   async getAudioList(
     @Query('page') page: string = '1',
@@ -2056,12 +2056,12 @@ export class AdminController {
 
       if (overrideMap.has(iso)) {
         const ov = overrideMap.get(iso);
-        const trans = ov.translations?.find((t: any) => t.language?.code === lang) 
+        const trans = ov.translations?.find((t: any) => t.language?.code === lang)
           || ov.translations?.[0] || {};
         let details: any = {};
         try {
           if (trans.detailsJson) details = JSON.parse(trans.detailsJson);
-        } catch (_) {}
+        } catch (_) { }
 
         days.push({
           id: ov.id,
@@ -2521,12 +2521,25 @@ export class AdminController {
         }),
       ]);
 
-      const mapped = users.map((u: any) => ({
-        ...u,
-        dateOfBirth: u.dateOfBirth ? new Date(u.dateOfBirth).toISOString().split('T')[0] : null,
-        rashiName: u.rashi?.translations?.[0]?.name || u.rashi?.code || null,
-        nakshatraName: u.nakshatra?.translations?.[0]?.name || u.nakshatra?.code || null,
-      }));
+      const mapped = users.map((u: any) => {
+        const { passwordHash, passwordAlgo, ...safeUser } = u;
+        return {
+          ...safeUser,
+          mobileVerified: Boolean(u.mobileVerified),
+          emailVerified: Boolean(u.emailVerified),
+          hasPassword: Boolean(passwordHash),
+          passwordUpdatedAt: u.passwordUpdatedAt || null,
+          linkedProviders: [
+            u.phoneNumber ? 'MOBILE' : null,
+            u.email && u.emailVerified ? 'EMAIL' : null,
+            u.googleId ? 'GOOGLE' : null,
+            u.appleId ? 'APPLE' : null,
+          ].filter(Boolean),
+          dateOfBirth: u.dateOfBirth ? new Date(u.dateOfBirth).toISOString().split('T')[0] : null,
+          rashiName: u.rashi?.translations?.[0]?.name || u.rashi?.code || null,
+          nakshatraName: u.nakshatra?.translations?.[0]?.name || u.nakshatra?.code || null,
+        };
+      });
 
       return {
         data: mapped,
@@ -2725,10 +2738,21 @@ export class AdminController {
       if (!user) {
         throw new NotFoundException('Customer user not found');
       }
+      const { passwordHash, passwordAlgo, ...safeUser } = user;
       return {
         success: true,
         data: {
-          ...user,
+          ...safeUser,
+          mobileVerified: Boolean(user.mobileVerified),
+          emailVerified: Boolean(user.emailVerified),
+          hasPassword: Boolean(passwordHash),
+          passwordUpdatedAt: user.passwordUpdatedAt || null,
+          linkedProviders: [
+            user.phoneNumber ? 'MOBILE' : null,
+            user.email && user.emailVerified ? 'EMAIL' : null,
+            user.googleId ? 'GOOGLE' : null,
+            user.appleId ? 'APPLE' : null,
+          ].filter(Boolean),
           dateOfBirth: user.dateOfBirth ? new Date(user.dateOfBirth).toISOString().split('T')[0] : null,
           rashiName: user.rashi?.translations?.[0]?.name || user.rashi?.code || null,
           nakshatraName: user.nakshatra?.translations?.[0]?.name || user.nakshatra?.code || null,
@@ -2879,7 +2903,7 @@ export class AdminController {
           }),
         },
       });
-    } catch {}
+    } catch { }
 
     return {
       success: true,
@@ -3072,7 +3096,7 @@ export class AdminController {
           }),
         },
       });
-    } catch {}
+    } catch { }
 
     return {
       success: true,
@@ -3111,7 +3135,7 @@ export class AdminController {
           }),
         },
       });
-    } catch {}
+    } catch { }
 
     return {
       success: true,
@@ -3143,7 +3167,7 @@ export class AdminController {
           }),
         },
       });
-    } catch {}
+    } catch { }
 
     return {
       success: true,
@@ -3226,8 +3250,8 @@ export class AdminController {
     const rawLogo = settingsMap['app_logo'];
     const resolvedLogo = rawLogo
       ? (rawLogo.startsWith('http://') || rawLogo.startsWith('https://') || rawLogo.startsWith('data:')
-          ? rawLogo
-          : `https://backendapis.saranamayyappa.in${rawLogo.startsWith('/') ? '' : '/'}${rawLogo}`)
+        ? rawLogo
+        : `https://backendapis.saranamayyappa.in${rawLogo.startsWith('/') ? '' : '/'}${rawLogo}`)
       : '/images/saranam-ayyappa-official-emblem.jpg';
 
     return {
@@ -3376,7 +3400,7 @@ export class AdminController {
           detailsJson: JSON.stringify(sanitizedBody)
         }
       });
-    } catch {}
+    } catch { }
 
     return {
       success: true,
@@ -3409,7 +3433,7 @@ export class AdminController {
         if (Array.isArray(parsed) && parsed.length > 0) {
           types = parsed;
         }
-      } catch {}
+      } catch { }
     }
 
     return {
@@ -3433,7 +3457,7 @@ export class AdminController {
     const setting = await this.prisma.appSetting.findUnique({ where: { key: 'temple_types' } });
     let types: any[] = [];
     if (setting && setting.value) {
-      try { types = JSON.parse(setting.value); } catch {}
+      try { types = JSON.parse(setting.value); } catch { }
     }
 
     if (types.some(t => t.id === typeId)) {
@@ -3468,7 +3492,7 @@ export class AdminController {
     const setting = await this.prisma.appSetting.findUnique({ where: { key: 'temple_types' } });
     let types: any[] = [];
     if (setting && setting.value) {
-      try { types = JSON.parse(setting.value); } catch {}
+      try { types = JSON.parse(setting.value); } catch { }
     }
 
     const index = types.findIndex(t => t.id === id);
@@ -3496,7 +3520,7 @@ export class AdminController {
     const setting = await this.prisma.appSetting.findUnique({ where: { key: 'temple_types' } });
     let types: any[] = [];
     if (setting && setting.value) {
-      try { types = JSON.parse(setting.value); } catch {}
+      try { types = JSON.parse(setting.value); } catch { }
     }
 
     const initialLength = types.length;
@@ -3665,7 +3689,7 @@ export class AdminController {
           detailsJson: JSON.stringify({ updatedBy: admin.email, changes: body }),
         },
       });
-    } catch {}
+    } catch { }
 
     return { success: true, temple: updated };
   }
@@ -3712,7 +3736,7 @@ export class AdminController {
           detailsJson: JSON.stringify({ reviewedBy: admin.email, reviewNotes: body?.reviewNotes || '' }),
         },
       });
-    } catch {}
+    } catch { }
     return { success: true, document: updated };
   }
 
@@ -4003,7 +4027,7 @@ export class AdminController {
     const setting = await this.prisma.appSetting.findUnique({ where: { key: 'category_services' } });
     let services: any[] = [];
     if (setting && setting.value) {
-      try { services = JSON.parse(setting.value); } catch {}
+      try { services = JSON.parse(setting.value); } catch { }
     } else {
       services = (await this.getCategoryServices()).data;
     }
@@ -4052,7 +4076,7 @@ export class AdminController {
     const setting = await this.prisma.appSetting.findUnique({ where: { key: 'category_services' } });
     let services: any[] = [];
     if (setting && setting.value) {
-      try { services = JSON.parse(setting.value); } catch {}
+      try { services = JSON.parse(setting.value); } catch { }
     } else {
       services = (await this.getCategoryServices()).data;
     }
@@ -4103,7 +4127,7 @@ export class AdminController {
           }
         });
       }
-    } catch {}
+    } catch { }
 
     // Also sync content_categories table in MySQL
     try {
@@ -4115,7 +4139,7 @@ export class AdminController {
           image: services[index].artwork
         }
       });
-    } catch {}
+    } catch { }
 
     return {
       success: true,
@@ -4134,7 +4158,7 @@ export class AdminController {
     const setting = await this.prisma.appSetting.findUnique({ where: { key: 'category_services' } });
     let services: any[] = [];
     if (setting && setting.value) {
-      try { services = JSON.parse(setting.value); } catch {}
+      try { services = JSON.parse(setting.value); } catch { }
     } else {
       services = (await this.getCategoryServices()).data;
     }
@@ -4154,7 +4178,7 @@ export class AdminController {
             data: { artwork: finalUrl, image: finalUrl }
           });
         }
-      } catch {}
+      } catch { }
 
       // Also sync content_categories table in MySQL
       try {
@@ -4163,7 +4187,7 @@ export class AdminController {
           where: { slug: { in: aliasSlugs } },
           data: { artwork: finalUrl, image: finalUrl }
         });
-      } catch {}
+      } catch { }
 
       return { success: true, artwork: finalUrl, service: services[idx] };
     }
@@ -4175,7 +4199,7 @@ export class AdminController {
     const setting = await this.prisma.appSetting.findUnique({ where: { key: 'category_services' } });
     let services: any[] = [];
     if (setting && setting.value) {
-      try { services = JSON.parse(setting.value); } catch {}
+      try { services = JSON.parse(setting.value); } catch { }
     } else {
       services = (await this.getCategoryServices()).data;
     }
@@ -4198,7 +4222,7 @@ export class AdminController {
         where: { slug: id, parentId: null },
         data: { isArchived: true }
       });
-    } catch (_) {}
+    } catch (_) { }
 
     return {
       success: true,
@@ -4211,6 +4235,7 @@ export class AdminController {
   // =========================================================
 
   private deityTypeColumnEnsured = false;
+  private deityServicesTableEnsured = false;
 
   private async ensureDeityTypeColumn() {
     if (this.deityTypeColumnEnsured) return;
@@ -4224,6 +4249,73 @@ export class AdminController {
     this.deityTypeColumnEnsured = true;
   }
 
+  private async ensureDeityServicesTable() {
+    if (this.deityServicesTableEnsured) return;
+    try {
+      await this.prisma.$executeRawUnsafe(
+        'CREATE TABLE IF NOT EXISTS `deity_devotional_services` (' +
+        '`id` INT NOT NULL AUTO_INCREMENT, ' +
+        '`deity_id` INT NOT NULL, ' +
+        '`service_id` VARCHAR(120) NOT NULL, ' +
+        '`created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, ' +
+        'PRIMARY KEY (`id`), ' +
+        'UNIQUE KEY `uniq_deity_service` (`deity_id`, `service_id`), ' +
+        'KEY `idx_dds_service_id` (`service_id`)' +
+        ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+      );
+    } catch (_) { }
+    this.deityServicesTableEnsured = true;
+  }
+
+  private async getDeityServicesMap(): Promise<Record<number, string[]>> {
+    const map: Record<number, string[]> = {};
+    try {
+      await this.ensureDeityServicesTable();
+      const rows: any[] = await this.prisma.$queryRawUnsafe(
+        'SELECT `deity_id`, `service_id` FROM `deity_devotional_services` ORDER BY `id` ASC',
+      );
+      if (Array.isArray(rows)) {
+        for (const r of rows) {
+          const dId = Number(r.deity_id);
+          const sId = String(r.service_id || '').trim();
+          if (!dId || !sId) continue;
+          if (!map[dId]) map[dId] = [];
+          if (!map[dId].includes(sId)) map[dId].push(sId);
+        }
+      }
+    } catch (_) { }
+    return map;
+  }
+
+  private async saveDeityServices(deityId: number, serviceIds: any): Promise<string[]> {
+    const normalized = Array.isArray(serviceIds)
+      ? Array.from(
+        new Set(
+          serviceIds
+            .map((s) => String(s || '').trim().toLowerCase())
+            .filter(Boolean),
+        ),
+      )
+      : [];
+    try {
+      await this.ensureDeityServicesTable();
+      await this.prisma.$executeRawUnsafe(
+        'DELETE FROM `deity_devotional_services` WHERE `deity_id` = ?',
+        deityId,
+      );
+      for (const sId of normalized) {
+        await this.prisma.$executeRawUnsafe(
+          'INSERT IGNORE INTO `deity_devotional_services` (`deity_id`, `service_id`) VALUES (?, ?)',
+          deityId,
+          sId,
+        );
+      }
+    } catch (err) {
+      console.warn('[Admin] saveDeityServices error:', err);
+    }
+    return normalized;
+  }
+
   @Get('deities/:id')
   async getDeityById(@Param('id') id: string, @Query('lang') lang?: string) {
     const targetLang = (lang || '').toLowerCase().trim();
@@ -4235,6 +4327,7 @@ export class AdminController {
       );
       if (Array.isArray(rows) && rows.length > 0) {
         const d = rows[0];
+        const servicesMap = await this.getDeityServicesMap();
         let localizedName = d.name;
         if (targetLang === 'te' && d.telugu_name) localizedName = d.telugu_name;
         else if (targetLang === 'ta' && d.tamil_name) localizedName = d.tamil_name;
@@ -4256,6 +4349,8 @@ export class AdminController {
             description: d.description || '',
             category: d.category || '',
             deityType: d.deity_type || '',
+            devotionalServices: servicesMap[Number(d.id)] || [],
+            linkedCategoryIds: servicesMap[Number(d.id)] || [],
             imageUrl: d.image_url || '',
             isFeatured: Boolean(d.is_featured),
             displayOrder: d.order_index ?? 0,
@@ -4289,6 +4384,7 @@ export class AdminController {
         'SELECT * FROM `deities` WHERE `is_active` = 1 ORDER BY `order_index` ASC, `id` ASC'
       );
       if (Array.isArray(dbDeities) && dbDeities.length > 0) {
+        const servicesMap = await this.getDeityServicesMap();
         const categories = Array.from(
           new Set(
             dbDeities
@@ -4323,6 +4419,8 @@ export class AdminController {
             description: d.description || '',
             category: d.category || '',
             deityType: d.deity_type || '',
+            devotionalServices: servicesMap[Number(d.id)] || [],
+            linkedCategoryIds: servicesMap[Number(d.id)] || [],
             imageUrl: d.image_url || '',
             image: d.image_url || '',
             isFeatured: Boolean(d.is_featured),
@@ -4333,6 +4431,7 @@ export class AdminController {
 
         if (catFilter && catFilter !== 'ALL') {
           mapped = mapped.filter((d) => (d.category || '').toLowerCase() === catFilter.toLowerCase());
+          mapped = mapped.filter((d: any) => (d.category || '').toLowerCase() === catFilter.toLowerCase());
         }
         if (searchQ) {
           mapped = mapped.filter((d) =>
@@ -4393,7 +4492,7 @@ export class AdminController {
           };
         }
       }
-    } catch {}
+    } catch { }
 
     // Strictly return empty list - ZERO mock/fallback
     return {
@@ -4437,11 +4536,20 @@ export class AdminController {
         body.hindiName?.trim() || '',
         body.description?.trim() || '',
         categoryVal,
+        '',
         deityTypeVal,
         finalImageUrl,
         orderIdx,
         isActiveVal,
       );
+      const insertedRows: any[] = await this.prisma.$queryRawUnsafe(
+        'SELECT `id` FROM `deities` WHERE `slug` = ? LIMIT 1',
+        slug,
+      );
+      const insertedId = insertedRows?.[0]?.id ? Number(insertedRows[0].id) : 0;
+      const savedServices = insertedId
+        ? await this.saveDeityServices(insertedId, body.devotionalServices ?? body.linkedCategoryIds)
+        : [];
       return {
         success: true,
         message: 'Deity created successfully.',
@@ -4451,6 +4559,8 @@ export class AdminController {
           name: body.name.trim(),
           category: categoryVal,
           deityType: deityTypeVal,
+          devotionalServices: savedServices,
+          linkedCategoryIds: savedServices,
           description: body.description?.trim() || '',
           imageUrl: finalImageUrl,
           displayOrder: orderIdx,
@@ -4470,7 +4580,7 @@ export class AdminController {
     const setting = await this.prisma.appSetting.findUnique({ where: { key: 'deities' } });
     let deities: any[] = [];
     if (setting && setting.value) {
-      try { deities = JSON.parse(setting.value); } catch {}
+      try { deities = JSON.parse(setting.value); } catch { }
     }
 
     if (deities.some(d => d.id === deityId)) {
@@ -4533,6 +4643,7 @@ export class AdminController {
         await this.ensureDeityTypeColumn();
         await this.prisma.$executeRawUnsafe(
           'UPDATE `deities` SET `name` = ?, `telugu_name` = ?, `tamil_name` = ?, `kannada_name` = ?, `hindi_name` = ?, `category` = ?, `deity_type` = ?, `description` = ?, `image_url` = ?, `order_index` = ?, `is_active` = ? WHERE `id` = ?',
+          'UPDATE `deities` SET `name` = ?, `telugu_name` = ?, `tamil_name` = ?, `kannada_name` = ?, `hindi_name` = ?, `deity_type` = ?, `description` = ?, `image_url` = ?, `order_index` = ?, `is_active` = ? WHERE `id` = ?',
           nextName,
           body.teluguName !== undefined ? body.teluguName.trim() : (existing.telugu_name || ''),
           body.tamilName !== undefined ? body.tamilName.trim() : (existing.tamil_name || ''),
@@ -4547,6 +4658,15 @@ export class AdminController {
           existing.id,
         );
 
+        let savedServices: string[] | undefined;
+        const incomingServices = body.devotionalServices ?? body.linkedCategoryIds;
+        if (Array.isArray(incomingServices)) {
+          savedServices = await this.saveDeityServices(Number(existing.id), incomingServices);
+        } else {
+          const servicesMap = await this.getDeityServicesMap();
+          savedServices = servicesMap[Number(existing.id)] || [];
+        }
+
         return {
           success: true,
           message: 'Deity updated successfully.',
@@ -4556,6 +4676,8 @@ export class AdminController {
             name: nextName,
             category: nextCategory,
             deityType: nextDeityType,
+            devotionalServices: savedServices,
+            linkedCategoryIds: savedServices,
             description: nextDesc,
             imageUrl: finalImg,
             displayOrder: nextOrder,
@@ -4570,7 +4692,7 @@ export class AdminController {
     const setting = await this.prisma.appSetting.findUnique({ where: { key: 'deities' } });
     let deities: any[] = [];
     if (setting && setting.value) {
-      try { deities = JSON.parse(setting.value); } catch {}
+      try { deities = JSON.parse(setting.value); } catch { }
     }
 
     const index = deities.findIndex(d => d.id === id);
@@ -4629,7 +4751,7 @@ export class AdminController {
     const setting = await this.prisma.appSetting.findUnique({ where: { key: 'deities' } });
     let deities: any[] = [];
     if (setting && setting.value) {
-      try { deities = JSON.parse(setting.value); } catch {}
+      try { deities = JSON.parse(setting.value); } catch { }
     }
 
     const initialLength = deities.length;
@@ -4864,8 +4986,8 @@ export class AdminController {
     const rawLogo = setting?.value;
     const logoUrl = rawLogo
       ? (rawLogo.startsWith('http://') || rawLogo.startsWith('https://') || rawLogo.startsWith('data:')
-          ? rawLogo
-          : `https://backendapis.saranamayyappa.in${rawLogo.startsWith('/') ? '' : '/'}${rawLogo}`)
+        ? rawLogo
+        : `https://backendapis.saranamayyappa.in${rawLogo.startsWith('/') ? '' : '/'}${rawLogo}`)
       : '/images/saranam-ayyappa-official-emblem.jpg';
 
     return {
@@ -4900,7 +5022,7 @@ export class AdminController {
           detailsJson: JSON.stringify({ logoUrl: finalLogoUrl.startsWith('data:') ? 'base64_image_data' : finalLogoUrl })
         }
       });
-    } catch {}
+    } catch { }
 
     return { success: true, logoUrl: updated.value };
   }
@@ -5262,7 +5384,7 @@ export class AdminController {
           PRIMARY KEY (\`id\`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-    } catch {}
+    } catch { }
   }
 
   @Get('latest-updates')

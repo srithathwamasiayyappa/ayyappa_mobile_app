@@ -43,6 +43,10 @@ class FirebasePhoneAuthServiceClass {
     return Boolean(auth && typeof auth === 'function');
   }
 
+  hasActiveSession(): boolean {
+    return Boolean(this.activeConfirmation && typeof this.activeConfirmation.confirm === 'function');
+  }
+
   /**
    * Request real SMS OTP via Firebase Phone Authentication
    * @param phoneE164 E.164 formatted phone number (e.g. +916302759527)

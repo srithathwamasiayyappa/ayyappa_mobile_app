@@ -305,6 +305,7 @@ export const ApiService = {
   async getDeities(params?: {
     search?: string;
     category?: string;
+    service?: string;
     featured?: boolean;
     lang?: string;
   }): Promise<DeityItem[]> {
@@ -317,6 +318,9 @@ export const ApiService = {
     }
     if (params?.category && params.category !== 'all') {
       queryParts.push(`category=${encodeURIComponent(params.category)}`);
+    }
+    if (params?.service && params.service !== 'all') {
+      queryParts.push(`service=${encodeURIComponent(params.service)}`);
     }
     if (params?.featured !== undefined) {
       queryParts.push(`featured=${params.featured ? 'true' : 'false'}`);
@@ -849,6 +853,243 @@ export const ApiService = {
     return persistAuthSessionResponse(res);
   },
 
+  // 9b. Unified Auth: Non-enumerating Mobile Continuation
+  async mobileContinue(phoneNumber: string) {
+    return safeFetchJson(
+      `${API_BASE_URL}/auth/mobile/continue`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phoneNumber }),
+      },
+      'Unable to validate mobile number'
+    );
+  },
+
+  // 9c. Unified Auth: Mobile or Verified Email + Password Login
+  async loginWithPassword(identifier: string, password: string, role?: 'CUSTOMER' | 'DHARMA_KARTHA') {
+    const clean = String(identifier || '').trim();
+    const useEmail = clean.includes('@');
+    const url = useEmail ? `${API_BASE_URL}/auth/login-email-password` : `${API_BASE_URL}/auth/login-password`;
+    const body = useEmail
+      ? { email: clean.toLowerCase(), password, ...(role ? { role } : {}) }
+      : { identifier: clean, password, ...(role ? { role } : {}) };
+    const res = await safeFetchJson(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      'Invalid credentials'
+    );
+    return persistAuthSessionResponse(res);
+  },
+
+  // 9d. Unified Auth: Authoritative Account Completion Status
+  async getAccountStatus() {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/auth/account-status`, { method: 'GET' });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to load account status');
+    return json?.accountCompletion || json;
+  },
+
+  // 9e. Unified Auth: Complete Account Setup
+  async completeAccountSetup(payload: {
+    fullName: string;
+    password?: string;
+    confirmPassword?: string;
+    desiredRole?: 'CUSTOMER' | 'DHARMA_KARTHA';
+    acceptedTerms?: boolean;
+    preferredLang?: string;
+  }) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/auth/complete-account`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to complete account setup');
+    return json;
+  },
+
+  // 9f. Account Security: Create / Change Password & Link Mobile / Email
+  async createUserPassword(password: string, confirmPassword: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/create-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password, confirmPassword }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to create password');
+    return json;
+  },
+
+  async changeUserPassword(currentPassword: string | undefined, newPassword: string, confirmPassword: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to change password');
+    return json;
+  },
+
+  async requestMobileLinkOtp(phoneNumber: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/mobile/request-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phoneNumber }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to send mobile verification OTP');
+    return json;
+  },
+
+  async verifyMobileLink(phoneNumber: string, otp: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/mobile/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phoneNumber, otp }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to verify mobile number');
+    return json;
+  },
+
+  async requestEmailLinkOtp(email: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/email/request-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to send email verification OTP');
+    return json;
+  },
+
+  async verifyEmailLink(email: string, otp: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/email/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, otp }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to verify email address');
+    return json;
+  },
+
+  async forgotPassword(identifier: string, channel?: 'MOBILE' | 'EMAIL') {
+    return safeFetchJson(
+      `${API_BASE_URL}/auth/forgot-password`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, ...(channel ? { channel } : {}) }),
+      },
+      'Unable to initiate password recovery'
+    );
+  },
+
+  async resetPassword(payload: {
+    identifier: string;
+    otp: string;
+    newPassword: string;
+    confirmPassword: string;
+    channel?: 'MOBILE' | 'EMAIL';
+  }) {
+    return safeFetchJson(
+      `${API_BASE_URL}/auth/reset-password`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+      'Unable to reset password'
+    );
+  },
+
+  async getLinkedAccounts() {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/linked-accounts`);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to load linked accounts');
+    return json;
+  },
+
+  async unlinkProvider(provider: 'google' | 'apple') {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/unlink-provider`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to unlink provider');
+    return json;
+  },
+
+  async getActiveSessions() {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/sessions`);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to load active sessions');
+    return json;
+  },
+
+  async revokeSession(sessionId: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/sessions/${sessionId}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to revoke session');
+    return json;
+  },
+
+  async logoutAllSessions() {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/sessions/logout-all`, {
+      method: 'POST',
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to log out from all devices');
+    return json;
+  },
+
+  async linkGoogleAccount(idToken: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/auth/link-google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to link Google account');
+    return json;
+  },
+
+  async linkAppleAccount(identityToken: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/auth/link-apple`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identityToken }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to link Apple account');
+    return json;
+  },
+
   // 10. Auth: Devotee Registration (Password fallback)
   async registerDevotee(data: {
     phoneNumber: string;
@@ -1373,20 +1614,33 @@ export const ApiService = {
     }
   },
 
-  // 17b. Devotee Profile: Request Account Deletion with Verified OTP
+  // 17a-bis. Devotee Profile: Send Account Deletion OTP to Registered Email
+  async sendDeletionEmailOtp() {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/send-deletion-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json?.message || 'Failed to send verification OTP to your email.');
+    }
+    return json;
+  },
+
+  // 17b. Devotee Profile: Request Account Deletion with Verified Email OTP
   async requestAccountDeletion(userId: number, otp: string, reason?: string) {
     const activeBase = getApiBaseUrl();
-    return safeFetchJson(
-      `${activeBase}/users/me/request-deletion`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ userId, otp, reason }),
-      },
-      'Failed to request account deletion'
-    );
+    const res = await authorizedFetch(`${activeBase}/users/me/request-deletion`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, otp, reason }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json?.message || 'Failed to request account deletion');
+    }
+    return json;
   },
 
   // 17c. Devotee Bookmarks: Dynamic Fetch from DB via API response
