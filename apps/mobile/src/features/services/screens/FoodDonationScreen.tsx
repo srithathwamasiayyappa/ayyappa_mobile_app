@@ -11,9 +11,8 @@ import {
   Linking,
   ActivityIndicator,
   BackHandler,
-  Modal,
-  Alert,
-} from 'react-native';
+  Modal } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { SupportedLanguage, AnnadanamLocation, AnnadanamCampaign } from '../../../types';
@@ -270,12 +269,12 @@ export const FoodDonationScreen: React.FC<Props> = ({
   // Call organizer
   const handleCallCenter = (phone?: string) => {
     if (!phone) {
-      Alert.alert('Contact', 'Phone number is not currently listed for this center.');
+      AppAlert.alert('Contact', 'Phone number is not currently listed for this center.');
       return;
     }
     const cleanNumber = phone.replace(/[^\d+]/g, '');
     Linking.openURL(`tel:${cleanNumber}`).catch(() => {
-      Alert.alert('Call', `Unable to initiate call to: ${phone}`);
+      AppAlert.alert('Call', `Unable to initiate call to: ${phone}`);
     });
   };
 

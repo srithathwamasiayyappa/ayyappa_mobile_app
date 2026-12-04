@@ -12,9 +12,8 @@ import {
   Image,
   ActivityIndicator,
   BackHandler,
-  ScrollView,
-  Alert,
-} from 'react-native';
+  ScrollView } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { SupportedLanguage, TempleItem } from '../../../types';
@@ -26,6 +25,7 @@ interface Props {
   currentLanguage: SupportedLanguage;
   currentDeity?: string;
   onBack: () => void;
+  showBackButton?: boolean;
   onSelectTemple: (temple: TempleItem) => void;
 }
 
@@ -154,6 +154,7 @@ export const TemplesListScreen: React.FC<Props> = ({
   currentLanguage,
   currentDeity,
   onBack,
+  showBackButton = true,
   onSelectTemple,
 }) => {
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -214,7 +215,7 @@ export const TemplesListScreen: React.FC<Props> = ({
         setFavoriteIds((prev) => new Set(prev).add(templeDbId));
       }
     } catch (e: any) {
-      Alert.alert('Sign In Required', e?.message || 'Please sign in to save favorite temples.');
+      AppAlert.alert('Sign In Required', e?.message || 'Please sign in to save favorite temples.');
     }
   }, [favoriteIds]);
 
@@ -352,14 +353,18 @@ export const TemplesListScreen: React.FC<Props> = ({
       >
         <SafeAreaView style={styles.headerSafeArea}>
           {/* Back Arrow */}
-          <TouchableOpacity
-            style={styles.headerBackButton}
-            onPress={onBack}
-            activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <BackArrowIcon />
-          </TouchableOpacity>
+          {showBackButton ? (
+            <TouchableOpacity
+              style={styles.headerBackButton}
+              onPress={onBack}
+              activeOpacity={0.7}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
+              <BackArrowIcon />
+            </TouchableOpacity>
+          ) : (
+            <View style={{ width: 38 }} />
+          )}
 
           {/* Screen Title */}
           <View style={styles.headerTitleContainer}>

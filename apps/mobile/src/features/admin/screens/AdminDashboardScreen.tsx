@@ -7,11 +7,10 @@ import {
   TouchableOpacity,
   TextInput,
   Modal,
-  Alert,
   ActivityIndicator,
   SafeAreaView,
-  Platform,
-} from 'react-native';
+  Platform } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { ApiService, FALLBACK_CATEGORIES } from '../../../services/api';
 import { DevotionalCategoryItem, SupportedLanguage } from '../../../types';
 
@@ -80,7 +79,7 @@ export const AdminDashboardScreen: React.FC<Props> = ({ onClose }) => {
       if (Platform.OS === 'web') {
         window.alert('Please enter a title');
       } else {
-        Alert.alert('Required', 'Please enter a title');
+        AppAlert.alert('Required', 'Please enter a title');
       }
       return;
     }
@@ -124,7 +123,7 @@ export const AdminDashboardScreen: React.FC<Props> = ({ onClose }) => {
     if (Platform.OS === 'web') {
       window.alert('Data saved successfully!');
     } else {
-      Alert.alert('Success', 'Data saved successfully!');
+      AppAlert.alert('Success', 'Data saved successfully!');
     }
   };
 
@@ -140,7 +139,7 @@ export const AdminDashboardScreen: React.FC<Props> = ({ onClose }) => {
         confirmDelete();
       }
     } else {
-      Alert.alert('Delete', 'Are you sure you want to delete this devotional section?', [
+      AppAlert.alert('Delete', 'Are you sure you want to delete this devotional section?', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Delete', style: 'destructive', onPress: confirmDelete },
       ]);
@@ -284,7 +283,7 @@ export const AdminDashboardScreen: React.FC<Props> = ({ onClose }) => {
             style={styles.saveBtn}
             onPress={() => {
               if (Platform.OS === 'web') window.alert('Ticker updated successfully!');
-              else Alert.alert('Saved', 'Ticker updated successfully!');
+              else AppAlert.alert('Saved', 'Ticker updated successfully!');
             }}
           >
             <Text style={styles.saveBtnText}>Update Ticker Mantra</Text>

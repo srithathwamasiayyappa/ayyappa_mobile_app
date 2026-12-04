@@ -11,10 +11,11 @@ import {
   SafeAreaView,
   Platform,
   Alert,
+  StatusBar,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
-import { ApiService } from '../../../services/api';
+import { ApiService, resolveProfileImageUrl } from '../../../services/api';
 import {
   DharmaKarthaDashboardStats,
   DharmaKarthaProfile,
@@ -27,17 +28,30 @@ import { TempleM2ExtendedModal, M2SectionTab } from '../components/TempleM2Exten
 import { DharmaKarthaPoojaManagerScreen } from '../../pooja/screens/DharmaKarthaPoojaManagerScreen';
 import { DharmaKarthaPaymentManagerScreen } from '../../pooja/screens/DharmaKarthaPaymentManagerScreen';
 import { DharmaKarthaOperationsScreen } from '../../pooja/screens/DharmaKarthaOperationsScreen';
+import { CommonProfileSections } from '../../profile/components/CommonProfileSections';
+import { ProfileScreenHeader, ProfileHeroCard } from '../../profile/components/ProfileHeaderAndHero';
+import { AppAlertModal, AppAlertAction } from '../../../components/common/AppAlertModal';
 
 interface Props {
   currentLanguage: SupportedLanguage;
   currentUser?: any;
+  onBack?: () => void;
+  avatarSource?: any;
+  uploadingAvatar?: boolean;
+  onOpenAvatarModal?: () => void;
+  onAvatarError?: () => void;
   onOpenEditProfile: () => void;
+  onOpenSecurityCenter?: () => void;
   onOpenNotifications: () => void;
+  onOpenLanguage?: () => void;
+  onOpenLegalPolicies?: () => void;
   onOpenTerms: () => void;
   onOpenPrivacyPolicy: () => void;
   onOpenRefundPolicy?: () => void;
   onOpenAbout: () => void;
+  onOpenContact?: () => void;
   onLogout: () => void;
+  onOpenDeleteAccount?: () => void;
   onSwitchToDevotee?: () => void;
   onSelectTempleDetail?: (temple: any) => void;
 }
@@ -48,13 +62,23 @@ const TEMPLE_ICON = require('../../../../assets/deities/saranam_deity_emblem.png
 export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
   currentLanguage,
   currentUser,
+  onBack,
+  avatarSource,
+  uploadingAvatar,
+  onOpenAvatarModal,
+  onAvatarError,
   onOpenEditProfile,
+  onOpenSecurityCenter,
   onOpenNotifications,
+  onOpenLanguage,
+  onOpenLegalPolicies,
   onOpenTerms,
   onOpenPrivacyPolicy,
   onOpenRefundPolicy,
   onOpenAbout,
+  onOpenContact,
   onLogout,
+  onOpenDeleteAccount,
   onSwitchToDevotee,
   onSelectTempleDetail,
 }) => {
@@ -69,14 +93,37 @@ export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
   const [temples, setTemples] = useState<DharmaKarthaTemple[]>([]);
   const [selectedTemple, setSelectedTemple] = useState<DharmaKarthaTemple | null>(null);
 
-  // Active view: 'dashboard' | 'register_mandir' | 'pooja_manager' | 'payment_manager' | 'operations_manager'
-  const [currentView, setCurrentView] = useState<'dashboard' | 'register_mandir' | 'pooja_manager' | 'payment_manager' | 'operations_manager'>('dashboard');
+  // Active view: 'dashboard' | 'register_mandir' | 'temple_management' | 'pooja_manager' | 'payment_manager' | 'operations_manager'
+  const [currentView, setCurrentView] = useState<'dashboard' | 'register_mandir' | 'temple_management' | 'pooja_manager' | 'payment_manager' | 'operations_manager'>('dashboard');
 
   // Quick edit modal state
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [activeEditSection, setActiveEditSection] = useState<QuickEditSection | null>(null);
   const [m2ModalVisible, setM2ModalVisible] = useState(false);
   const [m2InitialTab, setM2InitialTab] = useState<M2SectionTab>('announcements');
+  const [popup, setPopup] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    type: 'error' | 'success' | 'info' | 'warning';
+    actions?: AppAlertAction[];
+  }>({ visible: false, title: '', message: '', type: 'warning' });
+
+  const showSelectTemplePopup = (
+    title = 'Select Temple',
+    message = 'Please add or select a temple first to continue.'
+  ) => {
+    setPopup({
+      visible: true,
+      title,
+      message,
+      type: 'warning',
+      actions: [
+        { label: 'Cancel', variant: 'secondary' },
+        { label: 'Register Mandir', variant: 'primary', onPress: () => setCurrentView('register_mandir') },
+      ],
+    });
+  };
 
   const userId = currentUser?.id ? Number(currentUser.id) : 1;
 
@@ -130,13 +177,9 @@ export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
 
   const handleOpenQuickEdit = (section: QuickEditSection) => {
     if (temples.length === 0) {
-      Alert.alert(
+      showSelectTemplePopup(
         'No Mandir Registered',
-        'Please register or request management access to a temple before editing details.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Register Mandir', onPress: () => setCurrentView('register_mandir') },
-        ]
+        'Please register or request management access to a temple before editing details.'
       );
       return;
     }
@@ -187,34 +230,203 @@ export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
     );
   }
 
+  if (currentView === 'temple_management') {
+    const androidTopInset = Platform.OS === 'android' ? Math.max(StatusBar.currentHeight || 0, 36) : 0;
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={[styles.tmHeader, { paddingTop: androidTopInset + 12 }]}>
+          <TouchableOpacity onPress={() => setCurrentView('dashboard')} style={styles.tmBackBtn}>
+            <Text style={styles.tmBackText}>← Back</Text>
+          </TouchableOpacity>
+          <Text style={styles.tmHeaderTitle}>Temple Management</Text>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.tmBody} showsVerticalScrollIndicator={false}>
+          <View style={styles.quickCardsList}>
+            {/* 1. About / History */}
+            <View style={styles.quickCard}>
+              <View style={styles.quickCardIconBox}>
+                <Text style={styles.quickCardIcon}>🏛</Text>
+              </View>
+              <View style={styles.quickCardTextBox}>
+                <Text style={styles.quickCardTitle}>About / History</Text>
+                <Text style={styles.quickCardDesc}>
+                  Update temple name, history, deities, description and other details.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.editBtn}
+                onPress={() => handleOpenQuickEdit('about')}
+              >
+                <Text style={styles.editBtnIcon}>✎</Text>
+                <Text style={styles.editBtnText}>Edit</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* 2. Speciality */}
+            <View style={styles.quickCard}>
+              <View style={styles.quickCardIconBox}>
+                <Text style={styles.quickCardIcon}>✨</Text>
+              </View>
+              <View style={styles.quickCardTextBox}>
+                <Text style={styles.quickCardTitle}>Speciality</Text>
+                <Text style={styles.quickCardDesc}>
+                  Add or update temple specialities and significance.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.editBtn}
+                onPress={() => handleOpenQuickEdit('speciality')}
+              >
+                <Text style={styles.editBtnIcon}>✎</Text>
+                <Text style={styles.editBtnText}>Edit</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* 3. Time & Aarti */}
+            <View style={styles.quickCard}>
+              <View style={styles.quickCardIconBox}>
+                <Text style={styles.quickCardIcon}>⏱</Text>
+              </View>
+              <View style={styles.quickCardTextBox}>
+                <Text style={styles.quickCardTitle}>Time & Aarti</Text>
+                <Text style={styles.quickCardDesc}>
+                  Manage daily darshan, pooja and seva timings.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.editBtn}
+                onPress={() => handleOpenQuickEdit('timings')}
+              >
+                <Text style={styles.editBtnIcon}>✎</Text>
+                <Text style={styles.editBtnText}>Edit</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* 4. Media */}
+            <View style={styles.quickCard}>
+              <View style={styles.quickCardIconBox}>
+                <Text style={styles.quickCardIcon}>🖼</Text>
+              </View>
+              <View style={styles.quickCardTextBox}>
+                <Text style={styles.quickCardTitle}>Media</Text>
+                <Text style={styles.quickCardDesc}>
+                  Upload and manage sanctum photos, gallery images and hero banner.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.editBtn}
+                onPress={() => handleOpenQuickEdit('media')}
+              >
+                <Text style={styles.editBtnIcon}>✎</Text>
+                <Text style={styles.editBtnText}>Edit</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* 5. Festivals */}
+            <View style={styles.quickCard}>
+              <View style={styles.quickCardIconBox}>
+                <Text style={styles.quickCardIcon}>📅</Text>
+              </View>
+              <View style={styles.quickCardTextBox}>
+                <Text style={styles.quickCardTitle}>Festivals</Text>
+                <Text style={styles.quickCardDesc}>
+                  Manage upcoming festivals, special occasions and event details.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.editBtn}
+                onPress={() => handleOpenQuickEdit('festivals')}
+              >
+                <Text style={styles.editBtnIcon}>✎</Text>
+                <Text style={styles.editBtnText}>Edit</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* 6. Contact */}
+            <View style={styles.quickCard}>
+              <View style={styles.quickCardIconBox}>
+                <Text style={styles.quickCardIcon}>📞</Text>
+              </View>
+              <View style={styles.quickCardTextBox}>
+                <Text style={styles.quickCardTitle}>Contact</Text>
+                <Text style={styles.quickCardDesc}>
+                  Manage contact numbers, email and temple office details.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={[styles.editBtn, styles.editBtnActiveForest]}
+                onPress={() => handleOpenQuickEdit('contact')}
+              >
+                <Text style={[styles.editBtnIcon, { color: '#FFFDF8' }]}>✎</Text>
+                <Text style={[styles.editBtnText, { color: '#FFFDF8' }]}>Edit</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </ScrollView>
+
+        <QuickEditModal
+          visible={editModalVisible}
+          section={activeEditSection}
+          temple={selectedTemple}
+          temples={temples}
+          userId={userId}
+          onClose={() => setEditModalVisible(false)}
+          onUpdated={() => {
+            loadDashboardData();
+          }}
+        />
+        <AppAlertModal
+          visible={popup.visible}
+          title={popup.title}
+          message={popup.message}
+          type={popup.type}
+          actions={popup.actions}
+          onClose={() => setPopup((p) => ({ ...p, visible: false }))}
+        />
+      </SafeAreaView>
+    );
+  }
+
   const rawName = profile?.fullName || currentUser?.fullName || currentUser?.name;
   const displayName = (rawName && !rawName.startsWith('Devotee #')) ? rawName : (currentUser?.phone || currentUser?.phoneNumber || 'Dharma Kartha');
   const displayLocation = profile?.city || currentUser?.city
     ? `${profile?.city || currentUser?.city}, India • Lord Ayyappa`
     : 'Dharma Kartha Trustee • Lord Ayyappa';
-  const dkAvatarUri = profile?.profileImageUrl || profile?.avatarUrl || currentUser?.profileImageUrl || currentUser?.avatarUrl;
+  const dkAvatarUri = resolveProfileImageUrl(
+    profile?.profileImageUrl || profile?.avatarUrl || currentUser?.profileImageUrl || currentUser?.avatarUrl
+  );
+  const resolvedAvatarSource = avatarSource !== undefined ? avatarSource : (dkAvatarUri ? { uri: dkAvatarUri } : null);
+  const dkContact =
+    currentUser?.email ||
+    currentUser?.phoneNumber ||
+    currentUser?.phone ||
+    displayLocation;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: '#FFF8EB' }]}>
+      <StatusBar barStyle="light-content" backgroundColor="#0C251E" translucent={false} />
+      <ProfileScreenHeader title="My Profile" onBack={onBack} />
+
       <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.contentContainer}
+        style={[styles.container, { backgroundColor: '#FFF8EB' }]}
+        contentContainerStyle={[styles.contentContainer, { paddingTop: 18, paddingHorizontal: 16 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#DFA62E']} />}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Profile Card matching web design */}
-        <View style={styles.profileHeaderCard}>
-          <View style={styles.avatarContainer}>
-            <Image
-              source={dkAvatarUri ? { uri: dkAvatarUri } : DEFAULT_AVATAR}
-              style={styles.avatarImg}
-            />
-            <View style={styles.avatarGlow} />
-          </View>
-
-          <Text style={styles.profileName}>{displayName}</Text>
-          <Text style={styles.profileLocation}>{displayLocation}</Text>
-        </View>
+        {/* Shared Hero Identity Card matching Customer My Profile */}
+        <ProfileHeroCard
+          avatarSource={resolvedAvatarSource}
+          uploadingAvatar={uploadingAvatar}
+          onPressAvatar={onOpenAvatarModal}
+          onAvatarError={onAvatarError}
+          rolePillText="✦ DHARMA KARTHA ✦"
+          displayName={displayName}
+          displayContact={dkContact}
+          accountStatusLabel={currentUser?.dharmaKarthaStatus === 'APPROVED' ? 'Verified' : (currentUser?.dharmaKarthaStatus || 'Verified')}
+          languageCode={String(currentLanguage || 'en').toUpperCase()}
+          blessingText="Swami Saranam"
+        />
 
         {/* Approval Status Gate Banner */}
         {currentUser?.dharmaKarthaStatus && currentUser.dharmaKarthaStatus !== 'APPROVED' && (
@@ -410,272 +622,179 @@ export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
                           <Text style={styles.cardActionBtnText}>{label}</Text>
                         </TouchableOpacity>
                       ))}
+                      <TouchableOpacity
+                        style={[styles.cardActionBtn, styles.cardActionBtnDanger]}
+                        onPress={() => {
+                          setPopup({
+                            visible: true,
+                            title: 'Delete Temple',
+                            message: `Are you sure you want to delete "${temple.name}"? This action cannot be undone.`,
+                            type: 'warning',
+                            actions: [
+                              { label: 'Cancel', variant: 'secondary' },
+                              {
+                                label: 'Delete',
+                                variant: 'danger',
+                                onPress: async () => {
+                                  const res = await ApiService.deleteDharmaKarthaTemple(
+                                    userId,
+                                    Number(temple.id)
+                                  );
+                                  if (res?.success === false) {
+                                    setPopup({
+                                      visible: true,
+                                      title: 'Delete Failed',
+                                      message: res?.message || 'Could not delete temple. Please try again.',
+                                      type: 'error',
+                                    });
+                                    return;
+                                  }
+                                  setTemples((prev) => prev.filter((t) => t.id !== temple.id));
+                                  if (selectedTemple?.id === temple.id) {
+                                    setSelectedTemple(null);
+                                  }
+                                  loadDashboardData();
+                                  setPopup({
+                                    visible: true,
+                                    title: 'Temple Deleted',
+                                    message: `"${temple.name}" has been deleted successfully.`,
+                                    type: 'success',
+                                  });
+                                },
+                              },
+                            ],
+                          });
+                        }}
+                      >
+                        <Text style={styles.cardActionBtnDangerText}>Delete</Text>
+                      </TouchableOpacity>
                     </View>
                   </TouchableOpacity>
                 );
               })}
             </View>
-          ) : (
-            /* Empty State matching image 2 */
-            <View style={styles.emptyCard}>
-              <View style={styles.emptyIconCircle}>
-                <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-                  <Path d="M12 2 L14 6 H10 Z" fill="#DFA62E" />
-                  <Path d="M8 6 H16 L18 10 H6 Z" fill="#DFA62E" />
-                  <Path d="M5 10 H19 L21 14 H3 Z" fill="#DFA62E" />
-                  <Path d="M4 14 H20 V21 H4 Z" stroke="#DFA62E" strokeWidth={1.5} />
-                  <Path d="M9 16 H15 V21 H9 Z" fill="#0C251E" />
-                </Svg>
-              </View>
-              <Text style={styles.emptyTitle}>No Temples Assigned Yet</Text>
-              <Text style={styles.emptyDesc}>
-                Register a new temple or request management access to an existing holy shrine.
-              </Text>
-              <TouchableOpacity
-                style={styles.registerCtaBtn}
-                activeOpacity={0.88}
-                onPress={() => setCurrentView('register_mandir')}
-              >
-                <LinearGradient
-                  colors={['#E5B24B', '#CAA049', '#B08027']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.registerCtaBtnGradient}
-                >
-                  <Text style={styles.registerCtaBtnIcon}>⊕</Text>
-                  <Text style={styles.registerCtaBtnText}>Register Your Temple</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            </View>
-          )}
+          ) : null}
         </View>
 
-        {/* ✨ Quick Management Section matching Image 1 */}
-        <View style={styles.sectionContainer}>
-          <View style={styles.quickMgmtHeader}>
-            <Text style={styles.sparkleIcon}>✨</Text>
-            <Text style={styles.sectionTitleText}>Quick Management</Text>
-          </View>
-
-          {/* 6 Quick Action Cards */}
-          <View style={styles.quickCardsList}>
-            {/* 1. About / History */}
-            <View style={styles.quickCard}>
-              <View style={styles.quickCardIconBox}>
-                <Text style={styles.quickCardIcon}>🏛</Text>
-              </View>
-              <View style={styles.quickCardTextBox}>
-                <Text style={styles.quickCardTitle}>About / History</Text>
-                <Text style={styles.quickCardDesc}>
-                  Update temple name, history, deities, description and other details.
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.editBtn}
-                onPress={() => handleOpenQuickEdit('about')}
-              >
-                <Text style={styles.editBtnIcon}>✎</Text>
-                <Text style={styles.editBtnText}>Edit</Text>
-              </TouchableOpacity>
+        {/* Temple Management Entry replacing Quick Management */}
+        <Text style={styles.sectionGroupHeader}>TEMPLE MANAGEMENT</Text>
+        <View style={styles.groupedMenuCard}>
+          <TouchableOpacity
+            style={styles.groupedMenuRow}
+            activeOpacity={0.75}
+            onPress={() => setCurrentView('temple_management')}
+          >
+            <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+              <Text style={styles.menuBadgeEmoji}>🏛</Text>
             </View>
-
-            {/* 2. Speciality */}
-            <View style={styles.quickCard}>
-              <View style={styles.quickCardIconBox}>
-                <Text style={styles.quickCardIcon}>✨</Text>
-              </View>
-              <View style={styles.quickCardTextBox}>
-                <Text style={styles.quickCardTitle}>Speciality</Text>
-                <Text style={styles.quickCardDesc}>
-                  Add or update temple specialities and significance.
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.editBtn}
-                onPress={() => handleOpenQuickEdit('speciality')}
-              >
-                <Text style={styles.editBtnIcon}>✎</Text>
-                <Text style={styles.editBtnText}>Edit</Text>
-              </TouchableOpacity>
+            <View style={styles.menuTextContainer}>
+              <Text style={styles.menuTitle}>Temple Management</Text>
+              <Text style={styles.menuSubtitle}>About, Speciality, Timings, Media, Festivals &amp; Contact</Text>
             </View>
-
-            {/* 3. Time & Aarti */}
-            <View style={styles.quickCard}>
-              <View style={styles.quickCardIconBox}>
-                <Text style={styles.quickCardIcon}>⏱</Text>
-              </View>
-              <View style={styles.quickCardTextBox}>
-                <Text style={styles.quickCardTitle}>Time & Aarti</Text>
-                <Text style={styles.quickCardDesc}>
-                  Manage daily darshan, pooja and seva timings.
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.editBtn}
-                onPress={() => handleOpenQuickEdit('timings')}
-              >
-                <Text style={styles.editBtnIcon}>✎</Text>
-                <Text style={styles.editBtnText}>Edit</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* 4. Media */}
-            <View style={styles.quickCard}>
-              <View style={styles.quickCardIconBox}>
-                <Text style={styles.quickCardIcon}>🖼</Text>
-              </View>
-              <View style={styles.quickCardTextBox}>
-                <Text style={styles.quickCardTitle}>Media</Text>
-                <Text style={styles.quickCardDesc}>
-                  Upload and manage sanctum photos, gallery images and hero banner.
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.editBtn}
-                onPress={() => handleOpenQuickEdit('media')}
-              >
-                <Text style={styles.editBtnIcon}>✎</Text>
-                <Text style={styles.editBtnText}>Edit</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* 5. Festivals */}
-            <View style={styles.quickCard}>
-              <View style={styles.quickCardIconBox}>
-                <Text style={styles.quickCardIcon}>📅</Text>
-              </View>
-              <View style={styles.quickCardTextBox}>
-                <Text style={styles.quickCardTitle}>Festivals</Text>
-                <Text style={styles.quickCardDesc}>
-                  Manage upcoming festivals, special occasions and event details.
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.editBtn}
-                onPress={() => handleOpenQuickEdit('festivals')}
-              >
-                <Text style={styles.editBtnIcon}>✎</Text>
-                <Text style={styles.editBtnText}>Edit</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* 6. Contact */}
-            <View style={styles.quickCard}>
-              <View style={styles.quickCardIconBox}>
-                <Text style={styles.quickCardIcon}>📞</Text>
-              </View>
-              <View style={styles.quickCardTextBox}>
-                <Text style={styles.quickCardTitle}>Contact</Text>
-                <Text style={styles.quickCardDesc}>
-                  Manage contact numbers, email and temple office details.
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={[styles.editBtn, styles.editBtnActiveForest]}
-                onPress={() => handleOpenQuickEdit('contact')}
-              >
-                <Text style={[styles.editBtnIcon, { color: '#FFFDF8' }]}>✎</Text>
-                <Text style={[styles.editBtnText, { color: '#FFFDF8' }]}>Edit</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+            <Text style={styles.menuChevron}>›</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Sidebar Menu Navigation Items matching Web Image 1 */}
-        <View style={styles.menuCard}>
-          <TouchableOpacity style={styles.menuItem} onPress={onOpenEditProfile}>
-            <Text style={styles.menuIcon}>👤</Text>
-            <Text style={styles.menuLabel}>Edit Profile</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
+        {/* SHARED COMMON PROFILE SECTIONS (Same single component as Customer, with Dharma Kartha sections) */}
+        <CommonProfileSections
+          accountSectionTitle="ACCOUNT & TEMPLE MANAGEMENT"
+          isGuest={false}
+          onOpenEditProfile={onOpenEditProfile}
+          onOpenSecurityCenter={() => onOpenSecurityCenter?.()}
+          onOpenNotifications={onOpenNotifications}
+          onOpenLanguage={() => onOpenLanguage?.()}
+          onOpenLegalPolicies={() => (onOpenLegalPolicies ? onOpenLegalPolicies() : onOpenTerms())}
+          onOpenAbout={onOpenAbout}
+          onOpenContact={() => onOpenContact?.()}
+          onOpenLogout={onLogout}
+          onOpenDeleteAccount={() => onOpenDeleteAccount?.()}
+          extraAccountItems={
+            <>
+              <View style={styles.groupedDivider} />
 
-          <TouchableOpacity style={styles.menuItem} onPress={() => setCurrentView('register_mandir')}>
-            <Text style={styles.menuIcon}>🛕</Text>
-            <Text style={styles.menuLabel}>Add / Manage Mandir</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
+              <TouchableOpacity style={styles.groupedMenuRow} activeOpacity={0.75} onPress={() => setCurrentView('register_mandir')}>
+                <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+                  <Text style={styles.menuBadgeEmoji}>🛕</Text>
+                </View>
+                <View style={styles.menuTextContainer}>
+                  <Text style={styles.menuTitle}>Add / Manage Mandir</Text>
+                  <Text style={styles.menuSubtitle}>Register or update your temple</Text>
+                </View>
+                <Text style={styles.menuChevron}>›</Text>
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={() => {
-              if (!selectedTemple) {
-                Alert.alert('Select Temple', 'Please add or select a temple first.');
-                return;
-              }
-              setCurrentView('pooja_manager');
-            }}
-          >
-            <Text style={styles.menuIcon}>🪔</Text>
-            <Text style={styles.menuLabel}>Pooja Services & Bookings</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
+              <View style={styles.groupedDivider} />
 
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={() => {
-              if (!selectedTemple) {
-                Alert.alert('Select Temple', 'Please add or select a temple first.');
-                return;
-              }
-              setCurrentView('payment_manager');
-            }}
-          >
-            <Text style={styles.menuIcon}>🏦</Text>
-            <Text style={styles.menuLabel}>Temple Payments & Reconciliation</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.groupedMenuRow}
+                activeOpacity={0.75}
+                onPress={() => {
+                  if (!selectedTemple) {
+                    showSelectTemplePopup();
+                    return;
+                  }
+                  setCurrentView('pooja_manager');
+                }}
+              >
+                <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+                  <Text style={styles.menuBadgeEmoji}>🪔</Text>
+                </View>
+                <View style={styles.menuTextContainer}>
+                  <Text style={styles.menuTitle}>Pooja Services &amp; Bookings</Text>
+                  <Text style={styles.menuSubtitle}>Configure poojas, slots &amp; bookings</Text>
+                </View>
+                <Text style={styles.menuChevron}>›</Text>
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={() => {
-              if (!selectedTemple) {
-                Alert.alert('Select Temple', 'Please add or select a temple first.');
-                return;
-              }
-              setCurrentView('operations_manager');
-            }}
-          >
-            <Text style={styles.menuIcon}>📦</Text>
-            <Text style={styles.menuLabel}>Products, Inventory, QR & Reports</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
+              <View style={styles.groupedDivider} />
 
-          <TouchableOpacity style={styles.menuItem} onPress={onOpenNotifications}>
-            <Text style={styles.menuIcon}>🔔</Text>
-            <Text style={styles.menuLabel}>Notifications</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.groupedMenuRow}
+                activeOpacity={0.75}
+                onPress={() => {
+                  if (!selectedTemple) {
+                    showSelectTemplePopup();
+                    return;
+                  }
+                  setCurrentView('payment_manager');
+                }}
+              >
+                <View style={[styles.menuIconBadge, { backgroundColor: '#EAF4EF', borderColor: '#C5DFD2' }]}>
+                  <Text style={styles.menuBadgeEmoji}>🏦</Text>
+                </View>
+                <View style={styles.menuTextContainer}>
+                  <Text style={styles.menuTitle}>Temple Payments &amp; Reconciliation</Text>
+                  <Text style={styles.menuSubtitle}>Track payouts &amp; settlements</Text>
+                </View>
+                <Text style={styles.menuChevron}>›</Text>
+              </TouchableOpacity>
 
-          <TouchableOpacity style={styles.menuItem} onPress={onOpenTerms}>
-            <Text style={styles.menuIcon}>📄</Text>
-            <Text style={styles.menuLabel}>Terms & Conditions</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
+              <View style={styles.groupedDivider} />
 
-          <TouchableOpacity style={styles.menuItem} onPress={onOpenPrivacyPolicy}>
-            <Text style={styles.menuIcon}>🔒</Text>
-            <Text style={styles.menuLabel}>Privacy Policy</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.menuItem} onPress={onOpenRefundPolicy || onOpenTerms}>
-            <Text style={styles.menuIcon}>💳</Text>
-            <Text style={styles.menuLabel}>Refund & Cancellation Policy</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.menuItem} onPress={onOpenAbout}>
-            <Text style={styles.menuIcon}>ℹ️</Text>
-            <Text style={styles.menuLabel}>About</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={[styles.menuItem, { borderBottomWidth: 0 }]} onPress={onLogout}>
-            <Text style={styles.menuIcon}>🚪</Text>
-            <Text style={[styles.menuLabel, { color: '#B3261E' }]}>Logout</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
-        </View>
+              <TouchableOpacity
+                style={styles.groupedMenuRow}
+                activeOpacity={0.75}
+                onPress={() => {
+                  if (!selectedTemple) {
+                    showSelectTemplePopup();
+                    return;
+                  }
+                  setCurrentView('operations_manager');
+                }}
+              >
+                <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+                  <Text style={styles.menuBadgeEmoji}>📦</Text>
+                </View>
+                <View style={styles.menuTextContainer}>
+                  <Text style={styles.menuTitle}>Products, Inventory, QR &amp; Reports</Text>
+                  <Text style={styles.menuSubtitle}>Prasadam, events &amp; passes</Text>
+                </View>
+                <Text style={styles.menuChevron}>›</Text>
+              </TouchableOpacity>
+            </>
+          }
+        />
       </ScrollView>
 
       {/* Quick Edit Modal */}
@@ -700,6 +819,14 @@ export const DharmaKarthaDashboardScreen: React.FC<Props> = ({
           onClose={() => setM2ModalVisible(false)}
         />
       )}
+      <AppAlertModal
+        visible={popup.visible}
+        title={popup.title}
+        message={popup.message}
+        type={popup.type}
+        actions={popup.actions}
+        onClose={() => setPopup((p) => ({ ...p, visible: false }))}
+      />
     </SafeAreaView>
   );
 };
@@ -979,6 +1106,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  cardActionBtnDanger: {
+    backgroundColor: '#FDECEC',
+    borderWidth: 1,
+    borderColor: '#F5C2C2',
+    marginLeft: 'auto',
+  },
+  cardActionBtnDangerText: {
+    color: '#B91C1C',
+    fontSize: 12,
+    fontWeight: '700',
+  },
   emptyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
@@ -1109,33 +1247,90 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0C251E',
   },
-  menuCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: '#EAE4D5',
-  },
-  menuItem: {
+  tmHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
     paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3EFE6',
+    paddingBottom: 14,
+    backgroundColor: '#112620',
+    gap: 12,
   },
-  menuIcon: {
+  tmBackBtn: {
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    backgroundColor: '#1E3C33',
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  tmBackText: { color: '#F5E4B8', fontWeight: '700', fontSize: 13 },
+  tmHeaderTitle: { flex: 1, color: '#FFFDF7', fontSize: 16.5, fontWeight: '700' },
+  tmBody: { padding: 14, paddingBottom: 32 },
+  sectionGroupHeader: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#5C746B',
+    letterSpacing: 0.9,
+    marginBottom: 8,
+    marginTop: 4,
+    paddingHorizontal: 4,
+  },
+  groupedMenuCard: {
+    backgroundColor: '#FFFDF8',
+    borderRadius: 16,
+    borderWidth: 1.2,
+    borderColor: '#E6D2A6',
+    marginBottom: 16,
+    overflow: 'hidden',
+    shadowColor: '#173D32',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 5,
+    elevation: 2,
+  },
+  groupedMenuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+  },
+  groupedDivider: {
+    height: 1,
+    backgroundColor: '#F2E7CE',
+    marginLeft: 64,
+  },
+  menuIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  menuBadgeEmoji: {
     fontSize: 16,
-    width: 26,
   },
-  menuLabel: {
+  menuTextContainer: {
     flex: 1,
-    fontSize: 14,
+    paddingRight: 8,
+  },
+  menuTitle: {
+    fontSize: 15.5,
+    lineHeight: 20,
     fontWeight: '700',
-    color: '#1A332B',
+    color: '#0C251E',
+    marginBottom: 2,
+  },
+  menuSubtitle: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#345147',
+    lineHeight: 17,
   },
   menuChevron: {
-    fontSize: 18,
-    color: '#9EAEA5',
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#7A8D83',
   },
 });

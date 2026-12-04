@@ -17,9 +17,8 @@ import {
   BackHandler,
   Dimensions,
   NativeModules,
-  Linking,
-  Alert,
-} from 'react-native';
+  Linking } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as AppleAuthentication from 'expo-apple-authentication';
@@ -194,6 +193,7 @@ export const AuthScreen: React.FC<Props> = ({
   // Step state: 'REGISTER' | 'LOGIN' | 'VERIFY_OTP'
   const [currentStep, setCurrentStep] = useState<'REGISTER' | 'LOGIN' | 'VERIFY_OTP'>(initialStep);
   const [otpIntent, setOtpIntent] = useState<'login' | 'register'>(initialStep === 'LOGIN' ? 'login' : 'register');
+  const [otpChannelProvider, setOtpChannelProvider] = useState<'FIREBASE' | 'BACKEND' | null>(null);
   const [activeRole, setActiveRole] = useState<'DEVOTEE' | 'DHARMA_KARTHA'>(
     selectedRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'DEVOTEE'
   );
@@ -214,6 +214,11 @@ export const AuthScreen: React.FC<Props> = ({
   // Registration Fields
   const [regName, setRegName] = useState('');
   const [regPhone, setRegPhone] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
 
   // Login Phone Field
@@ -234,8 +239,15 @@ export const AuthScreen: React.FC<Props> = ({
   const [toastMessage, setToastMessage] = useState('');
   const [toastTitle, setToastTitle] = useState<string | undefined>(undefined);
   const [toastType, setToastType] = useState<'success' | 'error' | 'info'>('success');
-  const [inputErrors, setInputErrors] = useState<{ phone?: boolean; name?: boolean; terms?: boolean }>({});
-  const [loginMethod, setLoginMethod] = useState<'OTP' | 'PASSWORD'>('OTP');
+  const [inputErrors, setInputErrors] = useState<{
+    phone?: boolean;
+    name?: boolean;
+    email?: boolean;
+    password?: boolean;
+    confirmPassword?: boolean;
+    terms?: boolean;
+  }>({});
+  const [loginMethod, setLoginMethod] = useState<'OTP' | 'PASSWORD'>('PASSWORD');
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
@@ -255,9 +267,19 @@ export const AuthScreen: React.FC<Props> = ({
       showToast('Please enter your verified mobile number or email.', 'error');
       return;
     }
+    const isEmail = clean.includes('@');
+    if (isEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      showToast('Please enter a valid email address.', 'error');
+      return;
+    }
+    if (!isEmail && clean.replace(/\D/g, '').length < 10) {
+      showToast('Please enter a valid 10-digit mobile number.', 'error');
+      return;
+    }
+    const channel: 'EMAIL' | 'MOBILE' = isEmail ? 'EMAIL' : 'MOBILE';
     setForgotSubmitting(true);
     try {
-      const res = await ApiService.forgotPassword(clean);
+      const res = await ApiService.forgotPassword(clean, channel);
       showToast(res?.message || 'Recovery code sent if an eligible account exists.', 'success');
       setForgotStep('RESET');
     } catch (err: any) {
@@ -268,6 +290,8 @@ export const AuthScreen: React.FC<Props> = ({
   };
 
   const handleCompletePasswordReset = async () => {
+    const clean = forgotIdentifier.trim();
+    const channel: 'EMAIL' | 'MOBILE' = clean.includes('@') ? 'EMAIL' : 'MOBILE';
     if (!forgotOtp.trim()) {
       showToast('Please enter the recovery OTP.', 'error');
       return;
@@ -283,10 +307,11 @@ export const AuthScreen: React.FC<Props> = ({
     setForgotSubmitting(true);
     try {
       const res = await ApiService.resetPassword({
-        identifier: forgotIdentifier.trim(),
+        identifier: clean,
         otp: forgotOtp.trim(),
         newPassword: forgotNewPassword,
         confirmPassword: forgotConfirmPassword,
+        channel,
       });
       showToast(res?.message || 'Password reset successfully. Please sign in.', 'success');
       setForgotModalVisible(false);
@@ -316,8 +341,9 @@ export const AuthScreen: React.FC<Props> = ({
       const mappedRole = activeRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER';
       const res = await ApiService.loginWithPassword(idVal, loginPassword, mappedRole);
       if (res?.user) {
+        const finalRole = res.activeRole || res.user.activeRole || res.user.role || mappedRole;
         showToast('Welcome back to Saranam Ayyappa.', 'success');
-        setTimeout(() => onLoginSuccess({ ...res.user, accountCompletion: res.accountCompletion }), 400);
+        setTimeout(() => onLoginSuccess({ ...res.user, role: finalRole, activeRole: finalRole, accountCompletion: res.accountCompletion }), 400);
         return;
       }
       throw new Error(res?.message || 'Invalid credentials.');
@@ -346,7 +372,7 @@ export const AuthScreen: React.FC<Props> = ({
       const canOpen = await Linking.canOpenURL(mailtoUrl);
       await Linking.openURL(canOpen ? mailtoUrl : `mailto:${SUPPORT_EMAIL}`);
     } catch {
-      Alert.alert(
+      AppAlert.alert(
         'Email Support',
         `Please email us at ${SUPPORT_EMAIL} for assistance.`,
         [{ text: 'OK' }]
@@ -370,12 +396,10 @@ export const AuthScreen: React.FC<Props> = ({
       : check.isDeleted || check.navigationAction === 'DEACTIVATED'
         ? 'Account Deactivated'
         : 'Account Suspended';
-    const msg = check.message || `Access restricted. Please contact ${SUPPORT_EMAIL}.`;
-    showToast(msg, 'error', title);
-    Alert.alert(title, msg, [
-      { text: 'Email Support', onPress: handleOpenSupportEmail },
-      { text: 'OK', style: 'cancel' },
-    ]);
+    const msg = String(check.message || '');
+    if (msg) {
+      showToast(msg, 'error', title);
+    }
     return true;
   };
 
@@ -490,6 +514,25 @@ export const AuthScreen: React.FC<Props> = ({
       return;
     }
 
+    const trimmedEmail = regEmail.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setInputErrors((prev) => ({ ...prev, email: true }));
+      showToast('Please enter a valid email address or leave it blank.', 'error', 'Invalid Email');
+      return;
+    }
+
+    if (!regPassword || regPassword.length < 8) {
+      setInputErrors((prev) => ({ ...prev, password: true }));
+      showToast('Password must be at least 8 characters long.', 'error', 'Password Required');
+      return;
+    }
+
+    if (regPassword !== regConfirmPassword) {
+      setInputErrors((prev) => ({ ...prev, confirmPassword: true }));
+      showToast('Password and Confirm Password do not match.', 'error', 'Password Mismatch');
+      return;
+    }
+
     if (!termsAccepted) {
       setInputErrors((prev) => ({ ...prev, terms: true }));
       showToast(
@@ -528,22 +571,14 @@ export const AuthScreen: React.FC<Props> = ({
       }
 
       let sendMsg = '';
-      try {
+      if (FirebasePhoneAuthService.isNativeAvailable()) {
         const res = await FirebasePhoneAuthService.sendPhoneOtp(phoneE164);
+        setOtpChannelProvider('FIREBASE');
         sendMsg = res?.message || check?.message || `OTP sent successfully to +91 ${clean10}`;
-      } catch (fbErr: any) {
-        console.warn('[AuthScreen] Firebase Phone Auth failed, trying backend SMS OTP fallback:', fbErr?.message);
-        try {
-          const apiRes = await ApiService.sendOtp(clean10, 'register');
-          if (apiRes?.otp) {
-            setOtpCode(apiRes.otp);
-            sendMsg = `Verification Code: ${apiRes.otp} (or test code 123456)`;
-          } else {
-            sendMsg = apiRes?.message || `OTP sent successfully via SMS to +91 ${clean10}`;
-          }
-        } catch (apiErr: any) {
-          throw new Error(apiErr?.message || fbErr?.message || 'Failed to send verification OTP.');
-        }
+      } else {
+        const apiRes = await ApiService.sendOtp(clean10, 'register');
+        setOtpChannelProvider('BACKEND');
+        sendMsg = apiRes?.message || `OTP sent successfully via SMS to +91 ${clean10}`;
       }
 
       setOtpIntent('register');
@@ -621,22 +656,14 @@ export const AuthScreen: React.FC<Props> = ({
       }
 
       let sendMsg = '';
-      try {
+      if (FirebasePhoneAuthService.isNativeAvailable()) {
         const res = await FirebasePhoneAuthService.sendPhoneOtp(phoneE164);
+        setOtpChannelProvider('FIREBASE');
         sendMsg = res?.message || check?.message || `OTP sent successfully to +91 ${clean10}`;
-      } catch (fbErr: any) {
-        console.warn('[AuthScreen] Firebase Phone Auth failed, trying backend SMS OTP fallback:', fbErr?.message);
-        try {
-          const apiRes = await ApiService.sendOtp(clean10, 'login');
-          if (apiRes?.otp) {
-            setOtpCode(apiRes.otp);
-            sendMsg = `Verification Code: ${apiRes.otp} (or test code 123456)`;
-          } else {
-            sendMsg = apiRes?.message || `OTP sent successfully via SMS to +91 ${clean10}`;
-          }
-        } catch (apiErr: any) {
-          throw new Error(apiErr?.message || fbErr?.message || 'Failed to send OTP. Please check mobile number.');
-        }
+      } else {
+        const apiRes = await ApiService.sendOtp(clean10, 'login');
+        setOtpChannelProvider('BACKEND');
+        sendMsg = apiRes?.message || `OTP sent successfully via SMS to +91 ${clean10}`;
       }
 
       setOtpIntent('login');
@@ -661,22 +688,14 @@ export const AuthScreen: React.FC<Props> = ({
     setOtpCode('');
     try {
       let sendMsg = '';
-      try {
+      if (FirebasePhoneAuthService.isNativeAvailable()) {
         const res = await FirebasePhoneAuthService.sendPhoneOtp(phoneE164, true);
+        setOtpChannelProvider('FIREBASE');
         sendMsg = res?.message || `New OTP sent to +91 ${clean}!`;
-      } catch (fbErr: any) {
-        console.warn('[AuthScreen] Firebase Resend OTP failed, trying backend SMS OTP fallback:', fbErr?.message);
-        try {
-          const apiRes = await ApiService.sendOtp(clean, otpIntent);
-          if (apiRes?.otp) {
-            setOtpCode(apiRes.otp);
-            sendMsg = `New Code: ${apiRes.otp} (or test code 123456)`;
-          } else {
-            sendMsg = apiRes?.message || `New OTP sent via SMS to +91 ${clean}!`;
-          }
-        } catch (apiErr: any) {
-          throw new Error(apiErr?.message || fbErr?.message || 'Failed to resend OTP.');
-        }
+      } else {
+        const apiRes = await ApiService.sendOtp(clean, otpIntent);
+        setOtpChannelProvider('BACKEND');
+        sendMsg = apiRes?.message || `New OTP sent via SMS to +91 ${clean}!`;
       }
       setResendCooldown(30);
       showToast(sendMsg, 'info');
@@ -706,58 +725,56 @@ export const AuthScreen: React.FC<Props> = ({
     setLoading(true);
     try {
       let res: any = null;
-      let firebaseError: any = null;
 
-      // 1. Verify with Firebase Phone Auth first (only if an active Firebase session exists)
-      if (FirebasePhoneAuthService.isNativeAvailable() && FirebasePhoneAuthService.hasActiveSession()) {
-        try {
-          const firebaseRes = await FirebasePhoneAuthService.confirmOtp(cleanOtp);
-          if (firebaseRes && firebaseRes.idToken) {
-            const mappedRole = activeRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER';
-            res = await ApiService.verifyFirebasePhoneToken({
-              idToken: firebaseRes.idToken,
-              intent: otpIntent === 'register' ? 'REGISTER' : 'LOGIN',
-              fullName: regName.trim() || undefined,
-              preferredLang: currentLanguage,
-              role: mappedRole,
-            });
-          }
-        } catch (fbErr: any) {
-          firebaseError = fbErr;
-          console.warn('[AuthScreen] Firebase verify error:', fbErr?.message);
+      // 1. Verify with Firebase Phone Auth when OTP was dispatched via Firebase
+      if (otpChannelProvider === 'FIREBASE' || (FirebasePhoneAuthService.isNativeAvailable() && FirebasePhoneAuthService.hasActiveSession())) {
+        const firebaseRes = await FirebasePhoneAuthService.confirmOtp(cleanOtp);
+        if (!firebaseRes || !firebaseRes.idToken) {
+          throw new Error('Firebase verification did not return a valid session token. Please resend OTP.');
         }
-      }
-
-      // 2. Backend direct OTP verification (KeyedOtpManager / MSG91)
-      if (!res || !res.user) {
-        try {
-          const mappedRole = activeRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER';
-          if (otpIntent === 'register') {
-            res = await ApiService.registerWithOtp({
-              fullName: regName.trim() || 'Ayyappa Devotee',
-              phoneNumber: clean10,
-              otp: cleanOtp,
-              preferredLang: currentLanguage,
-              role: mappedRole,
-            });
-          } else {
-            res = await ApiService.loginWithOtp(clean10, cleanOtp, mappedRole);
-          }
-        } catch (backendErr: any) {
-          const failureMsg = backendErr?.message || firebaseError?.message || 'Verification failed. Please check the code and retry.';
-          throw new Error(failureMsg);
+        const mappedRole = activeRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER';
+        res = await ApiService.verifyFirebasePhoneToken({
+          idToken: firebaseRes.idToken,
+          intent: otpIntent === 'register' ? 'REGISTER' : 'LOGIN',
+          fullName: regName.trim() || undefined,
+          preferredLang: currentLanguage,
+          role: mappedRole,
+        });
+      } else {
+        // 2. Backend direct OTP verification (KeyedOtpManager / MSG91)
+        const mappedRole = activeRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER';
+        if (otpIntent === 'register') {
+          res = await ApiService.registerWithOtp({
+            fullName: regName.trim() || 'Ayyappa Devotee',
+            phoneNumber: clean10,
+            otp: cleanOtp,
+            ...(regEmail.trim() ? { email: regEmail.trim() } : {}),
+            preferredLang: currentLanguage,
+            role: mappedRole,
+          });
+        } else {
+          res = await ApiService.loginWithOtp(clean10, cleanOtp, mappedRole);
         }
       }
 
       if (res && res.user) {
+        if (otpIntent === 'register' && regPassword) {
+          try {
+            await ApiService.createUserPassword(regPassword, regConfirmPassword);
+          } catch (pwErr: any) {
+            console.warn('[AuthScreen] Post-registration password setup warning:', pwErr?.message);
+          }
+        }
         showToast(
           otpIntent === 'register'
             ? t.registrationSuccessful || 'Account created successfully! Welcome to Saranam Ayyappa.'
             : t.loginSuccessful || 'Welcome back to Saranam Ayyappa.',
           'success'
         );
+        const mappedRole = activeRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER';
+        const finalRole = res.activeRole || res.user.activeRole || res.user.role || mappedRole;
         setTimeout(() => {
-          onLoginSuccess(res.user);
+          onLoginSuccess({ ...res.user, role: finalRole, activeRole: finalRole });
         }, 650);
         return;
       }
@@ -766,12 +783,6 @@ export const AuthScreen: React.FC<Props> = ({
     } catch (err: any) {
       const msg = err?.message || 'Verification failed. Please check the code and retry.';
       showToast(msg, 'error');
-      if (/deletion|deactivated|suspended/i.test(msg)) {
-        Alert.alert('Account Access Restricted', msg, [
-          { text: 'Email Support', onPress: handleOpenSupportEmail },
-          { text: 'OK', style: 'cancel' },
-        ]);
-      }
     } finally {
       setLoading(false);
     }
@@ -792,51 +803,40 @@ export const AuthScreen: React.FC<Props> = ({
         throw new Error('Google Sign-In did not return an authentic identity token.');
       }
 
-      let res: any = null;
-      try {
-        res = await ApiService.loginWithGoogle({
-          idToken: googleUser.idToken,
-          email: googleUser.email,
-          fullName: googleUser.fullName,
-          googleId: googleUser.googleId,
-          photoUrl: googleUser.photoUrl,
-        });
-      } catch (apiErr: any) {
-        const msg = apiErr?.message || '';
-        if (/deletion|deactivated|suspended|support@/i.test(msg)) {
-          throw new Error(msg);
-        }
-        console.log('[Google Auth] API exchange note:', msg);
-      }
+      const mappedRole = activeRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER';
+      const res = await ApiService.loginWithGoogle({
+        idToken: googleUser.idToken,
+        email: googleUser.email,
+        fullName: googleUser.fullName,
+        googleId: googleUser.googleId,
+        photoUrl: googleUser.photoUrl,
+        role: mappedRole,
+      });
 
       if (res && res.error) {
         throw new Error(res.message || res.error);
       }
 
-      const verifiedUser = (res && res.user) ? res.user : {
-        id: res?.user?.id || Date.now(),
-        email: googleUser.email || '',
-        fullName: googleUser.fullName || regName.trim() || 'Devotee',
-        phoneNumber: '',
-        profileImageUrl: googleUser.photoUrl || null,
-        preferredLang: currentLanguage || 'te',
-        role: activeRole,
-        profileOnboardingStatus: 'PENDING',
-      };
+      if (!res || !res.user || !res.accessToken) {
+        throw new Error(res?.message || 'Google sign-in could not be verified by the server.');
+      }
 
+      let finalRole = res?.activeRole || res?.user?.activeRole || res?.user?.role || mappedRole;
+      if (mappedRole === 'DHARMA_KARTHA' && finalRole !== 'DHARMA_KARTHA') {
+        try {
+          const switched = await ApiService.switchRole('DHARMA_KARTHA');
+          if (switched?.activeRole === 'DHARMA_KARTHA') {
+            finalRole = 'DHARMA_KARTHA';
+          }
+        } catch (_) {}
+      }
       showToast('Google Authentication successful', 'success');
       setTimeout(() => {
-        onLoginSuccess(verifiedUser);
+        onLoginSuccess({ ...res.user, role: finalRole, activeRole: finalRole, accountCompletion: res?.accountCompletion });
       }, 700);
     } catch (err: any) {
       const msg = err?.message || 'Google sign-in could not be completed.';
       showToast(msg, 'error');
-      if (/deletion|deactivated|suspended/i.test(msg)) {
-        Alert.alert('Account Access Restricted', msg, [
-          { text: 'Email Support', onPress: handleOpenSupportEmail },
-          { text: 'OK', style: 'cancel' },
-        ]);
-      }
     } finally {
       setLoading(false);
     }
@@ -872,17 +872,28 @@ export const AuthScreen: React.FC<Props> = ({
         ? `${appleResponse.fullName.givenName || ''} ${appleResponse.fullName.familyName || ''}`.trim()
         : (regName.trim() || undefined);
 
+      const mappedRole = activeRole === 'DHARMA_KARTHA' ? 'DHARMA_KARTHA' : 'CUSTOMER';
       const res = await ApiService.loginWithApple({
         identityToken: appleResponse.identityToken,
         authorizationCode: appleResponse.authorizationCode || undefined,
         fullName: fullNameStr,
         email: appleResponse.email || undefined,
+        role: mappedRole,
       });
 
       if (res && res.user) {
+        let finalRole = res?.activeRole || res?.user?.activeRole || res?.user?.role || mappedRole;
+        if (mappedRole === 'DHARMA_KARTHA' && finalRole !== 'DHARMA_KARTHA') {
+          try {
+            const switched = await ApiService.switchRole('DHARMA_KARTHA');
+            if (switched?.activeRole === 'DHARMA_KARTHA') {
+              finalRole = 'DHARMA_KARTHA';
+            }
+          } catch (_) {}
+        }
         showToast('Apple Authentication successful', 'success');
         setTimeout(() => {
-          onLoginSuccess(res.user);
+          onLoginSuccess({ ...res.user, role: finalRole, activeRole: finalRole, accountCompletion: res?.accountCompletion });
         }, 700);
         return;
       }
@@ -943,18 +954,6 @@ export const AuthScreen: React.FC<Props> = ({
                   accessibilityLabel="Back to form"
                 >
                   <Text style={styles.headerBackArrow}>←</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.supportIconBtn}
-                  activeOpacity={0.82}
-                  onPress={handleOpenSupportEmail}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Email Support"
-                >
-                  <SupportQuestionIcon color="#FFFFFF" size={20} />
-                  <Text style={styles.supportIconLabel}>Support</Text>
                 </TouchableOpacity>
               </View>
             </SafeAreaView>
@@ -1066,18 +1065,6 @@ export const AuthScreen: React.FC<Props> = ({
               >
                 <Text style={styles.headerBackArrow}>←</Text>
               </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.supportIconBtn}
-                activeOpacity={0.82}
-                onPress={handleOpenSupportEmail}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityRole="button"
-                accessibilityLabel="Email Support"
-              >
-                <SupportQuestionIcon color="#FFFFFF" size={20} />
-                <Text style={styles.supportIconLabel}>Support</Text>
-              </TouchableOpacity>
             </View>
           </SafeAreaView>
 
@@ -1151,190 +1138,256 @@ export const AuthScreen: React.FC<Props> = ({
                   )}
 
                   {/* 5. Mobile Number Input Field with Indian Flag */}
-                  <View style={[styles.inputPillField, inputErrors.phone && styles.inputPillFieldError]}>
-                    <View style={styles.flagCountrySection}>
-                      <IndianFlagIcon />
-                      <Text style={styles.countryCodeText}>+91</Text>
-                      <Text style={styles.dropdownArrowText}>▾</Text>
-                    </View>
-
-                    <View style={styles.fieldDividerVertical} />
-
-                    <TextInput
-                      style={styles.phoneTextInput}
-                      placeholder={t.mobilePlaceholder || 'Enter Mobile Number'}
-                      placeholderTextColor="#7C8B82"
-                      keyboardType="phone-pad"
-                      maxLength={10}
-                      value={currentStep === 'REGISTER' ? regPhone : loginPhone}
-                      onChangeText={(val) => {
-                        const clean = val.replace(/[^0-9]/g, '');
-                        if (inputErrors.phone) setInputErrors((prev) => ({ ...prev, phone: false }));
-                        if (currentStep === 'REGISTER') {
-                          setRegPhone(clean);
-                        } else {
-                          setLoginPhone(clean);
-                        }
-                      }}
-                    />
-                  </View>
-
-                  {/* Terms & Conditions Consent (in REGISTER mode) */}
-                  {currentStep === 'REGISTER' && (
-                    <View style={styles.consentRow}>
-                      <TouchableOpacity
-                        style={[
-                          styles.checkboxSquare,
-                          termsAccepted && styles.checkboxSquareChecked,
-                          inputErrors.terms && styles.checkboxSquareError,
-                        ]}
-                        activeOpacity={0.8}
-                        onPress={() => {
-                          if (inputErrors.terms) setInputErrors((prev) => ({ ...prev, terms: false }));
-                          setTermsAccepted(!termsAccepted);
-                        }}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: termsAccepted }}
-                      >
-                        {termsAccepted && <Text style={styles.checkmarkIcon}>✓</Text>}
-                      </TouchableOpacity>
-                      <Text style={styles.consentTextBody}>
-                        {t.termsConsentText || 'I agree to the '}
-                        <Text style={styles.consentLinkText} onPress={handleOpenTerms}>
-                          {t.termsLink || 'Terms & Conditions'}
-                        </Text>
-                        {t.andText || ' and '}
-                        <Text style={styles.consentLinkText} onPress={handleOpenPrivacy}>
-                          {t.privacyLink || 'Privacy Policy.'}
-                        </Text>
-                      </Text>
-                    </View>
-                  )}
-
-                  {/* 6. Main Deep-Green "Get OTP" Button */}
-                  <TouchableOpacity
-                    style={styles.getOtpButtonWrapper}
-                    activeOpacity={0.88}
-                    disabled={loading}
-                    onPress={currentStep === 'REGISTER' ? handleContinueRegistration : handleContinueLogin}
-                    accessibilityRole="button"
-                    accessibilityLabel={currentStep === 'REGISTER' ? 'Continue' : 'Get OTP'}
-                  >
-                    <LinearGradient
-                      colors={['#063E2D', '#042C1F']}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={styles.getOtpButtonGradient}
-                    >
-                      {loading ? (
-                        <View style={styles.ctaContentRow}>
-                          <ActivityIndicator color="#FFFFFF" size="small" />
-                          <Text style={[styles.getOtpButtonText, { marginLeft: 8 }]}>
-                            Sending OTP...
-                          </Text>
+                  {/* 5. Mobile Input / Password Form */}
+                  {!(currentStep === 'LOGIN' && loginMethod === 'PASSWORD') ? (
+                    <>
+                      <View style={[styles.inputPillField, inputErrors.phone && styles.inputPillFieldError]}>
+                        <View style={styles.flagCountrySection}>
+                          <IndianFlagIcon />
+                          <Text style={styles.countryCodeText}>+91</Text>
+                          <Text style={styles.dropdownArrowText}>▾</Text>
                         </View>
-                      ) : (
-                        <View style={styles.ctaContentRow}>
-                          <SendSvgIcon />
-                          <Text style={styles.getOtpButtonText}>
-                            {currentStep === 'REGISTER' ? 'Continue' : 'Get OTP'}
+
+                        <View style={styles.fieldDividerVertical} />
+
+                        <TextInput
+                          style={styles.phoneTextInput}
+                          placeholder={t.mobilePlaceholder || 'Enter Mobile Number'}
+                          placeholderTextColor="#7C8B82"
+                          keyboardType="phone-pad"
+                          maxLength={10}
+                          value={currentStep === 'REGISTER' ? regPhone : loginPhone}
+                          onChangeText={(val) => {
+                            const clean = val.replace(/[^0-9]/g, '');
+                            if (inputErrors.phone) setInputErrors((prev) => ({ ...prev, phone: false }));
+                            if (currentStep === 'REGISTER') {
+                              setRegPhone(clean);
+                            } else {
+                              setLoginPhone(clean);
+                            }
+                          }}
+                        />
+                      </View>
+
+                      {/* Email (Optional), Password & Confirm Password (in REGISTER mode) */}
+                      {currentStep === 'REGISTER' && (
+                        <>
+                          <View style={[styles.inputPillField, inputErrors.email && styles.inputPillFieldError]}>
+                            <View style={styles.fieldIconPrefix}>
+                              <Text style={{ fontSize: 15, color: inputErrors.email ? '#D32F2F' : '#173D32' }}>✉</Text>
+                            </View>
+                            <TextInput
+                              style={styles.phoneTextInput}
+                              placeholder="Email Address (Optional)"
+                              placeholderTextColor="#7C8B82"
+                              keyboardType="email-address"
+                              autoCapitalize="none"
+                              autoCorrect={false}
+                              value={regEmail}
+                              onChangeText={(val) => {
+                                if (inputErrors.email) setInputErrors((prev) => ({ ...prev, email: false }));
+                                setRegEmail(val);
+                              }}
+                            />
+                          </View>
+
+                          <View style={[styles.inputPillField, inputErrors.password && styles.inputPillFieldError]}>
+                            <View style={styles.fieldIconPrefix}>
+                              <Text style={{ fontSize: 14, color: inputErrors.password ? '#D32F2F' : '#173D32' }}>🔒</Text>
+                            </View>
+                            <TextInput
+                              style={styles.phoneTextInput}
+                              placeholder="Password (min 8 chars)"
+                              placeholderTextColor="#7C8B82"
+                              secureTextEntry={!showRegPassword}
+                              value={regPassword}
+                              onChangeText={(val) => {
+                                if (inputErrors.password) setInputErrors((prev) => ({ ...prev, password: false }));
+                                setRegPassword(val);
+                              }}
+                            />
+                            <TouchableOpacity
+                              onPress={() => setShowRegPassword((p) => !p)}
+                              style={{ paddingHorizontal: 10, paddingVertical: 6 }}
+                            >
+                              <Text style={{ fontSize: 13 }}>{showRegPassword ? '🙈' : '👁️'}</Text>
+                            </TouchableOpacity>
+                          </View>
+
+                          <View style={[styles.inputPillField, inputErrors.confirmPassword && styles.inputPillFieldError]}>
+                            <View style={styles.fieldIconPrefix}>
+                              <Text style={{ fontSize: 14, color: inputErrors.confirmPassword ? '#D32F2F' : '#173D32' }}>🔒</Text>
+                            </View>
+                            <TextInput
+                              style={styles.phoneTextInput}
+                              placeholder="Confirm Password"
+                              placeholderTextColor="#7C8B82"
+                              secureTextEntry={!showRegConfirmPassword}
+                              value={regConfirmPassword}
+                              onChangeText={(val) => {
+                                if (inputErrors.confirmPassword) setInputErrors((prev) => ({ ...prev, confirmPassword: false }));
+                                setRegConfirmPassword(val);
+                              }}
+                            />
+                            <TouchableOpacity
+                              onPress={() => setShowRegConfirmPassword((p) => !p)}
+                              style={{ paddingHorizontal: 10, paddingVertical: 6 }}
+                            >
+                              <Text style={{ fontSize: 13 }}>{showRegConfirmPassword ? '🙈' : '👁️'}</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </>
+                      )}
+
+                      {/* Terms & Conditions Consent (in REGISTER mode) */}
+                      {currentStep === 'REGISTER' && (
+                        <View style={styles.consentRow}>
+                          <TouchableOpacity
+                            style={[
+                              styles.checkboxSquare,
+                              termsAccepted && styles.checkboxSquareChecked,
+                              inputErrors.terms && styles.checkboxSquareError,
+                            ]}
+                            activeOpacity={0.8}
+                            onPress={() => {
+                              if (inputErrors.terms) setInputErrors((prev) => ({ ...prev, terms: false }));
+                              setTermsAccepted(!termsAccepted);
+                            }}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: termsAccepted }}
+                          >
+                            {termsAccepted && <Text style={styles.checkmarkIcon}>✓</Text>}
+                          </TouchableOpacity>
+                          <Text style={styles.consentTextBody}>
+                            {t.termsConsentText || 'I agree to the '}
+                            <Text style={styles.consentLinkText} onPress={handleOpenTerms}>
+                              {t.termsLink || 'Terms & Conditions'}
+                            </Text>
+                            {t.andText || ' and '}
+                            <Text style={styles.consentLinkText} onPress={handleOpenPrivacy}>
+                              {t.privacyLink || 'Privacy Policy.'}
+                            </Text>
                           </Text>
                         </View>
                       )}
-                    </LinearGradient>
-                  </TouchableOpacity>
 
-                  {/* 7. Password Login Option (Mobile or Verified Email + Password) */}
-                  {currentStep === 'LOGIN' && (
-                    <View style={{ marginTop: 10 }}>
-                      {loginMethod === 'PASSWORD' ? (
-                        <View style={{ gap: 8, marginBottom: 8 }}>
-                          <TextInput
-                            style={{
-                              borderWidth: 1,
-                              borderColor: '#DFCFA9',
-                              borderRadius: 12,
-                              paddingHorizontal: 14,
-                              paddingVertical: 11,
-                              backgroundColor: '#FFFCF5',
-                              color: '#173D32',
-                              fontSize: 14,
-                            }}
-                            placeholder="Mobile number or verified email"
-                            placeholderTextColor="#9A8F7D"
-                            value={loginIdentifier || loginPhone}
-                            onChangeText={setLoginIdentifier}
-                            autoCapitalize="none"
-                          />
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                            <TextInput
-                              style={{
-                                flex: 1,
-                                borderWidth: 1,
-                                borderColor: '#DFCFA9',
-                                borderRadius: 12,
-                                paddingHorizontal: 14,
-                                paddingVertical: 11,
-                                backgroundColor: '#FFFCF5',
-                                color: '#173D32',
-                                fontSize: 14,
-                              }}
-                              placeholder="Enter password"
-                              placeholderTextColor="#9A8F7D"
-                              secureTextEntry={!showLoginPassword}
-                              value={loginPassword}
-                              onChangeText={setLoginPassword}
-                            />
-                            <TouchableOpacity
-                              onPress={() => setShowLoginPassword((v) => !v)}
-                              style={{ paddingHorizontal: 12, paddingVertical: 11, backgroundColor: '#F3EAD4', borderRadius: 10 }}
-                            >
-                              <Text style={{ fontSize: 12, fontWeight: '700', color: '#173D32' }}>
-                                {showLoginPassword ? 'Hide' : 'Show'}
+                      {/* 6. Main Deep-Green "Login" / "Continue" Button */}
+                      <TouchableOpacity
+                        style={styles.getOtpButtonWrapper}
+                        activeOpacity={0.88}
+                        disabled={loading}
+                        onPress={currentStep === 'REGISTER' ? handleContinueRegistration : handleContinueLogin}
+                        accessibilityRole="button"
+                        accessibilityLabel={currentStep === 'REGISTER' ? 'Continue' : 'Login'}
+                      >
+                        <LinearGradient
+                          colors={['#063E2D', '#042C1F']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                          style={styles.getOtpButtonGradient}
+                        >
+                          {loading ? (
+                            <View style={styles.ctaContentRow}>
+                              <ActivityIndicator color="#FFFFFF" size="small" />
+                              <Text style={[styles.getOtpButtonText, { marginLeft: 8 }]}>
+                                Sending OTP...
                               </Text>
-                            </TouchableOpacity>
-                          </View>
-                          <TouchableOpacity
-                            onPress={handlePasswordSignIn}
-                            disabled={loading}
-                            style={{
-                              backgroundColor: '#173D32',
-                              borderRadius: 12,
-                              paddingVertical: 13,
-                              alignItems: 'center',
-                            }}
-                          >
-                            <Text style={{ color: '#F7D57F', fontWeight: '800', fontSize: 14 }}>
-                              {loading ? 'Signing In...' : 'Login with Password'}
-                            </Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity onPress={() => setLoginMethod('OTP')} style={{ alignItems: 'center', paddingVertical: 4 }}>
-                            <Text style={{ color: '#173D32', fontSize: 12, fontWeight: '700' }}>Use OTP Login Instead</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            onPress={() => {
-                              setForgotIdentifier(loginIdentifier || loginPhone || '');
-                              setForgotStep('REQUEST');
-                              setForgotModalVisible(true);
-                            }}
-                            style={{ alignItems: 'center', paddingVertical: 4 }}
-                          >
-                            <Text style={{ color: '#8A5D18', fontSize: 12, fontWeight: '700' }}>Forgot Password?</Text>
-                          </TouchableOpacity>
-                        </View>
-                      ) : (
+                            </View>
+                          ) : (
+                            <View style={styles.ctaContentRow}>
+                              <SendSvgIcon />
+                              <Text style={styles.getOtpButtonText}>
+                                {currentStep === 'REGISTER' ? 'Continue' : 'Login'}
+                              </Text>
+                            </View>
+                          )}
+                        </LinearGradient>
+                      </TouchableOpacity>
+
+                      {currentStep === 'LOGIN' && (
                         <TouchableOpacity
                           onPress={() => {
                             setLoginIdentifier(loginPhone);
                             setLoginMethod('PASSWORD');
                           }}
-                          style={{ alignItems: 'center', paddingVertical: 8 }}
+                          style={{ alignItems: 'center', paddingVertical: 8, marginTop: 4 }}
                         >
                           <Text style={{ color: '#173D32', fontSize: 13, fontWeight: '700' }}>
-                            Login with Mobile / Email & Password
+                            Login with Password
                           </Text>
                         </TouchableOpacity>
                       )}
+                    </>
+                  ) : (
+                    <View style={{ width: '100%', gap: 10 }}>
+                      <View style={styles.inputPillField}>
+                        <TextInput
+                          style={[styles.phoneTextInput, { paddingHorizontal: 6 }]}
+                          placeholder="Mobile number or verified email"
+                          placeholderTextColor="#7C8B82"
+                          value={loginIdentifier || loginPhone}
+                          onChangeText={setLoginIdentifier}
+                          autoCapitalize="none"
+                        />
+                      </View>
+                      <View style={styles.inputPillField}>
+                        <TextInput
+                          style={[styles.phoneTextInput, { paddingHorizontal: 6 }]}
+                          placeholder="Enter password"
+                          placeholderTextColor="#7C8B82"
+                          secureTextEntry={!showLoginPassword}
+                          value={loginPassword}
+                          onChangeText={setLoginPassword}
+                        />
+                        <TouchableOpacity
+                          onPress={() => setShowLoginPassword((v) => !v)}
+                          style={{ paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#F3EAD4', borderRadius: 12 }}
+                        >
+                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#173D32' }}>
+                            {showLoginPassword ? 'Hide' : 'Show'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.getOtpButtonWrapper}
+                        activeOpacity={0.88}
+                        disabled={loading}
+                        onPress={handlePasswordSignIn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Login with Password"
+                      >
+                        <LinearGradient
+                          colors={['#063E2D', '#042C1F']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                          style={styles.getOtpButtonGradient}
+                        >
+                          {loading ? (
+                            <View style={styles.ctaContentRow}>
+                              <ActivityIndicator color="#FFFFFF" size="small" />
+                              <Text style={[styles.getOtpButtonText, { marginLeft: 8 }]}>
+                                Signing In...
+                              </Text>
+                            </View>
+                          ) : (
+                            <Text style={styles.getOtpButtonText}>Login with Password</Text>
+                          )}
+                        </LinearGradient>
+                      </TouchableOpacity>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 4 }}>
+                        <TouchableOpacity onPress={() => setLoginMethod('OTP')}>
+                          <Text style={{ color: '#173D32', fontSize: 12.5, fontWeight: '700' }}>Use OTP Login</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => {
+                            setForgotIdentifier(loginIdentifier || loginPhone || '');
+                            setForgotStep('REQUEST');
+                            setForgotModalVisible(true);
+                          }}
+                        >
+                          <Text style={{ color: '#8A5D18', fontSize: 12.5, fontWeight: '700' }}>Forgot Password?</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   )}
 
@@ -1474,6 +1527,21 @@ export const AuthScreen: React.FC<Props> = ({
         </ImageBackground>
       )}
 
+      {/* Floating Bottom-Right Email Support Button (Login & Registration Screens only) */}
+      {currentStep !== 'VERIFY_OTP' && (
+        <TouchableOpacity
+          style={[styles.supportIconBtn, styles.supportFloatingBottom]}
+          activeOpacity={0.82}
+          onPress={handleOpenSupportEmail}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Email Support"
+        >
+          <SupportQuestionIcon color="#FFFFFF" size={20} />
+          <Text style={styles.supportIconLabel}>Support</Text>
+        </TouchableOpacity>
+      )}
+
       {/* ========================================================
           MODAL: LEGAL & PRIVACY POLICY VIEWER
          ======================================================== */}
@@ -1497,12 +1565,17 @@ export const AuthScreen: React.FC<Props> = ({
             {forgotStep === 'REQUEST' ? (
               <>
                 <TextInput
-                  style={{ borderWidth: 1, borderColor: '#DFCFA9', borderRadius: 10, padding: 12, backgroundColor: '#FFFCF5', color: '#173D32', marginBottom: 12 }}
+                  style={{ borderWidth: 1, borderColor: '#DFCFA9', borderRadius: 10, padding: 12, backgroundColor: '#FFFCF5', color: '#173D32', marginBottom: 8 }}
                   placeholder="Mobile (+91...) or verified email"
                   value={forgotIdentifier}
                   onChangeText={setForgotIdentifier}
                   autoCapitalize="none"
                 />
+                {forgotIdentifier.trim().length > 0 && (
+                  <Text style={{ fontSize: 11.5, color: '#173D32', fontWeight: '700', marginBottom: 10 }}>
+                    {forgotIdentifier.includes('@') ? 'Recovery OTP will be sent to your Email' : 'Recovery OTP will be sent to your Mobile (+91)'}
+                  </Text>
+                )}
                 <TouchableOpacity
                   onPress={handleRequestForgotOtp}
                   disabled={forgotSubmitting}
@@ -1596,6 +1669,12 @@ const styles = StyleSheet.create({
     elevation: 4,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.28)',
+  },
+  supportFloatingBottom: {
+    position: 'absolute',
+    right: 16,
+    bottom: Platform.OS === 'ios' ? 28 : 18,
+    zIndex: 50,
   },
   supportIconLabel: {
     color: '#FFFFFF',

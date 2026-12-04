@@ -44,6 +44,7 @@ interface Props {
   currentLocation?: string;
   onLocationChange?: (city: string) => void;
   onBack?: () => void;
+  showBackButton?: boolean;
 }
 
 // Corner Filigree Ornaments for Header
@@ -278,6 +279,7 @@ export const PanchangamScreen: React.FC<Props> = ({
   currentLocation,
   onLocationChange,
   onBack,
+  showBackButton = true,
 }) => {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [selectedCity, setSelectedCity] = useState<string>(
@@ -558,16 +560,20 @@ export const PanchangamScreen: React.FC<Props> = ({
       >
         <SafeAreaView style={styles.headerSafeArea}>
           {/* Back Button */}
-          <TouchableOpacity
-            style={styles.headerBackButton}
-            onPress={onBack}
-            activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <BackArrowIcon />
-          </TouchableOpacity>
+          {showBackButton && onBack ? (
+            <TouchableOpacity
+              style={styles.headerBackButton}
+              onPress={onBack}
+              activeOpacity={0.7}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <BackArrowIcon />
+            </TouchableOpacity>
+          ) : (
+            <View style={{ width: 38 }} />
+          )}
 
           {/* Centered Title */}
           <View style={styles.headerTitleContainer}>

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Saranam Ayyappa",
     "slug": "saranam-ayyappa",
-    "version": "1.0.17",
+    "version": "1.0.21",
     "orientation": "portrait",
     "newArchEnabled": true,
     "icon": "./assets/icon.png",
@@ -16,7 +16,7 @@
       "supportsTablet": true,
       "usesAppleSignIn": true,
       "bundleIdentifier": "in.saranamayyappa.app",
-      "buildNumber": "15",
+      "buildNumber": "21",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -27,7 +27,7 @@
     },
     "android": {
       "package": "com.saranam.ayyappa",
-      "versionCode": 17,
+      "versionCode": 21,
       "googleServicesFile": "./google-services.json",
       "splash": {
         "image": "./assets/splash.png",

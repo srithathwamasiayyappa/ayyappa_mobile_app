@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
+  Platform,
   SafeAreaView,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
-} from 'react-native';
+  View } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { ApiService } from '../../../services/api';
 import { SupportedLanguage } from '../../../types';
 import { trM5M6 } from '../i18n/poojaOperationsTranslations';
@@ -57,7 +58,7 @@ export const MyOperationsScreen: React.FC<Props> = ({ currentLanguage, onBack })
 
   const handleCreateTicket = async () => {
     if (!subject.trim() || !message.trim()) {
-      Alert.alert('Required', 'Please enter subject and message.');
+      AppAlert.alert('Required', 'Please enter subject and message.');
       return;
     }
     try {
@@ -66,7 +67,7 @@ export const MyOperationsScreen: React.FC<Props> = ({ currentLanguage, onBack })
       setMessage('');
       loadAll();
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Unable to create ticket');
+      AppAlert.alert('Error', e?.message || 'Unable to create ticket');
     }
   };
 
@@ -172,12 +173,29 @@ export const MyOperationsScreen: React.FC<Props> = ({ currentLanguage, onBack })
   );
 };
 
+const ANDROID_TOP_INSET = Platform.OS === 'android' ? Math.max(StatusBar.currentHeight || 0, 36) : 0;
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FBF7EE' },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: '#112620', gap: 12 },
-  backBtn: { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: '#1E3C33', borderRadius: 8 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: ANDROID_TOP_INSET + 12,
+    paddingBottom: 14,
+    backgroundColor: '#112620',
+    gap: 12,
+  },
+  backBtn: {
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    backgroundColor: '#1E3C33',
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   backText: { color: '#F5E4B8', fontWeight: '600', fontSize: 13 },
-  headerTitle: { color: '#FFFDF7', fontSize: 17, fontWeight: '700' },
+  headerTitle: { flex: 1, color: '#FFFDF7', fontSize: 16.5, fontWeight: '700' },
   tabScroll: { maxHeight: 54, paddingHorizontal: 12, paddingVertical: 8 },
   tab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, backgroundColor: '#EFE6D2', marginRight: 8 },
   tabActive: { backgroundColor: '#112620' },

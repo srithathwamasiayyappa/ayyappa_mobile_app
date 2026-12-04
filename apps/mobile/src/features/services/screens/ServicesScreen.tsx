@@ -38,6 +38,7 @@ interface Props {
   onOpenPanchangam?: () => void;
   onDeityChange?: (deity: any) => void;
   onBack?: () => void;
+  showBackButton?: boolean;
 }
 
 // Right Chevron Arrow
@@ -223,6 +224,7 @@ export const ServicesScreen: React.FC<Props> = ({
   onOpenPanchangam,
   onDeityChange,
   onBack,
+  showBackButton = true,
 }) => {
   const [categories, setCategories] = useState<DevotionalCategoryItem[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -327,7 +329,7 @@ export const ServicesScreen: React.FC<Props> = ({
           1. SACRED GREEN HEADER — shared SacredHeader component
              (matches Hindu Temples screen exactly)
          ========================================================= */}
-      <SacredHeader title={screenTitle} onBack={onBack} showBack={Boolean(onBack)} />
+      <SacredHeader title={screenTitle} onBack={onBack} showBack={showBackButton && Boolean(onBack)} />
 
       {/* =========================================================
           2. SERVER-SIDE SEARCH BAR

@@ -104,6 +104,12 @@ export class FirebaseService {
       if (Platform.OS === 'android') {
         await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       }
+      // Clear cached Google Play Services session so the account chooser always appears
+      try {
+        await GoogleSignin.signOut();
+      } catch {
+        // Ignore if not previously signed in
+      }
       const response = await GoogleSignin.signIn();
 
       const data = response?.data || response;
@@ -136,7 +142,7 @@ export class FirebaseService {
       }
 
       return {
-        idToken: firebaseToken || idToken,
+        idToken,
         email: user?.email,
         fullName: user?.name,
         googleId: user?.id,

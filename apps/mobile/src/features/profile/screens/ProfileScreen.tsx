@@ -25,6 +25,8 @@ import { StorageService } from '../../../services/storageService';
 import { SupportedLanguage, DevoteeProfile, BookmarkItem, DeityItem, TempleItem } from '../../../types';
 import { DharmaKarthaDashboardScreen } from '../../dharma-kartha/screens/DharmaKarthaDashboardScreen';
 import { DevotionalDialog, DevotionalDialogType } from '../../../components/common/DevotionalDialog';
+import { CommonProfileSections } from '../components/CommonProfileSections';
+import { ProfileScreenHeader, ProfileHeroCard } from '../components/ProfileHeaderAndHero';
 
 interface Props {
   currentLanguage: SupportedLanguage;
@@ -43,9 +45,11 @@ interface Props {
   onDeityChange?: (deity: DeityItem) => void;
   onLogout: () => void;
   onBack?: () => void;
+  showBackButton?: boolean;
   onOpenFestivals?: () => void;
   onNavigateDestination?: (screen: string, detail?: { id: string; title: string }, data?: any) => void;
   onRoleSwitch?: (role: 'DEVOTEE' | 'DHARMA_KARTHA') => void;
+  onUserUpdated?: (user: any) => void;
 }
 
 const DEFAULT_AVATAR = require('../../../assets/images/devotee_avatar_default.png');
@@ -798,12 +802,14 @@ export const ProfileScreen: React.FC<Props> = ({
   onDeityChange,
   onLogout,
   onBack,
+  showBackButton = true,
   onOpenFestivals,
   onNavigateDestination,
   onRoleSwitch,
+  onUserUpdated,
 }) => {
   // Strictly determine active role dynamically from logged-in user credentials
-  const effectiveRole = (currentUser?.role || selectedRole || userRole || '').toUpperCase();
+  const effectiveRole = (currentUser?.activeRole || currentUser?.role || selectedRole || userRole || '').toUpperCase();
   const isDharmaKartha = effectiveRole === 'DHARMA_KARTHA';
   const activeRole: 'DEVOTEE' | 'DHARMA_KARTHA' = isDharmaKartha ? 'DHARMA_KARTHA' : 'DEVOTEE';
 
@@ -1031,7 +1037,7 @@ export const ProfileScreen: React.FC<Props> = ({
     if (!registeredEmail) {
       showAlert(
         'Email Required',
-        'Email is not added in your profile. Please add your email in Edit Profile to delete your account.',
+        'Email is not added in your profile. Please add your email in Security Center to delete your account.',
         undefined,
         'error'
       );
@@ -1625,6 +1631,14 @@ export const ProfileScreen: React.FC<Props> = ({
         const data = await ApiService.getDevoteeProfile(currentUser.id, currentLanguage);
         if (data && isMounted) {
           setProfile(data);
+          if (data.profileImageUrl && data.profileImageUrl !== currentUser?.profileImageUrl) {
+            const updatedUser = {
+              ...(currentUser || {}),
+              profileImageUrl: data.profileImageUrl,
+            };
+            StorageService.setStoredUser(updatedUser);
+            onUserUpdated?.(updatedUser);
+          }
         }
       } catch (err) {
         // Devotee profile error
@@ -1880,21 +1894,28 @@ export const ProfileScreen: React.FC<Props> = ({
         phoneNumber: profile?.phoneNumber || currentUser?.phoneNumber,
         fullName: profile?.fullName || currentUser?.fullName,
       });
-      const finalUrl = (typeof uploadRes === 'string' ? uploadRes : (uploadRes as any)?.profileImageUrl) || base64Data;
+      const finalUrl = (typeof uploadRes === 'string' ? uploadRes : (uploadRes as any)?.profileImageUrl) || asset.uri;
 
-      try {
-        await ApiService.updateDevoteeProfile(userId, { profileImageUrl: finalUrl });
-      } catch {}
+      setLocalAvatarUri(asset.uri);
+      setAvatarLoadError(false);
+
+      if (finalUrl && !finalUrl.startsWith('data:') && !finalUrl.startsWith('file:')) {
+        try {
+          await ApiService.updateDevoteeProfile(userId, { profileImageUrl: finalUrl });
+        } catch {}
+      }
 
       setProfile((prev: any) => (prev ? { ...prev, profileImageUrl: finalUrl } : { profileImageUrl: finalUrl } as any));
       if (dkProfile) {
         setDkProfile((prev: any) => (prev ? { ...prev, profileImageUrl: finalUrl } : prev));
       }
 
-      await StorageService.setStoredUser({
+      const updatedUser = {
         ...(currentUser || {}),
         profileImageUrl: finalUrl,
-      });
+      };
+      await StorageService.setStoredUser(updatedUser);
+      onUserUpdated?.(updatedUser);
 
       showAlert('Profile Photo Updated 🙏', 'Your profile picture has been updated successfully and saved.');
     } catch (err: any) {
@@ -1954,11 +1975,13 @@ export const ProfileScreen: React.FC<Props> = ({
     : fullPhone || currentUser?.email || '';
 
   const [avatarLoadError, setAvatarLoadError] = useState(false);
+  const [localAvatarUri, setLocalAvatarUri] = useState<string | null>(null);
   const photoUri = resolveProfileImageUrl(profile?.profileImageUrl || currentUser?.profileImageUrl);
   useEffect(() => {
     setAvatarLoadError(false);
   }, [photoUri]);
-  const avatarSource = photoUri && !avatarLoadError ? { uri: photoUri } : DEFAULT_AVATAR;
+  const effectivePhotoUri = photoUri && !avatarLoadError ? photoUri : localAvatarUri;
+  const avatarSource = effectivePhotoUri ? { uri: effectivePhotoUri } : null;
 
   const handleConfirmLogout = async () => {
     if (loggingOut) return;
@@ -1971,100 +1994,87 @@ export const ProfileScreen: React.FC<Props> = ({
     }
   };
 
-  // If active role is DHARMA_KARTHA, render dynamic Dharma Kartha Dashboard matching web portal
-  if (activeRole === 'DHARMA_KARTHA') {
-    return (
-      <DharmaKarthaDashboardScreen
-        currentLanguage={currentLanguage}
-        currentUser={currentUser}
-        onOpenEditProfile={onOpenEditProfile}
-        onOpenNotifications={onOpenNotifications}
-        onOpenTerms={onOpenTerms}
-        onOpenPrivacyPolicy={onOpenPrivacyPolicy}
-        onOpenRefundPolicy={onOpenRefundPolicy}
-        onOpenAbout={onOpenAbout}
-        onLogout={onLogout}
-        onSelectTempleDetail={(temple) => {
-          const tData: TempleItem = {
-            id: temple.slug || String(temple.id),
-            dbId: temple.id,
-            name: temple.name,
-            originalName: temple.name,
-            localNames: { en: temple.name, te: temple.name },
-            deityId: 'ayyappa',
-            deityName: temple.primaryDeity || 'Lord Ayyappa',
-            city: temple.city,
-            state: temple.state,
-            country: 'India',
-            address: temple.address,
-            about: temple.about || temple.shortDescription || 'Newly submitted temple awaiting verification.',
-            history: temple.history,
-            speciality: temple.speciality ? [temple.speciality] : [],
-            contact: temple.officePhone ? { phone: temple.officePhone, email: temple.officialEmail, website: temple.officialWebsite } : undefined,
-            timings: (temple as any).timings,
-            heroImageUrl: temple.heroImageUrl,
-            thumbnailUrl: temple.heroImageUrl,
-            isActive: true,
-          };
-          onNavigateDestination?.(
-            'temple_detail',
-            { id: temple.slug || String(temple.id), title: temple.name },
-            tData
-          );
-        }}
-      />
-    );
-  }
+  const openDeleteAccountFlow = () => {
+    const registeredEmail = getRegisteredEmail();
+    if (!registeredEmail) {
+      showAlert(
+        'Email Required',
+        'Email is not added in your profile. Please add your email in Security Center to delete your account.',
+        undefined,
+        'error'
+      );
+      return;
+    }
+    setDeleteReason('');
+    setDeleteOtp('');
+    setDeleteError(null);
+    setDeleteSuccess(null);
+    setDeleteStep('REASON');
+    setDeleteModalVisible(true);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0C251E" translucent={false} />
-
-      {/* Devotional Header matching reference screenshot */}
-      <LinearGradient
-        colors={['#0C251E', '#173D32', '#215344']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.headerContainer}
-      >
-        <View style={styles.headerOrnamentLeft}>
-          <HeaderCornerFiligree />
-        </View>
-        <View style={styles.headerOrnamentRight}>
-          <HeaderCornerFiligree flipped />
-        </View>
-
-        <View style={styles.headerContentRow}>
-          {onBack ? (
-            <TouchableOpacity
-              style={styles.headerIconBtn}
-              onPress={onBack}
-              activeOpacity={0.7}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            >
-              <BackArrowIcon />
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.headerIconBtnSpacer} />
-          )}
-
-          <View style={styles.headerTitleBox}>
-            <Text style={styles.headerTitle}>{t('screenTitle')}</Text>
-          </View>
-
-          <View style={styles.headerIconBtnSpacer} />
-        </View>
-
-        {/* Golden Bottom Separator Line */}
-        <LinearGradient
-          colors={['transparent', '#F5CF78', '#DFA62E', '#F5CF78', 'transparent']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.goldSeparator}
+      {activeRole === 'DHARMA_KARTHA' ? (
+        <DharmaKarthaDashboardScreen
+          currentLanguage={currentLanguage}
+          currentUser={currentUser}
+          onBack={showBackButton ? onBack : undefined}
+          avatarSource={avatarSource}
+          uploadingAvatar={uploadingAvatar}
+          onOpenAvatarModal={handleOpenAvatarModal}
+          onAvatarError={() => {
+            if (photoUri) setAvatarLoadError(true);
+          }}
+          onOpenEditProfile={onOpenEditProfile}
+          onOpenSecurityCenter={() => onNavigateDestination?.('security_center', { id: 'security_center', title: 'Security Center' })}
+          onOpenNotifications={onOpenNotifications}
+          onOpenLanguage={handleOpenLanguageModal}
+          onOpenLegalPolicies={() => setLegalModalVisible(true)}
+          onOpenTerms={onOpenTerms}
+          onOpenPrivacyPolicy={onOpenPrivacyPolicy}
+          onOpenRefundPolicy={onOpenRefundPolicy}
+          onOpenAbout={onOpenAbout}
+          onOpenContact={() => onNavigateDestination?.('contact', { id: 'contact', title: 'Contact & Support' })}
+          onLogout={() => setLogoutModalVisible(true)}
+          onOpenDeleteAccount={openDeleteAccountFlow}
+          onSelectTempleDetail={(temple) => {
+            const tData: TempleItem = {
+              id: temple.slug || String(temple.id),
+              dbId: temple.id,
+              name: temple.name,
+              originalName: temple.name,
+              localNames: { en: temple.name, te: temple.name },
+              deityId: 'ayyappa',
+              deityName: temple.primaryDeity || 'Lord Ayyappa',
+              city: temple.city,
+              state: temple.state,
+              country: 'India',
+              address: temple.address,
+              about: temple.about || temple.shortDescription || 'Newly submitted temple awaiting verification.',
+              history: temple.history,
+              speciality: temple.speciality ? [temple.speciality] : [],
+              contact: temple.officePhone ? { phone: temple.officePhone, email: temple.officialEmail, website: temple.officialWebsite } : undefined,
+              timings: (temple as any).timings,
+              heroImageUrl: temple.heroImageUrl,
+              thumbnailUrl: temple.heroImageUrl,
+              isActive: true,
+            };
+            onNavigateDestination?.(
+              'temple_detail',
+              { id: temple.slug || String(temple.id), title: temple.name },
+              tData
+            );
+          }}
         />
-      </LinearGradient>
+      ) : (
+        <>
+          <StatusBar barStyle="light-content" backgroundColor="#0C251E" translucent={false} />
 
-      {/* Body: Profile Card + 6 Menu Rows */}
+      {/* Devotional Header (Shared Single Component) */}
+      <ProfileScreenHeader title={t('screenTitle')} onBack={showBackButton ? onBack : undefined} />
+
+      {/* Body: Profile Card + Menu Rows */}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -2078,87 +2088,24 @@ export const ProfileScreen: React.FC<Props> = ({
           />
         }
       >
-        {/* Executive Spiritual Devotee Identity Card */}
-        <LinearGradient
-          colors={['#0F352A', '#184A3C', '#0C2820']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroIdentityCard}
-        >
-          <View style={styles.heroTopRow}>
-            {/* Circular Avatar with Gold Ornamental Border & Dynamic Change Badge */}
-            <TouchableOpacity
-              style={styles.avatarContainer}
-              activeOpacity={0.85}
-              onPress={handleOpenAvatarModal}
-              disabled={uploadingAvatar}
-            >
-              <View style={styles.avatarBorder}>
-                {uploadingAvatar ? (
-                  <View style={[styles.avatarImage, { justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF7E6' }]}>
-                    <ActivityIndicator size="small" color="#DFA62E" />
-                  </View>
-                ) : (
-                  <Image
-                    source={avatarSource}
-                    style={styles.avatarImage}
-                    resizeMode="cover"
-                    onError={() => {
-                      if (photoUri) setAvatarLoadError(true);
-                    }}
-                  />
-                )}
-              </View>
-              <View style={styles.avatarCameraBadge}>
-                <CameraBadgeIcon />
-              </View>
-            </TouchableOpacity>
-
-            {/* User Information */}
-            <View style={styles.profileInfoContainer}>
-              <View style={styles.heroRolePill}>
-                <Text style={styles.heroRolePillText}>
-                  {isDharmaKartha ? '✦ DHARMA KARTHA ✦' : '✦ SARANAM AYYAPPA ✦'}
-                </Text>
-              </View>
-              <Text style={styles.heroDevoteeName} numberOfLines={1}>
-                {displayName}
-              </Text>
-              <Text style={styles.heroDevoteeContact} numberOfLines={1}>
-                {displayPhone}
-              </Text>
-
-              {isGuest && (
-                <TouchableOpacity
-                  style={styles.editProfileBtn}
-                  activeOpacity={0.8}
-                  onPress={onOpenAuth || onOpenEditProfile}
-                >
-                  <PencilIcon />
-                  <Text style={styles.editProfileBtnText}>{t('loginRegister')}</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-
-          {/* Subtle Spiritual & Account Quick Strip */}
-          <View style={styles.heroStatsStrip}>
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>ACCOUNT</Text>
-              <Text style={styles.heroStatValue}>{isGuest ? 'Guest' : 'Verified'}</Text>
-            </View>
-            <View style={styles.heroStatDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>LANGUAGE</Text>
-              <Text style={styles.heroStatValue}>{String(currentLanguage || 'en').toUpperCase()}</Text>
-            </View>
-            <View style={styles.heroStatDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>BLESSING</Text>
-              <Text style={styles.heroStatValue}>Swami Saranam</Text>
-            </View>
-          </View>
-        </LinearGradient>
+        {/* Executive Spiritual Identity Card (Shared Single Component) */}
+        <ProfileHeroCard
+          avatarSource={avatarSource}
+          uploadingAvatar={uploadingAvatar}
+          onPressAvatar={handleOpenAvatarModal}
+          onAvatarError={() => {
+            if (photoUri) setAvatarLoadError(true);
+          }}
+          rolePillText={isDharmaKartha ? '✦ DHARMA KARTHA ✦' : '✦ SARANAM AYYAPPA ✦'}
+          displayName={displayName}
+          displayContact={displayPhone}
+          isGuest={isGuest}
+          guestCtaLabel={t('loginRegister')}
+          onPressGuestCta={onOpenAuth || onOpenEditProfile}
+          accountStatusLabel={isGuest ? 'Guest' : 'Verified'}
+          languageCode={String(currentLanguage || 'en').toUpperCase()}
+          blessingText="Swami Saranam"
+        />
 
         {/* DHARMA KARTHA SACRED TRUSTEE MANDIR DASHBOARD (Rendered exclusively for Dharma Kartha) */}
         {isDharmaKartha && (
@@ -2248,205 +2195,50 @@ export const ProfileScreen: React.FC<Props> = ({
           </View>
         )}
 
-        {/* GROUPED CORPORATE & SPIRITUAL MENU SECTIONS */}
+        {/* GROUPED CORPORATE & SPIRITUAL MENU SECTIONS (Shared Single Component) */}
         <View style={styles.menuListContainer}>
-          <Text style={styles.sectionGroupHeader}>ACCOUNT & DEVOTIONAL</Text>
-          <View style={styles.groupedMenuCard}>
-            {/* 1. Edit Profile */}
-            <TouchableOpacity
-              style={styles.groupedMenuRow}
-              activeOpacity={0.75}
-              onPress={onOpenEditProfile}
-            >
-              <View style={[styles.menuIconBadge, { backgroundColor: '#EAF4EF', borderColor: '#C5DFD2' }]}>
-                <PencilIcon />
-              </View>
-              <View style={styles.menuTextContainer}>
-                <Text style={styles.menuTitle}>{t('editProfile')}</Text>
-                <Text style={styles.menuSubtitle}>Manage sacred personal details</Text>
-              </View>
-              <View style={styles.chevronContainer}>
-                <ChevronRightIcon />
-              </View>
-            </TouchableOpacity>
+          <CommonProfileSections
+            accountSectionTitle="ACCOUNT & DEVOTIONAL"
+            isGuest={isGuest}
+            onOpenEditProfile={onOpenEditProfile}
+            onOpenSecurityCenter={() => onNavigateDestination?.('security_center', { id: 'security_center', title: 'Security Center' })}
+            onOpenNotifications={onOpenNotifications}
+            onOpenLanguage={handleOpenLanguageModal}
+            onOpenLegalPolicies={() => setLegalModalVisible(true)}
+            onOpenAbout={onOpenAbout}
+            onOpenContact={() => onNavigateDestination?.('contact', { id: 'contact', title: 'Contact & Support' })}
+            onOpenLogout={() => setLogoutModalVisible(true)}
+            onOpenDeleteAccount={openDeleteAccountFlow}
+            labels={{
+              editProfile: t('editProfile'),
+              notifications: t('notifications'),
+              notificationsSubtitle: t('notificationsSubtitle'),
+              appLanguage: t('appPreferences'),
+              appLanguageSubtitle: t('appPreferencesSubtitle'),
+              legalPolicies: t('legalPolicies'),
+              legalPoliciesSubtitle: t('legalPoliciesSubtitle'),
+              about: t('aboutApp'),
+              aboutSubtitle: APP_VERSION,
+              logout: t('logout'),
+              deleteAccount: t('deleteAccount'),
+              deleteAccountSubtitle: t('deleteAccountSubtitle'),
+            }}
+            extraAccountItems={
+              <>
+                <View style={styles.groupedDivider} />
 
-            <View style={styles.groupedDivider} />
-
-            {/* 2. My Bookmarks */}
-            <TouchableOpacity
-              style={styles.groupedMenuRow}
-              activeOpacity={0.75}
-              onPress={handleOpenBookmarks}
-            >
-              <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
-                <MenuBookmarksIcon />
-              </View>
-              <View style={styles.menuTextContainer}>
-                <Text style={styles.menuTitle}>{t('myBookmarks')}</Text>
-                <Text style={styles.menuSubtitle}>{t('myBookmarksSubtitle')}</Text>
-              </View>
-              <View style={styles.chevronContainer}>
-                <ChevronRightIcon />
-              </View>
-            </TouchableOpacity>
-
-            <View style={styles.groupedDivider} />
-
-            {/* 2B. My Pooja Bookings (M4) */}
-            <TouchableOpacity
-              style={styles.groupedMenuRow}
-              activeOpacity={0.75}
-              onPress={() => onNavigateDestination?.('my_pooja_bookings', { id: 'my_pooja_bookings', title: 'My Pooja Bookings' })}
-            >
-              <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
-                <Text style={{ fontSize: 16 }}>🪔</Text>
-              </View>
-              <View style={styles.menuTextContainer}>
-                <Text style={styles.menuTitle}>My Pooja Bookings</Text>
-                <Text style={styles.menuSubtitle}>Track advance pooja requests & schedules</Text>
-              </View>
-              <View style={styles.chevronContainer}>
-                <ChevronRightIcon />
-              </View>
-            </TouchableOpacity>
-
-            <View style={styles.groupedDivider} />
-
-            {/* 2C. Identity Verification / KYC (M5) */}
-            <TouchableOpacity
-              style={styles.groupedMenuRow}
-              activeOpacity={0.75}
-              onPress={() => onNavigateDestination?.('devotee_kyc', { id: 'devotee_kyc', title: 'Identity Verification (KYC)' })}
-            >
-              <View style={[styles.menuIconBadge, { backgroundColor: '#EAF4EF', borderColor: '#C5DFD2' }]}>
-                <Text style={{ fontSize: 16 }}>🪪</Text>
-              </View>
-              <View style={styles.menuTextContainer}>
-                <Text style={styles.menuTitle}>Identity Verification (KYC)</Text>
-                <Text style={styles.menuSubtitle}>Manage purpose-specific temple verification</Text>
-              </View>
-              <View style={styles.chevronContainer}>
-                <ChevronRightIcon />
-              </View>
-            </TouchableOpacity>
-
-            <View style={styles.groupedDivider} />
-
-            {/* 2D. My Temple Activities / QR Passes / Support (M6) */}
-            <TouchableOpacity
-              style={styles.groupedMenuRow}
-              activeOpacity={0.75}
-              onPress={() => onNavigateDestination?.('my_operations', { id: 'my_operations', title: 'My Temple Activities' })}
-            >
-              <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
-                <Text style={{ fontSize: 16 }}>🎟️</Text>
-              </View>
-              <View style={styles.menuTextContainer}>
-                <Text style={styles.menuTitle}>Prasadam, Events, QR Passes &amp; Support</Text>
-                <Text style={styles.menuSubtitle}>Reservations, QR passes, visit history &amp; tickets</Text>
-              </View>
-              <View style={styles.chevronContainer}>
-                <ChevronRightIcon />
-              </View>
-            </TouchableOpacity>
-
-            <View style={styles.groupedDivider} />
-
-            {/* 3. Notifications */}
-            <TouchableOpacity
-              style={styles.groupedMenuRow}
-              activeOpacity={0.75}
-              onPress={onOpenNotifications}
-            >
-              <View style={[styles.menuIconBadge, { backgroundColor: '#EAF4EF', borderColor: '#C5DFD2' }]}>
-                <MenuNotificationsIcon />
-              </View>
-              <View style={styles.menuTextContainer}>
-                <Text style={styles.menuTitle}>{t('notifications')}</Text>
-                <Text style={styles.menuSubtitle}>{t('notificationsSubtitle')}</Text>
-              </View>
-              <View style={styles.chevronContainer}>
-                <ChevronRightIcon />
-              </View>
-            </TouchableOpacity>
-
-            <View style={styles.groupedDivider} />
-
-            {/* 4. App Language */}
-            <TouchableOpacity
-              style={styles.groupedMenuRow}
-              activeOpacity={0.75}
-              onPress={handleOpenLanguageModal}
-            >
-              <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
-                <MenuPreferencesIcon />
-              </View>
-              <View style={styles.menuTextContainer}>
-                <Text style={styles.menuTitle}>{t('appPreferences')}</Text>
-                <Text style={styles.menuSubtitle}>{t('appPreferencesSubtitle')}</Text>
-              </View>
-              <View style={styles.chevronContainer}>
-                <ChevronRightIcon />
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.sectionGroupHeader}>GOVERNANCE & APPLICATION</Text>
-          <View style={styles.groupedMenuCard}>
-            {/* 5. Legal & Policies */}
-            <TouchableOpacity
-              style={styles.groupedMenuRow}
-              activeOpacity={0.75}
-              onPress={() => setLegalModalVisible(true)}
-            >
-              <View style={[styles.menuIconBadge, { backgroundColor: '#EAF4EF', borderColor: '#C5DFD2' }]}>
-                <MenuLegalIcon />
-              </View>
-              <View style={styles.menuTextContainer}>
-                <Text style={styles.menuTitle}>{t('legalPolicies')}</Text>
-                <Text style={styles.menuSubtitle}>{t('legalPoliciesSubtitle')}</Text>
-              </View>
-              <View style={styles.chevronContainer}>
-                <ChevronRightIcon />
-              </View>
-            </TouchableOpacity>
-
-            <View style={styles.groupedDivider} />
-
-            {/* 6. About */}
-            <TouchableOpacity
-              style={styles.groupedMenuRow}
-              activeOpacity={0.75}
-              onPress={onOpenAbout}
-            >
-              <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
-                <MenuAboutIcon />
-              </View>
-              <View style={styles.menuTextContainer}>
-                <Text style={styles.menuTitle}>{t('aboutApp')}</Text>
-                <Text style={styles.menuSubtitle}>{APP_VERSION}</Text>
-              </View>
-              <View style={styles.versionBadgePill}>
-                <Text style={styles.versionBadgeText}>v{APP_VERSION}</Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          {/* 7 & 8. Account Actions */}
-          {!isGuest && (
-            <>
-              <Text style={styles.sectionGroupHeader}>SESSION & ACCOUNT</Text>
-              <View style={[styles.groupedMenuCard, { borderColor: '#EBC8C8' }]}>
+                {/* 2. My Bookmarks */}
                 <TouchableOpacity
                   style={styles.groupedMenuRow}
                   activeOpacity={0.75}
-                  onPress={() => setLogoutModalVisible(true)}
+                  onPress={handleOpenBookmarks}
                 >
-                  <View style={[styles.menuIconBadge, { backgroundColor: '#FFF0F0', borderColor: '#F2C4C4' }]}>
-                    <MenuLogoutIcon />
+                  <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+                    <MenuBookmarksIcon />
                   </View>
                   <View style={styles.menuTextContainer}>
-                    <Text style={[styles.menuTitle, { color: '#9E1B1B' }]}>{t('logout')}</Text>
+                    <Text style={styles.menuTitle}>{t('myBookmarks')}</Text>
+                    <Text style={styles.menuSubtitle}>{t('myBookmarksSubtitle')}</Text>
                   </View>
                   <View style={styles.chevronContainer}>
                     <ChevronRightIcon />
@@ -2455,44 +2247,70 @@ export const ProfileScreen: React.FC<Props> = ({
 
                 <View style={styles.groupedDivider} />
 
+                {/* 2B. My Pooja Bookings (M4) */}
                 <TouchableOpacity
                   style={styles.groupedMenuRow}
                   activeOpacity={0.75}
-                  onPress={() => {
-                    const registeredEmail = getRegisteredEmail();
-                    if (!registeredEmail) {
-                      showAlert(
-                        'Email Required',
-                        'Email is not added in your profile. Please add your email in Edit Profile to delete your account.',
-                        undefined,
-                        'error'
-                      );
-                      return;
-                    }
-                    setDeleteReason('');
-                    setDeleteOtp('');
-                    setDeleteError(null);
-                    setDeleteSuccess(null);
-                    setDeleteStep('REASON');
-                    setDeleteModalVisible(true);
-                  }}
+                  onPress={() => onNavigateDestination?.('my_pooja_bookings', { id: 'my_pooja_bookings', title: 'My Pooja Bookings' })}
                 >
-                  <View style={[styles.menuIconBadge, { backgroundColor: '#FFF0F0', borderColor: '#F2C4C4' }]}>
-                    <MenuDeleteAccountIcon />
+                  <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+                    <Text style={{ fontSize: 16 }}>🪔</Text>
                   </View>
                   <View style={styles.menuTextContainer}>
-                    <Text style={[styles.menuTitle, { color: '#B71C1C' }]}>{t('deleteAccount')}</Text>
-                    <Text style={styles.menuSubtitle}>{t('deleteAccountSubtitle')}</Text>
+                    <Text style={styles.menuTitle}>My Pooja Bookings</Text>
+                    <Text style={styles.menuSubtitle}>Track advance pooja requests & schedules</Text>
                   </View>
                   <View style={styles.chevronContainer}>
                     <ChevronRightIcon />
                   </View>
                 </TouchableOpacity>
-              </View>
-            </>
-          )}
+
+                <View style={styles.groupedDivider} />
+
+                {/* 2C. Identity Verification / KYC (M5) */}
+                <TouchableOpacity
+                  style={styles.groupedMenuRow}
+                  activeOpacity={0.75}
+                  onPress={() => onNavigateDestination?.('devotee_kyc', { id: 'devotee_kyc', title: 'Identity Verification (KYC)' })}
+                >
+                  <View style={[styles.menuIconBadge, { backgroundColor: '#EAF4EF', borderColor: '#C5DFD2' }]}>
+                    <Text style={{ fontSize: 16 }}>🪪</Text>
+                  </View>
+                  <View style={styles.menuTextContainer}>
+                    <Text style={styles.menuTitle}>Identity Verification (KYC)</Text>
+                    <Text style={styles.menuSubtitle}>Manage purpose-specific temple verification</Text>
+                  </View>
+                  <View style={styles.chevronContainer}>
+                    <ChevronRightIcon />
+                  </View>
+                </TouchableOpacity>
+
+                <View style={styles.groupedDivider} />
+
+                {/* 2D. My Temple Activities / QR Passes / Support (M6) */}
+                <TouchableOpacity
+                  style={styles.groupedMenuRow}
+                  activeOpacity={0.75}
+                  onPress={() => onNavigateDestination?.('my_operations', { id: 'my_operations', title: 'My Temple Activities' })}
+                >
+                  <View style={[styles.menuIconBadge, { backgroundColor: '#FFF5DE', borderColor: '#EBD399' }]}>
+                    <Text style={{ fontSize: 16 }}>🎟️</Text>
+                  </View>
+                  <View style={styles.menuTextContainer}>
+                    <Text style={styles.menuTitle}>Prasadam, Events, QR Passes &amp; Support</Text>
+                    <Text style={styles.menuSubtitle}>Reservations, QR passes, visit history &amp; tickets</Text>
+                  </View>
+                  <View style={styles.chevronContainer}>
+                    <ChevronRightIcon />
+                  </View>
+                </TouchableOpacity>
+              </>
+            }
+          />
         </View>
       </ScrollView>
+      </>
+      )}
 
       {/* MODAL A: SCREEN 24 — LOGOUT CONFIRMATION (Matching approved reference) */}
       <Modal
@@ -4582,7 +4400,9 @@ export const ProfileScreen: React.FC<Props> = ({
                   try {
                     await ApiService.updateDevoteeProfile(userId, { profileImageUrl: null });
                     setProfile((prev: any) => prev ? { ...prev, profileImageUrl: null } : null);
-                    await StorageService.setStoredUser({ ...(currentUser || {}), profileImageUrl: null });
+                    const updatedUser = { ...(currentUser || {}), profileImageUrl: null };
+                    await StorageService.setStoredUser(updatedUser);
+                    onUserUpdated?.(updatedUser);
                     showAlert('Default Photo Restored', 'Your profile photo has been reset.', undefined, 'success');
                   } catch { }
                 }}

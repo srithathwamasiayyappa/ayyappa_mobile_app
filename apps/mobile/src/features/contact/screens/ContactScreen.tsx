@@ -21,6 +21,7 @@ import Svg, { Path, Circle } from 'react-native-svg';
 import { ApiService } from '../../../services/api';
 import { SupportedLanguage } from '../../../types';
 import { DevotionalDialog, DevotionalDialogType } from '../../../components/common/DevotionalDialog';
+import { ProfileScreenHeader } from '../../profile/components/ProfileHeaderAndHero';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -382,48 +383,12 @@ export const ContactScreen: React.FC<Props> = ({ currentLanguage = 'en', onBack,
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#003D2E" translucent={false} />
+      <StatusBar barStyle="light-content" backgroundColor="#0C251E" translucent={false} />
 
       {/* =========================================================
-          1. SACRED DEVOTIONAL HEADER WITH CORNER FILIGREE
+          1. SACRED DEVOTIONAL HEADER (MATCHING OTHER SCREENS)
          ========================================================= */}
-      <SafeAreaView style={styles.safeHeaderArea}>
-        <LinearGradient
-          colors={['#003D2E', '#002F25']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.headerBar}
-        >
-          <View style={styles.filigreeLeft}>
-            <HeaderCornerFiligree />
-          </View>
-          <View style={styles.filigreeRight}>
-            <HeaderCornerFiligree flipped />
-          </View>
-
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={onBack}
-            activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-          >
-            <BackArrowIcon />
-          </TouchableOpacity>
-
-          <View style={styles.headerTitleBox}>
-            <Text style={styles.headerTitle} numberOfLines={1}>
-              {t.headerTitle}
-            </Text>
-            <Text style={styles.headerSubtitle} numberOfLines={1}>
-              Saranam Ayyappa Support &amp; Helpdesk
-            </Text>
-          </View>
-
-          <View style={{ width: 40 }} />
-        </LinearGradient>
-      </SafeAreaView>
+      <ProfileScreenHeader title={t.headerTitle} onBack={onBack} />
 
       {/* =========================================================
           2. BODY CONTENT (MIRRORING WEBSITE CONTACT PAGE)
@@ -600,7 +565,7 @@ export const ContactScreen: React.FC<Props> = ({ currentLanguage = 'en', onBack,
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFF8EB',
   },
   safeHeaderArea: {
     backgroundColor: '#003D2E',
@@ -681,24 +646,24 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   eyebrowBadgeText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 2,
-    color: '#B71C1C',
+    letterSpacing: 1.5,
+    color: '#173D32',
     textTransform: 'uppercase',
   },
   mainTitle: {
-    fontSize: 30,
+    fontSize: 20,
     fontWeight: '800',
-    color: '#1A1A1A',
-    marginBottom: 10,
-    lineHeight: 42,
+    color: '#0C251E',
+    marginBottom: 8,
+    lineHeight: 28,
   },
   introLead: {
-    fontSize: 15,
-    color: '#555555',
-    lineHeight: 22,
-    marginBottom: 24,
+    fontSize: 13.5,
+    color: '#4B5B54',
+    lineHeight: 20,
+    marginBottom: 18,
   },
   contactCard: {
     flexDirection: 'row',

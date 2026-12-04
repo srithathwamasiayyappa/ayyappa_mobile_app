@@ -8,10 +8,9 @@ import {
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   Platform,
-  Image,
-} from 'react-native';
+  Image } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import { DharmaKarthaTemple } from '../../../types';
@@ -71,7 +70,7 @@ export const QuickEditModal: React.FC<Props> = ({
     try {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permissionResult.granted) {
-        Alert.alert('Permission Required', 'Please allow gallery access to upload sanctum media.');
+        AppAlert.alert('Permission Required', 'Please allow gallery access to upload sanctum media.');
         return;
       }
 
@@ -116,7 +115,7 @@ export const QuickEditModal: React.FC<Props> = ({
         }
       }
     } catch (err: any) {
-      Alert.alert('Image Error', err?.message || 'Could not pick image.');
+      AppAlert.alert('Image Error', err?.message || 'Could not pick image.');
       setUploadingMedia(false);
     }
   };
@@ -168,7 +167,7 @@ export const QuickEditModal: React.FC<Props> = ({
 
   const handleSave = async () => {
     if (!activeTemple) {
-      Alert.alert('Required', 'Please select a temple before saving details.');
+      AppAlert.alert('Required', 'Please select a temple before saving details.');
       return;
     }
     setLoading(true);
@@ -199,13 +198,13 @@ export const QuickEditModal: React.FC<Props> = ({
         const constructedWindow = start && end ? `${start} – ${end}` : (start || end);
 
         if (!timingTitle.trim()) {
-          Alert.alert('Required', 'Please enter a timing title or seva name.');
+          AppAlert.alert('Required', 'Please enter a timing title or seva name.');
           setLoading(false);
           return;
         }
 
         if (!constructedWindow) {
-          Alert.alert('Required', 'Please enter start time and end time.');
+          AppAlert.alert('Required', 'Please enter start time and end time.');
           setLoading(false);
           return;
         }
@@ -224,7 +223,7 @@ export const QuickEditModal: React.FC<Props> = ({
         );
       } else if (section === 'media') {
         if (!mediaUrl.trim()) {
-          Alert.alert('Required', 'Please enter a valid image URL or upload URL.');
+          AppAlert.alert('Required', 'Please enter a valid image URL or upload URL.');
           setLoading(false);
           return;
         }
@@ -240,7 +239,7 @@ export const QuickEditModal: React.FC<Props> = ({
         );
       } else if (section === 'festivals') {
         if (!festName.trim()) {
-          Alert.alert('Required', 'Please enter the festival name.');
+          AppAlert.alert('Required', 'Please enter the festival name.');
           setLoading(false);
           return;
         }
@@ -266,11 +265,11 @@ export const QuickEditModal: React.FC<Props> = ({
         );
       }
 
-      Alert.alert('Success', 'Temple information updated successfully in DB!');
+      AppAlert.alert('Success', 'Temple information updated successfully in DB!');
       onUpdated();
       onClose();
     } catch (err: any) {
-      Alert.alert('Update Failed', err?.message || 'Could not update temple details.');
+      AppAlert.alert('Update Failed', err?.message || 'Could not update temple details.');
     } finally {
       setLoading(false);
     }

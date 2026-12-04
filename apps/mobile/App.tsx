@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StyleSheet, View, Text, TextInput, BackHandler, ToastAndroid, Platform, Image, Dimensions, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { GlobalAppAlertHost } from './src/components/common/AppAlertModal';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -42,14 +43,9 @@ try {
         // must NOT be paired with fontWeight:'700'/'800' or Android can ignore the TTF and fall back.
         if (!isIndicFontActive || (!hasIndicChars && rawText.trim().length > 0)) {
           if (Platform.OS === 'android') {
-            if (fw === '800' || fw === '900') {
+            if (fw === '800' || fw === '900' || fw === '1000') {
               return React.cloneElement(origin, {
                 style: [origin.props.style, { fontFamily: 'Poppins_800ExtraBold', fontWeight: undefined }],
-              });
-            }
-            if (fw === '700' || fw === 'bold') {
-              return React.cloneElement(origin, {
-                style: [origin.props.style, { fontFamily: 'Poppins_700Bold', fontWeight: undefined }],
               });
             }
             if (isSemiBold) {
@@ -57,6 +53,9 @@ try {
                 style: [origin.props.style, { fontFamily: 'Poppins_600SemiBold', fontWeight: undefined }],
               });
             }
+            return React.cloneElement(origin, {
+              style: [origin.props.style, { fontFamily: 'Poppins_700Bold', fontWeight: undefined }],
+            });
           }
           return origin;
         }
@@ -147,12 +146,13 @@ import { HomeScreen } from './src/features/home/screens/HomeScreen';
 import { ServicesScreen } from './src/features/services/screens/ServicesScreen';
 import { ProfileScreen } from './src/features/profile/screens/ProfileScreen';
 import { EditProfileScreen } from './src/features/profile/screens/EditProfileScreen';
+import { SecurityCenterScreen } from './src/features/profile/screens/SecurityCenterScreen';
 import { CompleteProfileScreen } from './src/features/profile/screens/CompleteProfileScreen';
 import { TermsScreen } from './src/features/profile/screens/TermsScreen';
 import { PrivacyPolicyScreen } from './src/features/profile/screens/PrivacyPolicyScreen';
 import { RefundPolicyScreen } from './src/features/profile/screens/RefundPolicyScreen';
 import { NotificationsScreen } from './src/features/profile/screens/NotificationsScreen';
-import { AboutScreen } from './src/features/home/screens/AboutScreen';
+import { AboutScreen, preloadAboutContent } from './src/features/home/screens/AboutScreen';
 import { ContactScreen } from './src/features/contact/screens/ContactScreen';
 import { PanchangamScreen } from './src/features/panchangam/screens/PanchangamScreen';
 import { FestivalsScreen } from './src/features/festivals/screens/FestivalsScreen';
@@ -322,15 +322,22 @@ export default function App() {
   const [selectedRole, setSelectedRole] = useState<UserRole>('DEVOTEE');
   const [authInitialStep, setAuthInitialStep] = useState<'LOGIN' | 'REGISTER'>('LOGIN');
   const [isReady, setIsReady] = useState(false);
-  const [currentLocation, setCurrentLocation] = useState<string>('Bengaluru');
+  const [currentLocation, setCurrentLocation] = useState<string>('');
+  const [postAuthSecurityPending, setPostAuthSecurityPending] = useState<boolean>(false);
   const [pendingServiceTarget, setPendingServiceTarget] = useState<{ id: string; title: string } | null>(null);
   const [flashUpdate, setFlashUpdate] = useState<FlashUpdatePayload | null>(null);
   const [flashVisible, setFlashVisible] = useState(false);
   const lastBackPressRef = useRef<number>(0);
 
-  // Sync and restore unified location state
+  // Sync and restore unified location state only if user has previously chosen/detected one
   useEffect(() => {
-    LocationService.getSavedLocation().then((loc) => {
+    preloadAboutContent(selectedLanguage).catch(() => {});
+  }, [selectedLanguage]);
+
+  useEffect(() => {
+    LocationService.hasSavedLocation().then(async (hasSaved) => {
+      if (!hasSaved) return;
+      const loc = await LocationService.getSavedLocation();
       if (loc && loc.cityName) {
         setCurrentLocation(standardizeCityName(loc.cityName));
       }
@@ -425,6 +432,15 @@ export default function App() {
     if (['terms', 'privacy_policy', 'refund_policy', 'edit_profile'].includes(currentScreen)) {
       setCurrentScreen('profile');
       StorageService.saveNavigationState('profile', null);
+      return true;
+    }
+
+    if (currentScreen === 'security_center') {
+      const fromProfile = navHistory.length > 0 && navHistory[navHistory.length - 1].screen === 'profile';
+      const nextScreen: MobileScreen = fromProfile ? 'profile' : 'home';
+      setPostAuthSecurityPending(false);
+      setCurrentScreen(nextScreen);
+      StorageService.saveNavigationState(nextScreen, null);
       return true;
     }
 
@@ -541,7 +557,12 @@ export default function App() {
         setCurrentDeity(savedDeity);
       }
       const savedRole = await StorageService.getPendingRole();
-      if (savedRole) {
+      const restoredUserRole = String(restored.currentUser?.activeRole || restored.currentUser?.role || '').toUpperCase();
+      if (restoredUserRole === 'DHARMA_KARTHA') {
+        setSelectedRole('DHARMA_KARTHA');
+      } else if (restoredUserRole === 'CUSTOMER' || restoredUserRole === 'DEVOTEE') {
+        setSelectedRole('DEVOTEE');
+      } else if (savedRole) {
         setSelectedRole(savedRole as UserRole);
       }
       if (
@@ -680,17 +701,52 @@ export default function App() {
     StorageService.saveNavigationState('onboarding', null);
   };
 
-  // When devotee logs in or registers successfully -> Strictly proceed to Language Selection
-  const handleAuthSuccess = (user: any) => {
+  const needsSecurityVerification = async (userObj: any): Promise<boolean> => {
+    const isDk = selectedRole === 'DHARMA_KARTHA' || userObj?.role === 'DHARMA_KARTHA';
+    let mobileVerified = Boolean(
+      userObj?.accountCompletion?.mobileVerified ??
+      userObj?.mobileVerified ??
+      userObj?.isVerifiedPhone ??
+      (userObj?.phoneNumber && String(userObj.phoneNumber).replace(/[^0-9]/g, '').length >= 10)
+    );
+    let emailVerified = Boolean(
+      userObj?.accountCompletion?.emailVerified ??
+      userObj?.emailVerified ??
+      userObj?.isEmailVerified
+    );
+
+    try {
+      const st = await ApiService.getAccountStatus();
+      if (st) {
+        if (typeof st.mobileVerified === 'boolean') mobileVerified = st.mobileVerified;
+        if (typeof st.emailVerified === 'boolean') emailVerified = st.emailVerified;
+      }
+    } catch {}
+
+    return isDk ? (!mobileVerified || !emailVerified) : !mobileVerified;
+  };
+
+  // When devotee logs in or registers successfully -> Proceed to Language Selection, then Security Center only if verification is incomplete
+  const handleAuthSuccess = async (user: any) => {
+    const resolvedRole: UserRole =
+      String(user?.activeRole || user?.role || selectedRole || '').toUpperCase() === 'DHARMA_KARTHA'
+        ? 'DHARMA_KARTHA'
+        : 'DEVOTEE';
+    setSelectedRole(resolvedRole);
+    StorageService.setPendingRole(resolvedRole);
     setCurrentUser(user);
     StorageService.setStoredUser(user);
-    if (user?.accountCompletion?.needsCompletion) {
-      setCurrentScreen('complete_account');
-      StorageService.saveNavigationState('complete_account', null);
+    if (!hasLanguageSelected) {
+      setPostAuthSecurityPending(true);
+      setCurrentScreen('language');
+      StorageService.saveNavigationState('language', null);
       return;
     }
-    setCurrentScreen(hasLanguageSelected ? 'home' : 'language');
-    StorageService.saveNavigationState(hasLanguageSelected ? 'home' : 'language', null);
+    setPostAuthSecurityPending(false);
+    const shouldVerify = await needsSecurityVerification(user);
+    const nextScreen: MobileScreen = shouldVerify ? 'security_center' : 'home';
+    setCurrentScreen(nextScreen);
+    StorageService.saveNavigationState(nextScreen, null);
   };
 
   const handleProfileDone = (updated?: any) => {
@@ -708,8 +764,8 @@ export default function App() {
     StorageService.saveNavigationState(hasLanguageSelected ? 'home' : 'language', null);
   };
 
-  // After devotee selects their language -> Mark as selected and navigate to Home screen
-  const handleLanguageSelect = (lang: SupportedLanguage) => {
+  // After devotee selects their language -> If coming from Login/Register and verification is incomplete, go to Security Center; otherwise Home/Profile
+  const handleLanguageSelect = async (lang: SupportedLanguage) => {
     setHasLanguageSelected(true);
     AsyncStorage.setItem('@ayyappa_language_selected', 'true').catch(() => { });
     setSelectedLanguage(lang);
@@ -717,6 +773,12 @@ export default function App() {
     setActiveDetail(null);
     if (navHistory.length > 0 && navHistory[navHistory.length - 1].screen === 'profile') {
       handleGoBack();
+    } else if (postAuthSecurityPending || currentUser) {
+      setPostAuthSecurityPending(false);
+      const shouldVerify = await needsSecurityVerification(currentUser);
+      const nextScreen: MobileScreen = shouldVerify ? 'security_center' : 'home';
+      setCurrentScreen(nextScreen);
+      StorageService.saveNavigationState(nextScreen, null);
     } else {
       setCurrentScreen('home');
       StorageService.saveNavigationState('home', null);
@@ -908,6 +970,7 @@ export default function App() {
     currentScreen === 'food_donation' ||
     currentScreen === 'donations' ||
     currentScreen === 'edit_profile' ||
+    currentScreen === 'security_center' ||
     currentScreen === 'notifications' ||
     currentScreen === 'terms' ||
     currentScreen === 'privacy_policy' ||
@@ -962,6 +1025,7 @@ export default function App() {
   } else if (
     currentScreen === 'profile' ||
     currentScreen === 'edit_profile' ||
+    currentScreen === 'security_center' ||
     currentScreen === 'notifications' ||
     currentScreen === 'terms' ||
     currentScreen === 'privacy_policy' ||
@@ -1013,7 +1077,6 @@ export default function App() {
 
           {currentScreen === 'role_selection' && (
             <RoleSelectionScreen
-              initialRole={selectedRole}
               onContinue={handleRoleContinue}
               onBack={handleRoleBack}
             />
@@ -1103,6 +1166,7 @@ export default function App() {
                 StorageService.setStoredDeity(deity);
               }}
               onBack={handleGoBack}
+              showBackButton={false}
             />
           )}
 
@@ -1128,7 +1192,12 @@ export default function App() {
               }}
               onLogout={handleLogout}
               onBack={handleGoBack}
+              showBackButton={false}
               onOpenFestivals={handleOpenFestivals}
+              onUserUpdated={(updatedUser) => {
+                setCurrentUser(updatedUser);
+                StorageService.setStoredUser(updatedUser);
+              }}
               onNavigateDestination={(screen: string, detail?: { id: string; title: string }) => {
                 navigateTo(screen as MobileScreen, detail || null);
               }}
@@ -1148,6 +1217,14 @@ export default function App() {
                 else if (tab === 'categories') navigateTo('categories');
                 else if (tab === 'profile') navigateTo('profile');
               }}
+            />
+          )}
+
+          {currentScreen === 'security_center' && (
+            <SecurityCenterScreen
+              currentUser={currentUser}
+              userRole={selectedRole}
+              onBack={handleGoBack}
             />
           )}
 
@@ -1195,6 +1272,7 @@ export default function App() {
               currentLocation={currentLocation}
               onLocationChange={handleLocationChange}
               onBack={handleGoBack}
+              showBackButton={false}
             />
           )}
 
@@ -1340,6 +1418,7 @@ export default function App() {
               currentLanguage={selectedLanguage}
               currentDeity={currentDeity?.name || currentDeity?.id}
               onBack={handleGoBack}
+              showBackButton={false}
               onSelectTemple={(temple) => {
                 setActiveTempleData(temple);
                 navigateTo('temple_detail', { id: temple.id, title: temple.name });
@@ -1539,6 +1618,7 @@ export default function App() {
           else if (target) navigateTo('detail', { id: target, title });
         }}
       />
+      <GlobalAppAlertHost />
     </View>
   );
 }

@@ -20,6 +20,7 @@ import { EmailOtpService } from '../../common/email/email-otp.service';
 import { FirebaseAuthService } from './firebase-auth.service';
 import { AuthSessionService } from './auth-session.service';
 import { TokenService } from '../../common/security/token.service';
+import { ACCOUNT_BLOCKED_MESSAGE } from '../../common/security/constants';
 import {
   Public,
   CurrentUser,
@@ -43,7 +44,7 @@ import {
   ResetPasswordDto,
 } from './dto/auth.dto';
 import { normalizeMobileNumber, getPhoneLookupVariants } from '../../common/utils/phone.util';
-import { validatePasswordPolicy, hashPassword, verifyPassword } from '../../common/security/password.util';
+import { validatePasswordPolicy, hashPassword, verifyPassword, persistUserPassword } from '../../common/security/password.util';
 import * as crypto from 'crypto';
 
 @Controller('auth')
@@ -143,7 +144,7 @@ export class AuthController {
     let navigationAction = isRegisteredForRole ? 'LOGIN' : 'REGISTER';
 
     if (isSuspended) {
-      message = 'Your devotee account is currently suspended. Please contact temple administration.';
+      message = ACCOUNT_BLOCKED_MESSAGE;
       navigationAction = 'SUSPENDED';
     } else if (requestedRole === 'DHARMA_KARTHA') {
       if (hasDharmaKarthaAccount) {
@@ -287,7 +288,7 @@ export class AuthController {
       throw new UnauthorizedException('This devotee account has been deactivated. Please contact temple administration.');
     }
     if (existingUser && existingUser.isSuspended) {
-      throw new UnauthorizedException('This devotee account has been suspended. Please contact temple administration.');
+      throw new UnauthorizedException(ACCOUNT_BLOCKED_MESSAGE);
     }
 
     // Carrier SMS Verification Gate (MSG91 / Enterprise SMS Gateways)
@@ -306,18 +307,7 @@ export class AuthController {
       };
     }
 
-    if (process.env.NODE_ENV === 'production') {
-      throw new ServiceUnavailableException('SMS verification gateway is not configured.');
-    }
-
-    // Non-production fallback: store HMAC-hashed 6-digit OTP without returning raw OTP in response or logs
-    const localOtp = crypto.randomInt(100000, 1000000).toString();
-    KeyedOtpManager.saveChallenge(cleanPhone, localOtp);
-    return {
-      success: true,
-      message: 'Verification code challenge generated.',
-      phoneNumber: cleanPhone,
-    };
+    throw new ServiceUnavailableException('SMS verification gateway is not configured.');
   }
 
   /**
@@ -478,9 +468,10 @@ export class AuthController {
         },
       });
 
-      await this.authSessionService.grantRole(newUser.id, 'DEVOTEE');
       if (isDharmaKartha) {
         await this.authSessionService.grantRole(newUser.id, 'DHARMA_KARTHA');
+      } else {
+        await this.authSessionService.grantRole(newUser.id, 'DEVOTEE');
       }
       const session = await this.authSessionService.issueSessionForUser(
         newUser,
@@ -498,8 +489,11 @@ export class AuthController {
           email: newUser.email,
           preferredLang: newUser.preferredLang,
           role: session.activeRole,
+          activeRole: session.activeRole,
           roles: session.roles,
           dharmaKarthaStatus: session.dharmaKarthaStatus,
+          profileImageUrl: newUser.profileImageUrl || '',
+          avatarUrl: newUser.profileImageUrl || '',
         },
       };
     } catch (err: any) {
@@ -567,7 +561,7 @@ export class AuthController {
     }
 
     if (user.isSuspended) {
-      throw new UnauthorizedException('This devotee account has been suspended. Please contact temple administration.');
+      throw new UnauthorizedException(ACCOUNT_BLOCKED_MESSAGE);
     }
 
     await this.authSessionService.grantRole(user.id, 'DEVOTEE');
@@ -589,9 +583,12 @@ export class AuthController {
         fullName: user.fullName,
         email: user.email,
         role: session.activeRole,
+        activeRole: session.activeRole,
         roles: session.roles,
         dharmaKarthaStatus: session.dharmaKarthaStatus,
         preferredLang: user.preferredLang,
+        profileImageUrl: user.profileImageUrl || '',
+        avatarUrl: user.profileImageUrl || '',
       },
     };
   }
@@ -616,6 +613,7 @@ export class AuthController {
     email?: string;
     fullName?: string;
     googleId?: string;
+    role?: 'CUSTOMER' | 'DHARMA_KARTHA';
   }) {
     await this.ensureDatabaseOnline();
 
@@ -746,12 +744,22 @@ export class AuthController {
       throw new UnauthorizedException('This devotee account has been deactivated. Please contact temple administration.');
     }
     if (user.isSuspended) {
-      throw new UnauthorizedException('This devotee account has been suspended. Please contact temple administration.');
+      throw new UnauthorizedException(ACCOUNT_BLOCKED_MESSAGE);
     }
 
-    await this.authSessionService.grantRole(user.id, 'DEVOTEE');
+    if (String(body.role || '').toUpperCase() === 'DHARMA_KARTHA') {
+      if (!user.dharmaKarthaStatus || user.dharmaKarthaStatus === 'NONE') {
+        user = await this.prisma.appUser.update({
+          where: { id: user.id },
+          data: { dharmaKarthaStatus: 'PENDING' },
+        });
+      }
+      await this.authSessionService.grantRole(user.id, 'DHARMA_KARTHA');
+    } else {
+      await this.authSessionService.grantRole(user.id, 'DEVOTEE');
+    }
     await this.authSessionService.upsertSocialAccount(user.id, 'GOOGLE', verifiedGoogleId, verifiedEmail);
-    const session = await this.authSessionService.issueSessionForUser(user);
+    const session = await this.authSessionService.issueSessionForUser(user, body.role);
 
     return {
       success: true,
@@ -764,8 +772,11 @@ export class AuthController {
         phoneNumber: user.phoneNumber,
         preferredLang: user.preferredLang,
         role: session.activeRole,
+        activeRole: session.activeRole,
         roles: session.roles,
         dharmaKarthaStatus: session.dharmaKarthaStatus,
+        profileImageUrl: user.profileImageUrl || '',
+        avatarUrl: user.profileImageUrl || '',
         profileOnboardingStatus: user.profileOnboardingStatus || 'PENDING',
       },
     };
@@ -831,6 +842,7 @@ export class AuthController {
     };
     fullName?: string;
     email?: string;
+    role?: 'CUSTOMER' | 'DHARMA_KARTHA';
   }) {
     await this.ensureDatabaseOnline();
 
@@ -968,12 +980,22 @@ export class AuthController {
       throw new UnauthorizedException('This devotee account has been deactivated. Please contact temple administration.');
     }
     if (user.isSuspended) {
-      throw new UnauthorizedException('This devotee account has been suspended. Please contact temple administration.');
+      throw new UnauthorizedException(ACCOUNT_BLOCKED_MESSAGE);
     }
 
-    await this.authSessionService.grantRole(user.id, 'DEVOTEE');
+    if (String(body.role || '').toUpperCase() === 'DHARMA_KARTHA') {
+      if (!user.dharmaKarthaStatus || user.dharmaKarthaStatus === 'NONE') {
+        user = await this.prisma.appUser.update({
+          where: { id: user.id },
+          data: { dharmaKarthaStatus: 'PENDING' },
+        });
+      }
+      await this.authSessionService.grantRole(user.id, 'DHARMA_KARTHA');
+    } else {
+      await this.authSessionService.grantRole(user.id, 'DEVOTEE');
+    }
     await this.authSessionService.upsertSocialAccount(user.id, 'APPLE', appleSubjectId, verifiedEmail);
-    const session = await this.authSessionService.issueSessionForUser(user);
+    const session = await this.authSessionService.issueSessionForUser(user, body.role);
 
     return {
       success: true,
@@ -986,8 +1008,11 @@ export class AuthController {
         phoneNumber: user.phoneNumber,
         preferredLang: user.preferredLang,
         role: session.activeRole,
+        activeRole: session.activeRole,
         roles: session.roles,
         dharmaKarthaStatus: session.dharmaKarthaStatus,
+        profileImageUrl: user.profileImageUrl || '',
+        avatarUrl: user.profileImageUrl || '',
         profileOnboardingStatus: user.profileOnboardingStatus || 'PENDING',
       },
     };
@@ -1406,6 +1431,7 @@ export class AuthController {
   @Post('login-password')
   async loginWithPassword(@Body() body: LoginPasswordDto) {
     await this.ensureDatabaseOnline();
+    await (this.prisma as any).ensureAppUserVerificationColumns?.();
     const rawIdentifier = String(body.identifier || '').trim();
     const isEmail = rawIdentifier.includes('@');
 
@@ -1415,7 +1441,22 @@ export class AuthController {
       user = await this.prisma.appUser.findUnique({
         where: { email: cleanEmail },
       });
-      if (!user || !(user as any).emailVerified) {
+      if (!user) {
+        throw new UnauthorizedException('Invalid credentials or email is not verified.');
+      }
+      let isEmailVerified = Boolean((user as any).emailVerified);
+      if (!isEmailVerified) {
+        try {
+          const rows: any[] = await this.prisma.$queryRawUnsafe(
+            'SELECT email_verified FROM app_users WHERE id = ? LIMIT 1',
+            user.id,
+          );
+          isEmailVerified = Number(rows?.[0]?.email_verified) === 1;
+        } catch {
+          // Ignore if column lookup fails
+        }
+      }
+      if (!isEmailVerified) {
         throw new UnauthorizedException('Invalid credentials or email is not verified.');
       }
     } else {
@@ -1431,7 +1472,7 @@ export class AuthController {
       throw new UnauthorizedException('Invalid credentials.');
     }
     if (user.isSuspended) {
-      throw new UnauthorizedException('This devotee account has been suspended. Please contact temple administration.');
+      throw new UnauthorizedException(ACCOUNT_BLOCKED_MESSAGE);
     }
     if (!user.passwordHash) {
       throw new UnauthorizedException('Invalid credentials. If you have not set a password yet, please continue with OTP.');
@@ -1461,8 +1502,10 @@ export class AuthController {
         email: user.email,
         preferredLang: user.preferredLang || 'te',
         role: session.activeRole,
+        activeRole: session.activeRole,
         roles: session.roles,
         profileImageUrl: user.profileImageUrl || '',
+        avatarUrl: user.profileImageUrl || '',
         profileOnboardingStatus: user.profileOnboardingStatus,
       },
       accountCompletion,
@@ -1584,14 +1627,7 @@ export class AuthController {
     );
 
     const { hash, algo } = await hashPassword(body.password);
-    await this.prisma.appUser.update({
-      where: { id: principal.id },
-      data: {
-        passwordHash: hash,
-        passwordAlgo: algo,
-        passwordUpdatedAt: new Date(),
-      } as any,
-    });
+    await persistUserPassword(this.prisma, principal.id, hash, algo);
 
     const accountCompletion = await this.authSessionService.getAccountCompletionStatus(
       principal.id,
@@ -1640,7 +1676,7 @@ export class AuthController {
       const otp = String(crypto.randomInt(100000, 999999));
       KeyedOtpManager.saveChallenge(key, otp);
       try {
-        await EmailOtpService.sendDeletionOtpEmail(cleanEmail, otp, user.fullName || 'Devotee');
+        await EmailOtpService.sendPasswordRecoveryOtpEmail(cleanEmail, otp, user.fullName || 'Devotee');
       } catch {
         // Never leak delivery errors or account existence on public recovery initiation
       }
@@ -1734,24 +1770,21 @@ export class AuthController {
     }
 
     if (user.isSuspended) {
-      throw new UnauthorizedException('This devotee account has been suspended.');
+      throw new UnauthorizedException(ACCOUNT_BLOCKED_MESSAGE);
     }
 
     const { hash, algo } = await hashPassword(body.newPassword);
-    await this.prisma.appUser.update({
-      where: { id: user.id },
-      data: {
-        passwordHash: hash,
-        passwordAlgo: algo,
-        passwordUpdatedAt: new Date(),
-      } as any,
-    });
+    await persistUserPassword(this.prisma, user.id, hash, algo);
 
     if (this.prisma.userSession?.updateMany) {
-      await this.prisma.userSession.updateMany({
-        where: { userId: user.id, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      try {
+        await this.prisma.userSession.updateMany({
+          where: { userId: user.id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      } catch {
+        // Ignore session revocation failure if table/column differs
+      }
     }
 
     return {

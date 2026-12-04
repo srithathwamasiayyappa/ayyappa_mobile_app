@@ -997,6 +997,62 @@ export class CategoriesController {
       ]);
 
       if (!category) {
+        const dc = await this.prisma.devotionalContent.findFirst({
+          where: { OR: orWhere },
+          include: {
+            category: {
+              include: {
+                parent: { include: { translations: { include: { language: true } } } },
+                translations: { include: { language: true } },
+              },
+            },
+          },
+        });
+
+        if (dc) {
+          const catPref = dc.category?.translations?.find((t: any) => t.language?.code === targetLang) || dc.category?.translations?.[0];
+          const dcText = dc.sacredText || dc.lyrics || dc.meaning || dc.instructions || '';
+          const dcDeity = this.resolveDeityFromDb(dc.slug || String(dc.id), dc.title || '', dbDeities);
+          const dcImg = customImages[String(dc.id)] || (dc.slug ? customImages[dc.slug] : null) || dc.featuredImage || customImages[String(dc.categoryId)] || null;
+
+          return {
+            success: true,
+            data: {
+              id: dc.slug || String(dc.id),
+              rawId: dc.id,
+              slug: dc.slug || String(dc.id),
+              category: dc.category?.slug || 'pooja',
+              parentSlug: dc.category?.slug || 'pooja',
+              parentTitle: catPref?.title || dc.category?.slug || '',
+              title: dc.title,
+              titleTelugu: dc.title,
+              titleEnglish: dc.title,
+              subtitle: (dc.meaning || dcText)?.split('\n')[0]?.slice(0, 150) || '',
+              overview: dc.meaning || dcText,
+              description: dcText,
+              fullScriptureText: dc.sacredText || dc.lyrics || dcText,
+              lyrics: dc.lyrics || dc.sacredText || dcText,
+              transliteration: '',
+              meaning: dc.meaning || '',
+              instructionNote: dc.instructions || '',
+              heroImage: dcImg,
+              deityId: dcDeity.deityId,
+              deityName: dcDeity.deityName,
+              deityTelugu: dcDeity.deityTelugu,
+              children: [],
+              procedure: dcText
+                ? [{ step: 1, title: dc.title, desc: dc.meaning || dc.instructions || '', mantra: dc.sacredText || dc.lyrics || dcText }]
+                : [],
+              materials: [],
+              mantras: dcText
+                ? [{ title: dc.title, script: dc.sacredText || dc.lyrics || dcText, transliteration: '', meaning: dc.meaning || '' }]
+                : [],
+              benefits: dc.benefits ? [dc.benefits] : [],
+              audioTrack: dc.audioUrl ? { url: dc.audioUrl, title: dc.title } : null,
+            },
+          };
+        }
+
         return {
           success: false,
           message: `Subcategory "${slugOrId}" not found in database.`,

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthSessionService } from './auth-session.service';
+import { ACCOUNT_BLOCKED_MESSAGE } from '../../common/security/constants';
 import { initializeApp, getApps, App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
@@ -206,6 +207,8 @@ export class FirebaseAuthService {
               role: 'DHARMA_KARTHA',
               roles: session.roles,
               dharmaKarthaStatus: session.dharmaKarthaStatus,
+              profileImageUrl: updated.profileImageUrl || '',
+              avatarUrl: updated.profileImageUrl || '',
               templeName,
               templeTrustName,
               templeCity,
@@ -236,7 +239,6 @@ export class FirebaseAuthService {
           },
         });
 
-        await this.authSessionService.grantRole(newUser.id, 'DEVOTEE');
         await this.authSessionService.grantRole(newUser.id, 'DHARMA_KARTHA');
         await this.authSessionService.upsertSocialAccount(newUser.id, 'FIREBASE_PHONE', uid);
         const session = await this.authSessionService.issueSessionForUser(newUser, 'DHARMA_KARTHA');
@@ -249,9 +251,12 @@ export class FirebaseAuthService {
             id: newUser.id,
             phoneNumber: newUser.phoneNumber,
             fullName: newUser.fullName,
-            role: 'DHARMA_KARTHA',
+            role: session.activeRole,
+            activeRole: session.activeRole,
             roles: session.roles,
             dharmaKarthaStatus: session.dharmaKarthaStatus,
+            profileImageUrl: newUser.profileImageUrl || '',
+            avatarUrl: newUser.profileImageUrl || '',
             templeName,
             templeTrustName,
             templeCity,
@@ -287,9 +292,12 @@ export class FirebaseAuthService {
             phoneNumber: newUser.phoneNumber,
             fullName: newUser.fullName,
             email: newUser.email,
-            role: 'CUSTOMER',
+            role: session.activeRole,
+            activeRole: session.activeRole,
             roles: session.roles,
             dharmaKarthaStatus: session.dharmaKarthaStatus,
+            profileImageUrl: newUser.profileImageUrl || '',
+            avatarUrl: newUser.profileImageUrl || '',
           },
         };
       }
@@ -309,7 +317,7 @@ export class FirebaseAuthService {
     }
 
     if (existingUser.isSuspended) {
-      throw new UnauthorizedException('Your devotee account is currently suspended. Please contact temple administration.');
+      throw new UnauthorizedException(ACCOUNT_BLOCKED_MESSAGE);
     }
 
     if (role === 'DHARMA_KARTHA' && !hasDkAccount) {
@@ -359,13 +367,16 @@ export class FirebaseAuthService {
         phoneNumber: updatedUser.phoneNumber,
         fullName: updatedUser.fullName,
         email: updatedUser.email,
-        role: currentRole,
+        role: session.activeRole,
+        activeRole: session.activeRole,
         roles: session.roles,
         dharmaKarthaStatus: session.dharmaKarthaStatus,
         templeName: currentTempleName,
         templeTrustName: currentTempleTrust,
         templeCity: currentTempleCity,
         preferredLang: updatedUser.preferredLang,
+        profileImageUrl: updatedUser.profileImageUrl || '',
+        avatarUrl: updatedUser.profileImageUrl || '',
         profileOnboardingStatus: updatedUser.profileOnboardingStatus,
       },
     };

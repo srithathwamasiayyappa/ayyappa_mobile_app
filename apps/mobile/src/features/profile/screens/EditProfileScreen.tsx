@@ -35,6 +35,7 @@ import { StorageService } from '../../../services/storageService';
 import { SupportedLanguage, RashiItem, NakshatraItem, DevoteeProfile, DeityItem } from '../../../types';
 import { Toast } from '../../../components/common/Toast';
 import { SacredHeader } from '../../../components/common/SacredHeader';
+import { UserAvatarThumbnail } from '../components/ProfileHeaderAndHero';
 
 const EDIT_PROFILE_TEXTS: Record<string, {
   editProfile: string;
@@ -763,33 +764,6 @@ export const EditProfileScreen: React.FC<Props> = ({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Account Security & Identity Verification (Authoritative Backend State)
-  const [accountStatus, setAccountStatus] = useState<any>(null);
-  const [secMobileInput, setSecMobileInput] = useState('');
-  const [secMobileOtp, setSecMobileOtp] = useState('');
-  const [secMobileStep, setSecMobileStep] = useState<'IDLE' | 'OTP'>('IDLE');
-  const [secEmailInput, setSecEmailInput] = useState('');
-  const [secEmailOtp, setSecEmailOtp] = useState('');
-  const [secEmailStep, setSecEmailStep] = useState<'IDLE' | 'OTP'>('IDLE');
-  const [secCurrentPw, setSecCurrentPw] = useState('');
-  const [secNewPw, setSecNewPw] = useState('');
-  const [secConfirmPw, setSecConfirmPw] = useState('');
-  const [secShowPw, setSecShowPw] = useState(false);
-  const [secBusy, setSecBusy] = useState(false);
-
-  const loadAccountSecurityStatus = React.useCallback(async () => {
-    try {
-      const st = await ApiService.getAccountStatus();
-      setAccountStatus(st);
-      if (st?.email) setSecEmailInput(st.email);
-      if (st?.phoneNumber) setSecMobileInput(st.phoneNumber);
-    } catch {}
-  }, []);
-
-  React.useEffect(() => {
-    loadAccountSecurityStatus();
-  }, [loadAccountSecurityStatus]);
-
   // Modals
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [genderModalOpen, setGenderModalOpen] = useState(false);
@@ -1065,11 +1039,6 @@ export const EditProfileScreen: React.FC<Props> = ({
     if (!dobYmd && !dobDisplay.trim()) errs.dob = 'Date of Birth is required';
     if (!gender) errs.gender = 'Gender is required';
     // Rashi & Nakshatram are optional for devotees
-    if (!email.trim()) {
-      errs.email = 'Email is required';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      errs.email = 'Valid email is required';
-    }
     if (!addressLine.trim()) errs.addressLine = 'Address is required';
     if (!stateName.trim()) errs.stateName = 'State is required';
     if (!district.trim()) errs.district = 'District is required';
@@ -1135,7 +1104,17 @@ export const EditProfileScreen: React.FC<Props> = ({
       setSaving(false);
       setToastMessage('Profile updated successfully');
 
-      const mergedUser = (updated as any)?.user || updated || { ...currentUser, ...payload, profileImageUrl };
+      const rawUpdated = (updated as any)?.user || updated || {};
+      const mergedUser = {
+        ...currentUser,
+        ...payload,
+        ...rawUpdated,
+        profileImageUrl: rawUpdated?.profileImageUrl ?? profileImageUrl,
+        role: rawUpdated?.role || currentUser?.role,
+        activeRole: rawUpdated?.activeRole || currentUser?.activeRole,
+        roles: rawUpdated?.roles || currentUser?.roles,
+        dharmaKarthaStatus: rawUpdated?.dharmaKarthaStatus || currentUser?.dharmaKarthaStatus,
+      };
       await StorageService.setStoredUser(mergedUser);
       setTimeout(() => {
         if (onProfileSaved) {
@@ -1228,7 +1207,7 @@ export const EditProfileScreen: React.FC<Props> = ({
                       onError={() => setImageLoadFailed(true)}
                     />
                   ) : (
-                    <Image source={DEVOTEE_DEFAULT_AVATAR} style={styles.avatarPhoto} resizeMode="cover" />
+                    <UserAvatarThumbnail style={styles.avatarPhoto} />
                   )}
                 </View>
                 <View style={styles.cameraBadgeCircle}>
@@ -1241,16 +1220,6 @@ export const EditProfileScreen: React.FC<Props> = ({
                 <Text style={styles.devoteeNameText} numberOfLines={1}>
                   {fullName || 'Devotee'}
                 </Text>
-
-                <View style={styles.phoneVerifiedRow}>
-                  <Text style={styles.phoneNumberText} numberOfLines={1}>{phoneNumber}</Text>
-                  {isVerified && (
-                    <View style={styles.verifiedBadge}>
-                      <VerifiedCheckIcon />
-                      <Text style={styles.verifiedText}>{uiTexts.verified}</Text>
-                    </View>
-                  )}
-                </View>
 
                 <View style={styles.devoteeSinceRow}>
                   <Text style={styles.devoteeSinceText}>{uiTexts.devoteeSince} {devoteeSince}</Text>
@@ -1387,31 +1356,7 @@ export const EditProfileScreen: React.FC<Props> = ({
               <FloralFiligree />
             </View>
 
-            {/* Row 1: Email (Full Width) */}
-            <View style={styles.fieldRowWrap}>
-              <View style={[styles.fieldColumn, { flex: 1 }]}>
-                <Text style={styles.fieldLabel}>
-                  {uiTexts.email} <Text style={styles.asterisk}>*</Text>
-                </Text>
-                <View style={[styles.inputBox, errors.email && styles.inputError]}>
-                  <MailFieldIcon />
-                  <TextInput
-                    style={styles.textInput}
-                    value={email}
-                    onChangeText={(val) => {
-                      setEmail(val);
-                      if (errors.email) setErrors({ ...errors, email: '' });
-                    }}
-                    placeholder={uiTexts.emailPlaceholder}
-                    placeholderTextColor="#A89485"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                  />
-                </View>
-              </View>
-            </View>
-
-            {/* Row 2: Address (Full Width) */}
+            {/* Address (Full Width) */}
             <View style={styles.fieldRowWrap}>
               <View style={[styles.fieldColumn, { flex: 1 }]}>
                 <Text style={styles.fieldLabel}>
@@ -1602,250 +1547,6 @@ export const EditProfileScreen: React.FC<Props> = ({
                     style={styles.toggleSwitch}
                   />
                 </View>
-              </View>
-            </View>
-          </View>
-
-          {/* =========================================================================
-              5b. ACCOUNT SECURITY & IDENTITY VERIFICATION CARD
-             ========================================================================= */}
-          <View style={[styles.sectionCard, { marginTop: 12 }]}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionBadgeText}>Account Security & Verification</Text>
-            </View>
-            <View style={{ padding: 14, gap: 12 }}>
-              {/* Mobile Verification */}
-              <View style={{ gap: 6 }}>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#173D32' }}>
-                  Mobile Number ({accountStatus?.mobileVerified ? 'Verified' : 'Not Verified'})
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  <TextInput
-                    style={[styles.input, { flex: 1, marginBottom: 0 }]}
-                    value={secMobileInput}
-                    onChangeText={setSecMobileInput}
-                    placeholder="+91 9876543210"
-                    placeholderTextColor="#9A8F7D"
-                    keyboardType="phone-pad"
-                  />
-                  <TouchableOpacity
-                    disabled={secBusy}
-                    onPress={async () => {
-                      setSecBusy(true);
-                      try {
-                        await ApiService.requestMobileLinkOtp(secMobileInput);
-                        setSecMobileStep('OTP');
-                        setToastMessage('Verification OTP sent to mobile number.');
-                      } catch (e: any) {
-                        setToastMessage(e?.message || 'Failed to send mobile OTP.');
-                      } finally {
-                        setSecBusy(false);
-                      }
-                    }}
-                    style={{ backgroundColor: '#173D32', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10 }}
-                  >
-                    <Text style={{ color: '#F7D57F', fontSize: 12, fontWeight: '700' }}>
-                      {accountStatus?.mobileVerified ? 'Change' : 'Verify'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-                {secMobileStep === 'OTP' && (
-                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 4 }}>
-                    <TextInput
-                      style={[styles.input, { flex: 1, marginBottom: 0 }]}
-                      value={secMobileOtp}
-                      onChangeText={setSecMobileOtp}
-                      placeholder="6-digit Mobile OTP"
-                      keyboardType="number-pad"
-                      maxLength={6}
-                    />
-                    <TouchableOpacity
-                      disabled={secBusy}
-                      onPress={async () => {
-                        setSecBusy(true);
-                        try {
-                          await ApiService.verifyMobileLink(secMobileInput, secMobileOtp);
-                          setSecMobileStep('IDLE');
-                          setSecMobileOtp('');
-                          await loadAccountSecurityStatus();
-                          setToastMessage('Mobile number verified and linked.');
-                        } catch (e: any) {
-                          setToastMessage(e?.message || 'Invalid mobile OTP.');
-                        } finally {
-                          setSecBusy(false);
-                        }
-                      }}
-                      style={{ backgroundColor: '#D84315', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10 }}
-                    >
-                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Confirm</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-
-              {/* Email Verification */}
-              <View style={{ gap: 6 }}>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#173D32' }}>
-                  Email Address ({accountStatus?.emailVerified ? 'Verified' : 'Not Verified'})
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  <TextInput
-                    style={[styles.input, { flex: 1, marginBottom: 0 }]}
-                    value={secEmailInput}
-                    onChangeText={setSecEmailInput}
-                    placeholder="you@example.com"
-                    placeholderTextColor="#9A8F7D"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                  />
-                  <TouchableOpacity
-                    disabled={secBusy}
-                    onPress={async () => {
-                      setSecBusy(true);
-                      try {
-                        await ApiService.requestEmailLinkOtp(secEmailInput);
-                        setSecEmailStep('OTP');
-                        setToastMessage('Verification OTP sent to email address.');
-                      } catch (e: any) {
-                        setToastMessage(e?.message || 'Failed to send email OTP.');
-                      } finally {
-                        setSecBusy(false);
-                      }
-                    }}
-                    style={{ backgroundColor: '#173D32', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10 }}
-                  >
-                    <Text style={{ color: '#F7D57F', fontSize: 12, fontWeight: '700' }}>
-                      {accountStatus?.emailVerified ? 'Change' : 'Verify'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-                {secEmailStep === 'OTP' && (
-                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 4 }}>
-                    <TextInput
-                      style={[styles.input, { flex: 1, marginBottom: 0 }]}
-                      value={secEmailOtp}
-                      onChangeText={setSecEmailOtp}
-                      placeholder="6-digit Email OTP"
-                      keyboardType="number-pad"
-                      maxLength={6}
-                    />
-                    <TouchableOpacity
-                      disabled={secBusy}
-                      onPress={async () => {
-                        setSecBusy(true);
-                        try {
-                          await ApiService.verifyEmailLink(secEmailInput, secEmailOtp);
-                          setSecEmailStep('IDLE');
-                          setSecEmailOtp('');
-                          setEmail(secEmailInput.trim().toLowerCase());
-                          await loadAccountSecurityStatus();
-                          setToastMessage('Email address verified and linked.');
-                        } catch (e: any) {
-                          setToastMessage(e?.message || 'Invalid email OTP.');
-                        } finally {
-                          setSecBusy(false);
-                        }
-                      }}
-                      style={{ backgroundColor: '#D84315', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10 }}
-                    >
-                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Confirm</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-
-              {/* Password Credential */}
-              <View style={{ gap: 6 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#173D32' }}>
-                    {accountStatus?.hasPassword ? 'Change Password' : 'Create Password'} (min 15 chars)
-                  </Text>
-                  <TouchableOpacity onPress={() => setSecShowPw((v) => !v)}>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#B07D20' }}>
-                      {secShowPw ? 'Hide' : 'Show'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-                {accountStatus?.hasPassword && (
-                  <TextInput
-                    style={[styles.input, { marginBottom: 4 }]}
-                    value={secCurrentPw}
-                    onChangeText={setSecCurrentPw}
-                    secureTextEntry={!secShowPw}
-                    placeholder="Current password"
-                    placeholderTextColor="#9A8F7D"
-                  />
-                )}
-                <TextInput
-                  style={[styles.input, { marginBottom: 4 }]}
-                  value={secNewPw}
-                  onChangeText={setSecNewPw}
-                  secureTextEntry={!secShowPw}
-                  placeholder="New passphrase (15+ characters)"
-                  placeholderTextColor="#9A8F7D"
-                />
-                <TextInput
-                  style={[styles.input, { marginBottom: 6 }]}
-                  value={secConfirmPw}
-                  onChangeText={setSecConfirmPw}
-                  secureTextEntry={!secShowPw}
-                  placeholder="Confirm new passphrase"
-                  placeholderTextColor="#9A8F7D"
-                />
-                <TouchableOpacity
-                  disabled={secBusy}
-                  onPress={async () => {
-                    setSecBusy(true);
-                    try {
-                      if (accountStatus?.hasPassword) {
-                        await ApiService.changeUserPassword(secCurrentPw, secNewPw, secConfirmPw);
-                      } else {
-                        await ApiService.createUserPassword(secNewPw, secConfirmPw);
-                      }
-                      setSecCurrentPw('');
-                      setSecNewPw('');
-                      setSecConfirmPw('');
-                      await loadAccountSecurityStatus();
-                      setToastMessage('Password saved successfully.');
-                    } catch (e: any) {
-                      setToastMessage(e?.message || 'Failed to update password.');
-                    } finally {
-                      setSecBusy(false);
-                    }
-                  }}
-                  style={{ backgroundColor: '#173D32', paddingVertical: 11, borderRadius: 10, alignItems: 'center' }}
-                >
-                  <Text style={{ color: '#F7D57F', fontSize: 12, fontWeight: '800' }}>
-                    {accountStatus?.hasPassword ? 'Update Password' : 'Create Password'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Linked Providers & Session Security */}
-              <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#EAE0CE' }}>
-                <Text style={[styles.fieldLabel, { marginBottom: 6 }]}>Linked Login Methods &amp; Sessions</Text>
-                <Text style={{ fontSize: 12, color: '#6B5441', marginBottom: 8 }}>
-                  Google: {accountStatus?.googleLinked ? 'Connected' : 'Not connected'} • Apple: {accountStatus?.appleLinked ? 'Connected' : 'Not connected'}
-                </Text>
-                <TouchableOpacity
-                  disabled={secBusy}
-                  onPress={async () => {
-                    setSecBusy(true);
-                    try {
-                      await ApiService.logoutAllSessions();
-                      setToastMessage('Logged out from all devices.');
-                    } catch (e: any) {
-                      setToastMessage(e?.message || 'Failed to log out from all devices.');
-                    } finally {
-                      setSecBusy(false);
-                    }
-                  }}
-                  style={{ borderWidth: 1, borderColor: '#B91C1C', paddingVertical: 10, borderRadius: 10, alignItems: 'center' }}
-                >
-                  <Text style={{ color: '#B91C1C', fontSize: 12, fontWeight: '800' }}>
-                    Logout from All Devices
-                  </Text>
-                </TouchableOpacity>
               </View>
             </View>
           </View>

@@ -20,6 +20,8 @@ import { TranslationService } from './translation.service';
 import { TemplesService } from '../temples/temples.service';
 import { DharmaKarthaService } from '../dharma-kartha/dharma-kartha.service';
 import { TokenService } from '../../common/security/token.service';
+import { KeyedOtpManager } from '../auth/keyed-otp.manager';
+import { EmailOtpService } from '../../common/email/email-otp.service';
 import {
   AdminOnly,
   Public,
@@ -314,36 +316,92 @@ export class AdminController {
     return { success: true, admin: updated };
   }
 
+  @Post('profile/send-password-otp')
+  async sendAdminPasswordOtp(
+    @CurrentAdmin() principal: AuthenticatedAdmin,
+    @Body() body: { id?: number },
+  ) {
+    const adminId = principal?.id || Number(body?.id);
+    if (!adminId) throw new BadRequestException('Admin profile ID is required.');
+    const admin = await this.prisma.adminUser.findUnique({ where: { id: adminId } });
+    if (!admin || !admin.email) throw new NotFoundException('Admin email not found.');
+
+    const challengeKey = `admin_pw:${admin.id}`;
+    const cooldown = KeyedOtpManager.getRemainingCooldown(challengeKey);
+    if (cooldown > 0) {
+      throw new BadRequestException(`Please wait ${cooldown} seconds before requesting a new OTP.`);
+    }
+
+    const crypto = require('crypto');
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    KeyedOtpManager.saveChallenge(challengeKey, otp);
+    await EmailOtpService.sendPasswordRecoveryOtpEmail(admin.email, otp, admin.fullName);
+
+    return {
+      success: true,
+      message: `Verification OTP sent to ${admin.email}.`,
+      email: admin.email,
+    };
+  }
+
+  @Post('profile/verify-password-otp')
+  async verifyAdminPasswordOtp(
+    @CurrentAdmin() principal: AuthenticatedAdmin,
+    @Body() body: { id?: number; otp?: string },
+  ) {
+    const adminId = principal?.id || Number(body?.id);
+    if (!adminId) throw new BadRequestException('Admin profile ID is required.');
+    const otp = String(body?.otp || '').trim();
+    if (otp.length !== 6) {
+      throw new BadRequestException('Please enter the 6-digit email OTP.');
+    }
+
+    const challengeKey = `admin_pw:${adminId}`;
+    const check = KeyedOtpManager.verify(challengeKey, otp);
+    if (!check.valid) {
+      throw new BadRequestException(check.reason || 'Invalid or expired OTP.');
+    }
+
+    const crypto = require('crypto');
+    const verificationToken = crypto.randomBytes(24).toString('hex');
+    KeyedOtpManager.saveChallenge(`admin_pw_verified:${adminId}`, verificationToken);
+
+    return {
+      success: true,
+      verified: true,
+      verificationToken,
+      message: 'Email OTP verified. You may now update your password.',
+    };
+  }
+
   @Put('profile/change-password')
-  async changePassword(@Body() body: { id?: number; currentPassword?: string; newPassword?: string }) {
-    if (!body.id || !body.currentPassword || !body.newPassword) {
-      throw new BadRequestException('ID, current password, and new password are required');
+  async changePassword(
+    @CurrentAdmin() principal: AuthenticatedAdmin,
+    @Body() body: { id?: number; newPassword?: string; verificationToken?: string },
+  ) {
+    const adminId = principal?.id || Number(body?.id);
+    if (!adminId || !body.newPassword || !body.verificationToken) {
+      throw new BadRequestException('Email OTP verification and new password are required');
     }
     if (body.newPassword.length < 8) {
       throw new BadRequestException('New password must be at least 8 characters long');
     }
 
-    const admin = await this.prisma.adminUser.findUnique({ where: { id: body.id } });
+    const admin = await this.prisma.adminUser.findUnique({ where: { id: adminId } });
     if (!admin) throw new NotFoundException('Admin profile not found');
 
-    let isMatch = false;
-    if (admin.passwordHash.startsWith('$2')) {
-      isMatch = await bcrypt.compare(body.currentPassword, admin.passwordHash);
-    } else {
-      const crypto = require('crypto');
-      const sha = crypto.createHash('sha256').update(body.currentPassword).digest('hex');
-      isMatch = (admin.passwordHash === sha);
+    const tokenCheck = KeyedOtpManager.verify(`admin_pw_verified:${admin.id}`, String(body.verificationToken).trim());
+    if (!tokenCheck.valid) {
+      throw new BadRequestException(tokenCheck.reason || 'Email OTP verification expired. Please verify OTP again.');
     }
-
-    if (!isMatch) throw new BadRequestException('Current password does not match');
 
     const newHash = await bcrypt.hash(body.newPassword, 12);
     await this.prisma.adminUser.update({
       where: { id: admin.id },
-      data: { passwordHash: newHash }
+      data: { passwordHash: newHash },
     });
 
-    return { success: true, message: 'Password rotated successfully' };
+    return { success: true, message: 'Password updated successfully' };
   }
 
   // 3. Languages CRUD
@@ -1053,40 +1111,61 @@ export class AdminController {
 
     if (parentId && parentId !== 'all') {
       try {
-        let parentMatch: any = null;
+        let parentMatches: any[] = [];
         const cleanPid = String(parentId).toLowerCase().trim();
         const parsed = parseInt(cleanPid, 10);
 
-        if (cleanPid === 'pooja' || cleanPid === 'pooja-vidhanam' || cleanPid === 'poojalu-vrathaalu' || cleanPid === '113') {
-          parentMatch = await this.prisma.contentCategory.findFirst({
-            where: { OR: [{ id: 113 }, { slug: 'pooja-vidhanam' }, { slug: 'pooja' }], parentId: null }
-          });
-        } else if (cleanPid === 'stotras' || cleanPid === 'divine-stotras' || cleanPid === '114' || cleanPid === '4') {
-          parentMatch = await this.prisma.contentCategory.findFirst({
-            where: { OR: [{ id: 114 }, { slug: 'stotras' }, { slug: 'divine-stotras' }, { id: 4 }], parentId: null }
-          });
-        } else if (cleanPid === 'slokas' || cleanPid === 'daily-slokas' || cleanPid === '115') {
-          parentMatch = await this.prisma.contentCategory.findFirst({
-            where: { OR: [{ id: 115 }, { slug: 'slokas' }, { slug: 'daily-slokas' }], parentId: null }
-          });
-        } else if (cleanPid === 'songs' || cleanPid === 'bhajans' || cleanPid === '116') {
-          parentMatch = await this.prisma.contentCategory.findFirst({
-            where: { OR: [{ id: 116 }, { slug: 'songs' }, { slug: 'bhajans' }], parentId: null }
-          });
-        } else if (!isNaN(parsed) && parsed > 0) {
-          parentMatch = await this.prisma.contentCategory.findUnique({ where: { id: parsed } });
+        // First look up by numeric ID or slug if provided
+        let initialMatch: any = null;
+        if (!isNaN(parsed) && parsed > 0) {
+          initialMatch = await this.prisma.contentCategory.findUnique({ where: { id: parsed } });
         } else {
-          parentMatch = await this.prisma.contentCategory.findFirst({
+          initialMatch = await this.prisma.contentCategory.findFirst({
             where: { OR: [{ slug: parentId }, { slug: cleanPid }] }
           });
         }
 
-        if (parentMatch) {
+        const matchedSlug = String(initialMatch?.slug || cleanPid).toLowerCase();
+
+        if (
+          ['pooja', 'pooja-vidhanam', 'poojalu-vrathaalu', '113'].includes(cleanPid) ||
+          ['pooja', 'pooja-vidhanam', 'poojalu-vrathaalu'].includes(matchedSlug)
+        ) {
+          parentMatches = await this.prisma.contentCategory.findMany({
+            where: { OR: [{ id: 113 }, { slug: 'pooja-vidhanam' }, { slug: 'pooja' }], parentId: null }
+          });
+        } else if (
+          ['stotras', 'divine-stotras', '114', '4'].includes(cleanPid) ||
+          ['stotras', 'divine-stotras'].includes(matchedSlug)
+        ) {
+          parentMatches = await this.prisma.contentCategory.findMany({
+            where: { OR: [{ id: 114 }, { slug: 'stotras' }, { slug: 'divine-stotras' }, { id: 4 }], parentId: null }
+          });
+        } else if (
+          ['slokas', 'daily-slokas', '115'].includes(cleanPid) ||
+          ['slokas', 'daily-slokas'].includes(matchedSlug)
+        ) {
+          parentMatches = await this.prisma.contentCategory.findMany({
+            where: { OR: [{ id: 115 }, { slug: 'slokas' }, { slug: 'daily-slokas' }], parentId: null }
+          });
+        } else if (
+          ['songs', 'bhajans', 'bhajans-songs', '116'].includes(cleanPid) ||
+          ['songs', 'bhajans', 'bhajans-songs'].includes(matchedSlug)
+        ) {
+          parentMatches = await this.prisma.contentCategory.findMany({
+            where: { OR: [{ id: 116 }, { slug: 'songs' }, { slug: 'bhajans' }, { slug: 'bhajans-songs' }], parentId: null }
+          });
+        } else if (initialMatch) {
+          parentMatches = [initialMatch];
+        }
+
+        if (parentMatches.length > 0) {
+          const rootIds = parentMatches.map((p) => p.id);
           const childCats = await this.prisma.contentCategory.findMany({
-            where: { parentId: parentMatch.id, isArchived: false },
+            where: { parentId: { in: rootIds }, isArchived: false },
             select: { id: true }
           });
-          const allFamilyIds = [parentMatch.id, ...childCats.map(c => c.id)];
+          const allFamilyIds = Array.from(new Set([...rootIds, ...childCats.map((c) => c.id)]));
           targetParentCondition = { in: allFamilyIds };
         } else {
           targetParentCondition = -999999;
@@ -2458,6 +2537,7 @@ export class AdminController {
     @Query('limit') limit: string = '20',
     @Query('search') search?: string,
     @Query('status') status?: string,
+    @Query('accountStatus') accountStatus?: string,
     @Query('customerOnly') customerOnly?: string,
     @Query('lang') lang: string = 'en',
   ) {
@@ -2476,8 +2556,17 @@ export class AdminController {
       where.isDeleted = false;
     }
 
+    const acctFilter = String(accountStatus || '').trim().toUpperCase();
+    if (acctFilter === 'ACTIVE') {
+      where.isSuspended = false;
+    } else if (acctFilter === 'INACTIVE') {
+      where.isSuspended = true;
+    }
+
     if (customerOnly === 'true') {
       where.templeMemberships = { none: {} };
+      where.dharmaKarthaStatus = 'NONE';
+      where.userRoles = { none: { role: { code: 'DHARMA_KARTHA' } } };
     }
 
     if (search && search.trim()) {
@@ -2619,6 +2708,7 @@ export class AdminController {
           devotionalUpdatesEnabled: u.devotional_updates_enabled !== undefined ? Boolean(u.devotional_updates_enabled) : true,
           profileOnboardingStatus: u.profile_onboarding_status ?? null,
           isSuspended: Boolean(u.is_suspended),
+          status: Boolean(u.is_suspended) ? 'INACTIVE' : 'ACTIVE',
           isDeleted: Boolean(u.is_deleted),
           deletionRequested: Boolean(u.deletion_requested),
           createdAt: u.created_at,
@@ -2791,6 +2881,7 @@ export class AdminController {
           devotionalUpdatesEnabled: Boolean(u.devotional_updates_enabled),
           profileOnboardingStatus: u.profile_onboarding_status,
           isSuspended: Boolean(u.is_suspended),
+          status: Boolean(u.is_suspended) ? 'INACTIVE' : 'ACTIVE',
           isDeleted: Boolean(u.is_deleted),
           createdAt: u.created_at,
           updatedAt: u.updated_at,
@@ -2826,17 +2917,128 @@ export class AdminController {
     if (body.pincode !== undefined) updateData.pincode = body.pincode ? String(body.pincode).trim() : null;
     if (body.preferredLang !== undefined) updateData.preferredLang = String(body.preferredLang).trim();
     if (body.devotionalUpdatesEnabled !== undefined) updateData.devotionalUpdatesEnabled = Boolean(body.devotionalUpdatesEnabled);
-    if (body.isSuspended !== undefined) updateData.isSuspended = Boolean(body.isSuspended);
+    if (body.status !== undefined) {
+      updateData.isSuspended = String(body.status).toUpperCase() === 'INACTIVE';
+    } else if (body.isSuspended !== undefined) {
+      updateData.isSuspended = Boolean(body.isSuspended);
+    }
 
     const updated = await this.prisma.appUser.update({
       where: { id: userId },
       data: updateData,
     });
 
+    if (updateData.isSuspended === true) {
+      await this.prisma.userSession
+        .updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        })
+        .catch(() => {});
+    }
+
     return {
       success: true,
       message: 'Customer record updated successfully.',
-      data: updated,
+      data: {
+        ...updated,
+        status: updated.isSuspended ? 'INACTIVE' : 'ACTIVE',
+      },
+    };
+  }
+
+  // 11c-3b. Update User (Devotee / Dharma Kartha) Active/Inactive Status
+  @Patch('users/:id/status')
+  async updateUserStatus(
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      userId?: number;
+      id?: number;
+      userType?: 'DEVOTEE' | 'DHARMA_KARTHA' | string;
+      status?: 'ACTIVE' | 'INACTIVE';
+      isSuspended?: boolean;
+    },
+  ) {
+    const userId = Number(body?.userId ?? body?.id ?? id);
+    if (!userId || isNaN(userId)) {
+      throw new BadRequestException('Valid user ID is required.');
+    }
+
+    const requestedSuspended =
+      body?.status !== undefined
+        ? String(body.status).toUpperCase() === 'INACTIVE'
+        : body?.isSuspended !== undefined
+          ? Boolean(body.isSuspended)
+          : undefined;
+
+    const existing = await this.prisma.appUser.findUnique({ where: { id: userId } });
+    if (!existing) {
+      const fallbackUpdated = this.dkService.setFallbackDharmaKarthaStatus(
+        userId,
+        requestedSuspended,
+      );
+      if (fallbackUpdated) {
+        return {
+          success: true,
+          message: `Account status updated to ${fallbackUpdated.isSuspended ? 'Inactive' : 'Active'}.`,
+          data: {
+            ...fallbackUpdated,
+            status: fallbackUpdated.isSuspended ? 'INACTIVE' : 'ACTIVE',
+          },
+        };
+      }
+      throw new NotFoundException('User not found.');
+    }
+
+    const nextSuspended =
+      requestedSuspended !== undefined ? requestedSuspended : !existing.isSuspended;
+
+    const updated = await this.prisma.appUser.update({
+      where: { id: userId },
+      data: { isSuspended: nextSuspended },
+      select: {
+        id: true,
+        fullName: true,
+        phoneNumber: true,
+        email: true,
+        isSuspended: true,
+      },
+    });
+
+    if (nextSuspended) {
+      await this.prisma.userSession
+        .updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        })
+        .catch(() => {});
+    }
+
+    try {
+      await this.prisma.adminAuditLog.create({
+        data: {
+          adminId: admin.id,
+          action: nextSuspended ? 'USER_SET_INACTIVE' : 'USER_SET_ACTIVE',
+          targetType: 'APP_USER',
+          targetId: String(userId),
+          detailsJson: JSON.stringify({
+            updatedBy: admin.email,
+            status: nextSuspended ? 'INACTIVE' : 'ACTIVE',
+            updatedAt: new Date().toISOString(),
+          }),
+        },
+      });
+    } catch {}
+
+    return {
+      success: true,
+      message: `Account status updated to ${nextSuspended ? 'Inactive' : 'Active'}.`,
+      data: {
+        ...updated,
+        status: updated.isSuspended ? 'INACTIVE' : 'ACTIVE',
+      },
     };
   }
 
@@ -2915,59 +3117,106 @@ export class AdminController {
   @Get('dharma-karthas')
   async getDharmaKarthas(
     @Query('search') search?: string,
+    @Query('accountStatus') accountStatus?: string,
     @Query('page') page: string = '1',
-    @Query('limit') limit: string = '50',
+    @Query('limit') limit: string = '20',
   ) {
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const take = Math.min(100, Math.max(1, parseInt(limit, 10) || 50));
+    const take = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
     const skip = (pageNum - 1) * take;
+    const acctFilter = String(accountStatus || '').trim().toUpperCase();
 
     try {
       // Find all Dharma Karthas with their memberships and full temple associations
-      const memberships = await (this.prisma as any).templeMembership.findMany({
-        where: search ? {
-          OR: [
-            { user: { fullName: { contains: search } } },
-            { user: { phoneNumber: { contains: search } } },
-            { temple: { name: { contains: search } } },
-            { temple: { city: { contains: search } } },
-            { temple: { state: { contains: search } } },
-          ],
-        } : undefined,
-        include: {
-          user: {
-            select: {
-              id: true,
-              fullName: true,
-              phoneNumber: true,
-              email: true,
-              city: true,
-              state: true,
-              profileImageUrl: true,
-              createdAt: true,
-              isSuspended: true,
-              addressLine: true,
+      const whereClause: any = {};
+      if (search && search.trim()) {
+        const q = search.trim();
+        whereClause.OR = [
+          { user: { fullName: { contains: q } } },
+          { user: { phoneNumber: { contains: q } } },
+          { user: { email: { contains: q } } },
+          { user: { city: { contains: q } } },
+          { user: { state: { contains: q } } },
+          { temple: { name: { contains: q } } },
+          { temple: { city: { contains: q } } },
+          { temple: { state: { contains: q } } },
+        ];
+      }
+      if (acctFilter === 'ACTIVE') {
+        whereClause.user = { ...(whereClause.user || {}), isSuspended: false };
+      } else if (acctFilter === 'INACTIVE') {
+        whereClause.user = { ...(whereClause.user || {}), isSuspended: true };
+      }
+
+      let memberships: any[] = [];
+      let dbReachable = false;
+      try {
+        memberships = await (this.prisma as any).templeMembership.findMany({
+          where: Object.keys(whereClause).length > 0 ? whereClause : undefined,
+          include: {
+            user: {
+              select: {
+                id: true,
+                fullName: true,
+                phoneNumber: true,
+                email: true,
+                city: true,
+                state: true,
+                profileImageUrl: true,
+                createdAt: true,
+                isSuspended: true,
+                addressLine: true,
+              },
+            },
+            temple: {
+              include: {
+                timings: {
+                  orderBy: { sortOrder: 'asc' },
+                },
+                festivals: {
+                  orderBy: { startDate: 'asc' },
+                },
+                events: {
+                  orderBy: { startDate: 'asc' },
+                },
+                gallery: {
+                  orderBy: { sortOrder: 'asc' },
+                },
+              },
             },
           },
-          temple: {
+          orderBy: { id: 'desc' },
+        });
+        dbReachable = true;
+      } catch (membershipErr) {
+        console.warn('[AdminController.getDharmaKarthas] Full membership include failed, retrying without child relations:', (membershipErr as any)?.message);
+        try {
+          memberships = await (this.prisma as any).templeMembership.findMany({
+            where: Object.keys(whereClause).length > 0 ? whereClause : undefined,
             include: {
-              timings: {
-                orderBy: { sortOrder: 'asc' },
+              user: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  phoneNumber: true,
+                  email: true,
+                  city: true,
+                  state: true,
+                  profileImageUrl: true,
+                  createdAt: true,
+                  isSuspended: true,
+                  addressLine: true,
+                },
               },
-              festivals: {
-                orderBy: { startDate: 'asc' },
-              },
-              events: {
-                orderBy: { startDate: 'asc' },
-              },
-              gallery: {
-                orderBy: { sortOrder: 'asc' },
-              },
+              temple: true,
             },
-          },
-        },
-        orderBy: { id: 'desc' },
-      });
+            orderBy: { id: 'desc' },
+          });
+          dbReachable = true;
+        } catch (fallbackMembershipErr) {
+          console.warn('[AdminController.getDharmaKarthas] Membership query failed:', (fallbackMembershipErr as any)?.message);
+        }
+      }
 
       // Group by Dharma Kartha User
       const userMap = new Map<number, any>();
@@ -2985,6 +3234,7 @@ export class AdminController {
             profileImageUrl: m.user.profileImageUrl || '/images/ayyappa-icon.jpg',
             createdAt: m.user.createdAt,
             isSuspended: m.user.isSuspended,
+            status: m.user.isSuspended ? 'INACTIVE' : 'ACTIVE',
             membershipRole: m.role || 'OWNER',
             membershipStatus: m.status || 'APPROVED',
             temples: [],
@@ -3031,7 +3281,100 @@ export class AdminController {
         }
       }
 
-      const allRecords = Array.from(userMap.values());
+      // Also include registered Dharma Kartha users who haven't created a temple membership yet
+      let dkUsers: any[] = [];
+      try {
+        const dkUserWhere: any = {
+          isDeleted: false,
+          OR: [
+            { userRoles: { some: { role: { code: 'DHARMA_KARTHA' } } } },
+            { dharmaKarthaStatus: { not: 'NONE' } },
+          ],
+        };
+        if (acctFilter === 'ACTIVE') dkUserWhere.isSuspended = false;
+        if (acctFilter === 'INACTIVE') dkUserWhere.isSuspended = true;
+        if (search && search.trim()) {
+          const q = search.trim();
+          dkUserWhere.AND = [
+            {
+              OR: [
+                { fullName: { contains: q } },
+                { phoneNumber: { contains: q } },
+                { email: { contains: q } },
+                { city: { contains: q } },
+                { state: { contains: q } },
+              ],
+            },
+          ];
+        }
+        dkUsers = await this.prisma.appUser.findMany({
+          where: dkUserWhere,
+          orderBy: { id: 'desc' },
+        });
+        dbReachable = true;
+      } catch (dkUserErr) {
+        console.warn('[AdminController.getDharmaKarthas] Prisma dkUsers query failed, using raw SQL DB query:', (dkUserErr as any)?.message);
+        try {
+          const rows: any[] = await this.prisma.$queryRawUnsafe(
+            `SELECT DISTINCT u.id, u.full_name AS fullName, u.phone_number AS phoneNumber, u.email, u.city, u.state, u.profile_image_url AS profileImageUrl, u.created_at AS createdAt, u.is_suspended AS isSuspended, u.dharma_kartha_status AS dharmaKarthaStatus
+             FROM app_users u
+             LEFT JOIN user_roles ur ON ur.user_id = u.id
+             LEFT JOIN roles r ON r.id = ur.role_id
+             WHERE u.is_deleted = 0
+               AND (r.code = 'DHARMA_KARTHA' OR u.dharma_kartha_status <> 'NONE')
+             ORDER BY u.id DESC`,
+          );
+          dkUsers = rows || [];
+          dbReachable = true;
+        } catch {
+          const rows: any[] = await this.prisma.$queryRawUnsafe(
+            `SELECT id, full_name AS fullName, phone_number AS phoneNumber, email, city, state, profile_image_url AS profileImageUrl, created_at AS createdAt, is_suspended AS isSuspended, dharma_kartha_status AS dharmaKarthaStatus
+             FROM app_users
+             WHERE is_deleted = 0 AND dharma_kartha_status <> 'NONE'
+             ORDER BY id DESC`,
+          );
+          dkUsers = rows || [];
+          dbReachable = true;
+        }
+      }
+
+      const searchLower = search && search.trim() ? search.trim().toLowerCase() : '';
+      for (const u of dkUsers) {
+        const uid = Number(u.id);
+        const suspended = Boolean(u.isSuspended);
+        if (acctFilter === 'ACTIVE' && suspended) continue;
+        if (acctFilter === 'INACTIVE' && !suspended) continue;
+        if (searchLower) {
+          const hay = [u.fullName, u.phoneNumber, u.email, u.city, u.state]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(searchLower)) continue;
+        }
+        if (!userMap.has(uid)) {
+          userMap.set(uid, {
+            id: uid,
+            fullName: u.fullName || 'Dharma Kartha',
+            phoneNumber: u.phoneNumber,
+            email: u.email,
+            city: u.city || 'Hyderabad',
+            state: u.state || 'Telangana',
+            profileImageUrl: u.profileImageUrl || '/images/ayyappa-icon.jpg',
+            createdAt: u.createdAt,
+            isSuspended: suspended,
+            status: suspended ? 'INACTIVE' : 'ACTIVE',
+            membershipRole: 'OWNER',
+            membershipStatus: u.dharmaKarthaStatus || 'PENDING',
+            temples: [],
+          });
+        }
+      }
+
+      if (!dbReachable) {
+        throw new Error('Database unreachable for Dharma Karthas');
+      }
+
+      const allRecords = Array.from(userMap.values()).sort((a, b) => Number(b.id) - Number(a.id));
       const paginated = allRecords.slice(skip, skip + take);
 
       return {
@@ -3045,21 +3388,18 @@ export class AdminController {
           totalPages: Math.ceil(allRecords.length / take) || 1,
         },
       };
-    } catch {
-      // Offline / development dynamic fallback with full structured records from DharmaKarthaService
-      const devRecords = await this.dkService.getAdminDharmaKarthasWithDetails(search);
-      const total = devRecords.length;
-      const paginated = devRecords.slice(skip, skip + take);
-
+    } catch (err: any) {
+      console.error('[AdminController.getDharmaKarthas] Failed to query Dharma Karthas:', err?.message);
       return {
-        success: true,
-        data: paginated,
-        total,
+        success: false,
+        data: [],
+        total: 0,
+        message: err?.message || 'Failed to load Dharma Kartha records from database.',
         meta: {
           page: pageNum,
           limit: take,
-          totalRecords: total,
-          totalPages: Math.ceil(total / take) || 1,
+          totalRecords: 0,
+          totalPages: 1,
         },
       };
     }
@@ -4019,7 +4359,7 @@ export class AdminController {
   @Post('category-services')
   async createCategoryService(@Body() body: any) {
     if (!body.title || !body.title.trim()) {
-      return { success: false, statusCode: 400, message: 'Service title is required.' };
+      throw new HttpException({ success: false, statusCode: 400, message: 'Service title is required.' }, HttpStatus.BAD_REQUEST);
     }
 
     const serviceId = (body.serviceId || body.id || body.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')).trim();
@@ -4033,7 +4373,7 @@ export class AdminController {
     }
 
     if (services.some(s => s.id === serviceId || s.serviceId === serviceId)) {
-      return { success: false, statusCode: 409, message: `Service with ID "${serviceId}" already exists.` };
+      throw new HttpException({ success: false, statusCode: 409, message: `Service with ID "${serviceId}" already exists.` }, HttpStatus.CONFLICT);
     }
 
     let finalArtwork = body.artwork?.trim() || '';
@@ -4083,7 +4423,7 @@ export class AdminController {
 
     const index = services.findIndex(s => s.id === id || s.serviceId === id);
     if (index === -1) {
-      return { success: false, statusCode: 404, message: 'Devotional service not found.' };
+      throw new HttpException({ success: false, statusCode: 404, message: 'Devotional service not found.' }, HttpStatus.NOT_FOUND);
     }
 
     if (body.title) services[index].title = body.title.trim();
@@ -4106,9 +4446,10 @@ export class AdminController {
       services[index].status = body.isActive ? 'active' : 'inactive';
     }
 
-    await this.prisma.appSetting.update({
+    await this.prisma.appSetting.upsert({
       where: { key: 'category_services' },
-      data: { value: JSON.stringify(services) }
+      update: { value: JSON.stringify(services) },
+      create: { key: 'category_services', value: JSON.stringify(services), description: 'Devotional Services Directory' }
     });
 
     // Also sync dedicated category_services table in MySQL
@@ -4211,9 +4552,10 @@ export class AdminController {
       return { success: false, statusCode: 404, message: 'Devotional service not found.' };
     }
 
-    await this.prisma.appSetting.update({
+    await this.prisma.appSetting.upsert({
       where: { key: 'category_services' },
-      data: { value: JSON.stringify(services) }
+      update: { value: JSON.stringify(services) },
+      create: { key: 'category_services', value: JSON.stringify(services), description: 'Devotional Services Directory' }
     });
 
     // Also soft-delete / archive in content_categories if it exists
@@ -4643,7 +4985,6 @@ export class AdminController {
         await this.ensureDeityTypeColumn();
         await this.prisma.$executeRawUnsafe(
           'UPDATE `deities` SET `name` = ?, `telugu_name` = ?, `tamil_name` = ?, `kannada_name` = ?, `hindi_name` = ?, `category` = ?, `deity_type` = ?, `description` = ?, `image_url` = ?, `order_index` = ?, `is_active` = ? WHERE `id` = ?',
-          'UPDATE `deities` SET `name` = ?, `telugu_name` = ?, `tamil_name` = ?, `kannada_name` = ?, `hindi_name` = ?, `deity_type` = ?, `description` = ?, `image_url` = ?, `order_index` = ?, `is_active` = ? WHERE `id` = ?',
           nextName,
           body.teluguName !== undefined ? body.teluguName.trim() : (existing.telugu_name || ''),
           body.tamilName !== undefined ? body.tamilName.trim() : (existing.tamil_name || ''),

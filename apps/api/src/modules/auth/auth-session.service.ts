@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { TokenService } from '../../common/security/token.service';
+import { ACCOUNT_BLOCKED_MESSAGE } from '../../common/security/constants';
 
 export type CanonicalRole = 'DEVOTEE' | 'DHARMA_KARTHA';
 
@@ -72,7 +73,10 @@ export class AuthSessionService {
       },
     });
 
-    if (!user || user.isDeleted || user.isSuspended) {
+    if (user?.isSuspended) {
+      throw new UnauthorizedException(ACCOUNT_BLOCKED_MESSAGE);
+    }
+    if (!user || user.isDeleted) {
       throw new UnauthorizedException('User account is inactive or suspended.');
     }
 
@@ -274,10 +278,25 @@ export class AuthSessionService {
     }
 
     const { roles, dharmaKarthaStatus } = await this.resolveUserEntitlements(userId);
+    await (this.prisma as any).ensureAppUserVerificationColumns?.();
+    let rawEmailVerified = false;
+    let rawMobileVerified = false;
+    try {
+      const rows: any[] = await this.prisma.$queryRawUnsafe(
+        'SELECT email_verified, mobile_verified FROM app_users WHERE id = ? LIMIT 1',
+        userId,
+      );
+      if (rows?.[0]) {
+        rawEmailVerified = Number(rows[0].email_verified) === 1;
+        rawMobileVerified = Number(rows[0].mobile_verified) === 1;
+      }
+    } catch {
+      // Ignore if raw columns differ
+    }
     const hasPhone = Boolean(user.phoneNumber && !user.phoneNumber.includes('@'));
-    const mobileVerified = Boolean((user as any).mobileVerified || hasPhone);
+    const mobileVerified = Boolean((user as any).mobileVerified || rawMobileVerified || hasPhone);
     const hasEmail = Boolean(user.email && user.email.includes('@'));
-    const emailVerified = Boolean((user as any).emailVerified);
+    const emailVerified = Boolean((user as any).emailVerified || rawEmailVerified);
     const hasPassword = Boolean(user.passwordHash);
     const profileCompleted =
       Boolean(user.profileCompletedAt) || user.profileOnboardingStatus === 'COMPLETED';

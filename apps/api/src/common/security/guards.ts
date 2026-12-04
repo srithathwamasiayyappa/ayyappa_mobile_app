@@ -14,6 +14,7 @@ import {
   TEMPLE_ACCESS_KEY,
 } from './decorators';
 import { ADMIN_AUDIENCE, TokenService, USER_AUDIENCE } from './token.service';
+import { ACCOUNT_BLOCKED_MESSAGE } from './constants';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -83,13 +84,15 @@ export class JwtAuthGuard implements CanActivate {
       },
     });
 
+    if (session?.user?.isSuspended) {
+      throw new UnauthorizedException(ACCOUNT_BLOCKED_MESSAGE);
+    }
     if (
       !session ||
       session.revokedAt ||
       session.expiresAt <= new Date() ||
       !session.user ||
-      session.user.isDeleted ||
-      session.user.isSuspended
+      session.user.isDeleted
     ) {
       throw new UnauthorizedException('Session expired, revoked, or account inactive.');
     }

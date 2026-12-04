@@ -154,10 +154,10 @@ export default function AuthPage({
 
       const checkData = await checkRes.json();
 
-      // Case 1: Devotee account is suspended
-      if (checkData.isSuspended) {
+      // Case 1: Devotee account is suspended / inactive
+      if (checkData.isSuspended && checkData.message) {
         setIsSubmitting(false);
-        return notify(checkData.message || 'Your devotee account is currently suspended. Please contact temple administration.', 'error');
+        return notify(checkData.message, 'error');
       }
 
       // Case 2: Devotee tries to LOGIN, but mobile is NOT registered in database

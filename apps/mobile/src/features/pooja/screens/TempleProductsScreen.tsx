@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
-  View,
-} from 'react-native';
+  View } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { ApiService } from '../../../services/api';
 import { SupportedLanguage } from '../../../types';
 import { trM5M6 } from '../i18n/poojaOperationsTranslations';
@@ -39,7 +38,7 @@ export const TempleProductsScreen: React.FC<Props> = ({
       });
       setProducts(Array.isArray(list) ? list : []);
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Unable to load temple products');
+      AppAlert.alert('Error', e?.message || 'Unable to load temple products');
     } finally {
       setLoading(false);
     }
@@ -60,13 +59,13 @@ export const TempleProductsScreen: React.FC<Props> = ({
         pickupDate,
         pickupWindow: '08:00 - 12:00',
       });
-      Alert.alert(
+      AppAlert.alert(
         'Reserved for Temple Pickup',
         `Reference: ${res.reservationReference} (${res.status})`,
       );
       loadProducts();
     } catch (e: any) {
-      Alert.alert('Reservation Failed', e?.message || 'Could not reserve product');
+      AppAlert.alert('Reservation Failed', e?.message || 'Could not reserve product');
     }
   };
 

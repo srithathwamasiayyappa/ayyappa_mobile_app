@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   SafeAreaView,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
-} from 'react-native';
+  View } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { ApiService } from '../../../services/api';
+import { ProfileScreenHeader } from '../../profile/components/ProfileHeaderAndHero';
 
 interface Props {
   templeId: number;
@@ -63,7 +64,7 @@ export const DharmaKarthaPoojaManagerScreen: React.FC<Props> = ({
 
   const handleCreateService = async () => {
     if (!name.trim()) {
-      Alert.alert('Required', 'Please enter a pooja service name.');
+      AppAlert.alert('Required', 'Please enter a pooja service name.');
       return;
     }
     try {
@@ -79,7 +80,7 @@ export const DharmaKarthaPoojaManagerScreen: React.FC<Props> = ({
       setName('');
       loadAll();
     } catch (e: any) {
-      Alert.alert('Create Failed', e?.message || 'Unable to create pooja service');
+      AppAlert.alert('Create Failed', e?.message || 'Unable to create pooja service');
     }
   };
 
@@ -99,19 +100,19 @@ export const DharmaKarthaPoojaManagerScreen: React.FC<Props> = ({
         maxParticipantsPerSlot: 20,
       }).catch(() => {});
       const res = await ApiService.dkGeneratePoojaSlots(templeId, serviceId, fromDate, toDate);
-      Alert.alert('Slots Generated', `Generated ${res?.generatedCount ?? 0} slot(s) for next 14 days.`);
+      AppAlert.alert('Slots Generated', `Generated ${res?.generatedCount ?? 0} slot(s) for next 14 days.`);
     } catch (e: any) {
-      Alert.alert('Slot Generation Failed', e?.message || 'Could not generate slots');
+      AppAlert.alert('Slot Generation Failed', e?.message || 'Could not generate slots');
     }
   };
 
   const handleApprove = async (bookingId: number) => {
     try {
       const res = await ApiService.dkApprovePoojaBooking(templeId, bookingId);
-      Alert.alert('Updated', `Booking transitioned to ${res.status}`);
+      AppAlert.alert('Updated', `Booking transitioned to ${res.status}`);
       loadAll();
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Could not approve booking');
+      AppAlert.alert('Error', e?.message || 'Could not approve booking');
     }
   };
 
@@ -120,7 +121,7 @@ export const DharmaKarthaPoojaManagerScreen: React.FC<Props> = ({
       await ApiService.dkRejectPoojaBooking(templeId, bookingId, 'Temple slot unavailable');
       loadAll();
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Could not reject booking');
+      AppAlert.alert('Error', e?.message || 'Could not reject booking');
     }
   };
 
@@ -129,23 +130,21 @@ export const DharmaKarthaPoojaManagerScreen: React.FC<Props> = ({
       await ApiService.dkCompletePoojaBooking(templeId, bookingId);
       loadAll();
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Could not complete booking');
+      AppAlert.alert('Error', e?.message || 'Could not complete booking');
     }
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-          <Text style={styles.backText}>← Back</Text>
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Pooja & Booking Manager</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>
-            {templeName}
+      <StatusBar barStyle="light-content" backgroundColor="#0C251E" translucent={false} />
+      <ProfileScreenHeader title="Pooja & Booking Manager" onBack={onBack} />
+      {templeName ? (
+        <View style={styles.templeContextBar}>
+          <Text style={styles.templeContextText} numberOfLines={1}>
+            🛕 {templeName}
           </Text>
         </View>
-      </View>
+      ) : null}
 
       {analytics && (
         <View style={styles.statsRow}>
@@ -320,6 +319,19 @@ export const DharmaKarthaPoojaManagerScreen: React.FC<Props> = ({
 };
 
 const styles = StyleSheet.create({
+  templeContextBar: {
+    backgroundColor: '#123329',
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(223, 166, 46, 0.25)',
+  },
+  templeContextText: {
+    color: '#F5CF78',
+    fontSize: 12.5,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
   container: { flex: 1, backgroundColor: '#FBF7EE' },
   header: {
     flexDirection: 'row',

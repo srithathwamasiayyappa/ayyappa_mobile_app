@@ -7,8 +7,8 @@ import {
   TextInput,
   TouchableOpacity,
   SafeAreaView,
+  StatusBar,
   Platform,
-  Alert,
   ActivityIndicator,
   Modal,
   Image,
@@ -16,8 +16,10 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
-import { ApiService, API_BASE_URL } from '../../../services/api';
+import { ApiService, API_BASE_URL, authorizedFetch } from '../../../services/api';
 import { RegisterMandirPayload } from '../../../types';
+import { ProfileScreenHeader } from '../../profile/components/ProfileHeaderAndHero';
+import { AppAlertModal } from '../../../components/common/AppAlertModal';
 
 interface Props {
   onBack: () => void;
@@ -111,6 +113,27 @@ export const RegisterMandirScreen: React.FC<Props> = ({ onBack, onSuccess, userI
   const [showClassificationDropdown, setShowClassificationDropdown] = useState(false);
   const [showDeityPicker, setShowDeityPicker] = useState(false);
   const [showStatePicker, setShowStatePicker] = useState(false);
+  const [alertState, setAlertState] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    type: 'success' | 'error' | 'warning' | 'info';
+    onConfirm?: () => void;
+  }>({
+    visible: false,
+    title: '',
+    message: '',
+    type: 'info',
+  });
+
+  const showAlert = (
+    title: string,
+    message: string,
+    type: 'success' | 'error' | 'warning' | 'info' = 'info',
+    onConfirm?: () => void
+  ) => {
+    setAlertState({ visible: true, title, message, type, onConfirm });
+  };
 
   const selectedClassification = CLASSIFICATION_OPTIONS.find((c) => c.id === classification) || CLASSIFICATION_OPTIONS[0];
 
@@ -118,7 +141,7 @@ export const RegisterMandirScreen: React.FC<Props> = ({ onBack, onSuccess, userI
     try {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permissionResult.granted) {
-        Alert.alert('Permission Required', 'Please grant photo library access to upload a temple image.');
+        showAlert('Permission Required', 'Please grant photo library access to upload a temple image.', 'warning');
         return;
       }
 
@@ -138,7 +161,7 @@ export const RegisterMandirScreen: React.FC<Props> = ({ onBack, onSuccess, userI
           if (asset.base64) {
             const mimeType = asset.mimeType || 'image/jpeg';
             const base64Data = `data:${mimeType};base64,${asset.base64}`;
-            const uploadRes = await fetch(`${API_BASE_URL}/dharma-kartha/upload-image`, {
+            const uploadRes = await authorizedFetch(`${API_BASE_URL}/dharma-kartha/upload-image`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -165,18 +188,18 @@ export const RegisterMandirScreen: React.FC<Props> = ({ onBack, onSuccess, userI
         }
       }
     } catch (err: any) {
-      Alert.alert('Image Picker Error', err?.message || 'Could not select image.');
+      showAlert('Image Picker Error', err?.message || 'Could not select image.', 'error');
       setUploadingImage(false);
     }
   };
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      Alert.alert('Required Field', 'Please enter the Temple Name.');
+      showAlert('Required Field', 'Please enter the Temple Name.', 'warning');
       return;
     }
     if (!city.trim()) {
-      Alert.alert('Required Field', 'Please enter City / Town.');
+      showAlert('Required Field', 'Please enter City / Town.', 'warning');
       return;
     }
 
@@ -201,14 +224,15 @@ export const RegisterMandirScreen: React.FC<Props> = ({ onBack, onSuccess, userI
         heroImageUrl: heroImageUrl.trim() || undefined,
       };
 
-      const res = await ApiService.registerMandir(payload, userId);
-      Alert.alert(
+      await ApiService.registerMandir(payload, userId);
+      showAlert(
         'Registration Submitted',
-        res.message || 'Temple registered successfully! Awaiting Super Admin verification.',
-        [{ text: 'OK', onPress: onSuccess }]
+        'Temple registration submitted successfully. It is now being verified by our team.',
+        'success',
+        onSuccess
       );
     } catch (err: any) {
-      Alert.alert('Submission Error', err?.message || 'Could not register temple. Please try again.');
+      showAlert('Submission Error', err?.message || 'Could not register temple. Please try again.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -216,106 +240,78 @@ export const RegisterMandirScreen: React.FC<Props> = ({ onBack, onSuccess, userI
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      {/* Top Bar */}
-      <View style={styles.headerBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-            <Path d="M19 12H5M12 19l-7-7 7-7" stroke="#0C251E" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-          <Text style={styles.backBtnText}>Back to Profile</Text>
-        </TouchableOpacity>
-      </View>
+      <StatusBar barStyle="light-content" backgroundColor="#0C251E" translucent={false} />
+      <ProfileScreenHeader title="Register a Holy Mandir" onBack={onBack} />
 
       <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
-        {/* Sacred Gopuram Badge & Heading */}
-        <View style={styles.titleSection}>
-          <View style={styles.mandirIconBox}>
-            <Svg width={36} height={36} viewBox="0 0 24 24" fill="none">
-              <Path d="M12 2 L14 6 H10 Z" fill="#DFA62E" />
-              <Path d="M8 6 H16 L18 10 H6 Z" fill="#DFA62E" />
-              <Path d="M5 10 H19 L21 14 H3 Z" fill="#C8902B" />
-              <Path d="M4 14 H20 V21 H4 Z" stroke="#DFA62E" strokeWidth={1.5} />
-              <Path d="M9 16 H15 V21 H9 Z" fill="#0C251E" />
-              <Circle cx="12" cy="18.5" r="1.5" fill="#DFA62E" />
-            </Svg>
+        {/* Sacred Gopuram Hero Banner */}
+        <LinearGradient
+          colors={['#0F352A', '#184A3C', '#0C2820']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroBannerCard}
+        >
+          <View style={styles.heroBannerTopRow}>
+            <View style={styles.mandirIconBox}>
+              <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
+                <Path d="M12 2 L14 6 H10 Z" fill="#F5CF78" />
+                <Path d="M8 6 H16 L18 10 H6 Z" fill="#DFA62E" />
+                <Path d="M5 10 H19 L21 14 H3 Z" fill="#C8902B" />
+                <Path d="M4 14 H20 V21 H4 Z" stroke="#F5CF78" strokeWidth={1.5} />
+                <Path d="M9 16 H15 V21 H9 Z" fill="#0C251E" />
+                <Circle cx="12" cy="18.5" r="1.5" fill="#F5CF78" />
+              </Svg>
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={styles.heroPill}>
+                <Text style={styles.heroPillText}>✦ DHARMA KARTHA DIRECTORY ✦</Text>
+              </View>
+              <Text style={styles.heroMainHeading}>Register a Holy Mandir</Text>
+            </View>
           </View>
-          <Text style={styles.mainHeading}>Register a Holy Mandir</Text>
-          <Text style={styles.subHeading}>
-            Submit temple details, sanctum heritage, and contact information for Super Admin verification and inclusion in the Saranam Ayyappa sacred directory.
+          <Text style={styles.heroSubHeading}>
+            Submit temple details, sanctum heritage, and official contact information for Super Admin verification.
           </Text>
-        </View>
+        </LinearGradient>
 
         {/* Section 1: Temple Identity & Classification */}
         <View style={styles.formCard}>
-          <Text style={styles.sectionTitle}>🏛 1. Temple Identity & Classification</Text>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionStepBadge}>
+              <Text style={styles.sectionStepText}>01</Text>
+            </View>
+            <Text style={styles.sectionTitle}>Temple Identity &amp; Classification</Text>
+          </View>
 
-          <Text style={styles.fieldLabel}>Select Temple Classification / Type *</Text>
-          <Text style={styles.fieldHint}>Indicate whether this is an Independent Main Temple, a Sub Temple under another shrine, or part of a Multi-Temple trust complex.</Text>
+          <Text style={styles.fieldLabel}>Temple Classification / Type *</Text>
+          <Text style={styles.fieldHint}>
+            Select whether this is a Main Temple, Sub Temple, Multi-Deity Complex, Community Temple, or Heritage Shrine.
+          </Text>
 
-          {/* Classification Dropdown */}
+          {/* Clean Classification Trigger (Opens Modal Picker) */}
           <View style={styles.classificationDropdownContainer}>
             <TouchableOpacity
-              style={[
-                styles.classificationDropdownTrigger,
-                showClassificationDropdown && styles.classificationDropdownTriggerOpen,
-              ]}
+              style={styles.classificationDropdownTrigger}
               activeOpacity={0.8}
-              onPress={() => setShowClassificationDropdown((prev) => !prev)}
+              onPress={() => setShowClassificationDropdown(true)}
             >
               <View style={styles.dropdownSelectedWrap}>
-                <Text style={styles.dropdownTempleIcon}>🛕</Text>
+                <View style={styles.classificationIconCircle}>
+                  <Text style={styles.dropdownTempleIcon}>🛕</Text>
+                </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.dropdownSelectedTitle}>
+                  <Text style={styles.dropdownSelectedTitle} numberOfLines={1}>
                     {selectedClassification.title}
                   </Text>
-                  <Text style={styles.dropdownSelectedDesc} numberOfLines={1}>
+                  <Text style={styles.dropdownSelectedDesc} numberOfLines={2}>
                     {selectedClassification.desc}
                   </Text>
                 </View>
               </View>
-              <Text style={styles.dropdownChevron}>
-                {showClassificationDropdown ? '▲' : '▼'}
-              </Text>
-            </TouchableOpacity>
-
-            {showClassificationDropdown && (
-              <View style={styles.classificationDropdownMenu}>
-                {CLASSIFICATION_OPTIONS.map((item) => {
-                  const isSelected = classification === item.id;
-                  return (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={[
-                        styles.classificationDropdownItem,
-                        isSelected && styles.classificationDropdownItemActive,
-                      ]}
-                      activeOpacity={0.75}
-                      onPress={() => {
-                        setClassification(item.id);
-                        setShowClassificationDropdown(false);
-                      }}
-                    >
-                      <View style={styles.dropdownItemInfo}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                          <Text style={{ fontSize: 15 }}>🛕</Text>
-                          <Text style={[styles.dropdownItemTitle, isSelected && styles.dropdownItemTitleActive]}>
-                            {item.title}
-                          </Text>
-                        </View>
-                        <Text style={[styles.dropdownItemDesc, isSelected && styles.dropdownItemDescActive]}>
-                          {item.desc}
-                        </Text>
-                      </View>
-                      {isSelected && (
-                        <View style={styles.dropdownItemCheck}>
-                          <Text style={styles.dropdownCheckmark}>✓</Text>
-                        </View>
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
+              <View style={styles.changePill}>
+                <Text style={styles.changePillText}>Change</Text>
               </View>
-            )}
+            </TouchableOpacity>
           </View>
 
           {/* Temple Name */}
@@ -397,7 +393,12 @@ export const RegisterMandirScreen: React.FC<Props> = ({ onBack, onSuccess, userI
 
         {/* Section 2: Sacred Heritage & Details */}
         <View style={styles.formCard}>
-          <Text style={styles.sectionTitle}>📜 2. Sacred Heritage & Details</Text>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionStepBadge}>
+              <Text style={styles.sectionStepText}>02</Text>
+            </View>
+            <Text style={styles.sectionTitle}>Sacred Heritage &amp; Details</Text>
+          </View>
 
           <Text style={styles.fieldLabel}>One-line Devotional Summary</Text>
           <TextInput
@@ -444,7 +445,12 @@ export const RegisterMandirScreen: React.FC<Props> = ({ onBack, onSuccess, userI
 
         {/* Section 3: Official Administrative Contact */}
         <View style={styles.formCard}>
-          <Text style={styles.sectionTitle}>📞 3. Official Administrative Contact</Text>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionStepBadge}>
+              <Text style={styles.sectionStepText}>03</Text>
+            </View>
+            <Text style={styles.sectionTitle}>Official Administrative Contact</Text>
+          </View>
 
           <Text style={styles.fieldLabel}>Office Phone / Helpline</Text>
           <TextInput
@@ -480,7 +486,12 @@ export const RegisterMandirScreen: React.FC<Props> = ({ onBack, onSuccess, userI
 
         {/* Section 4: Temple Image (URL & File Upload) */}
         <View style={styles.formCard}>
-          <Text style={styles.sectionTitle}>📸 4. Temple Image (URL &amp; File Upload)</Text>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionStepBadge}>
+              <Text style={styles.sectionStepText}>04</Text>
+            </View>
+            <Text style={styles.sectionTitle}>Temple Image (URL &amp; Upload)</Text>
+          </View>
           <Text style={styles.fieldHint}>
             Provide an authentic image of the temple sanctum or gopuram. Devotees will see this image in the temple directory.
           </Text>
@@ -584,6 +595,51 @@ export const RegisterMandirScreen: React.FC<Props> = ({ onBack, onSuccess, userI
         </View>
       </ScrollView>
 
+      {/* Classification Picker Modal */}
+      <Modal visible={showClassificationDropdown} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.pickerModalContent}>
+            <Text style={styles.modalTitle}>Select Temple Classification</Text>
+            <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+              {CLASSIFICATION_OPTIONS.map((item) => {
+                const isSelected = classification === item.id;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.classificationModalItem,
+                      isSelected && styles.classificationModalItemActive,
+                    ]}
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      setClassification(item.id);
+                      setShowClassificationDropdown(false);
+                    }}
+                  >
+                    <View style={{ flex: 1, marginRight: 10 }}>
+                      <Text style={[styles.dropdownItemTitle, isSelected && styles.dropdownItemTitleActive]}>
+                        {item.title}
+                      </Text>
+                      <Text style={[styles.dropdownItemDesc, isSelected && styles.dropdownItemDescActive]}>
+                        {item.desc}
+                      </Text>
+                    </View>
+                    {isSelected && (
+                      <View style={styles.dropdownItemCheck}>
+                        <Text style={styles.dropdownCheckmark}>✓</Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setShowClassificationDropdown(false)}>
+              <Text style={styles.modalCloseText}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       {/* Deity Picker Modal */}
       <Modal visible={showDeityPicker} transparent animationType="fade">
         <View style={styles.modalOverlay}>
@@ -637,6 +693,21 @@ export const RegisterMandirScreen: React.FC<Props> = ({ onBack, onSuccess, userI
           </View>
         </View>
       </Modal>
+
+      <AppAlertModal
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        type={alertState.type}
+        onClose={() => setAlertState((prev) => ({ ...prev, visible: false }))}
+        actions={[
+          {
+            label: 'OK',
+            variant: 'primary',
+            onPress: alertState.onConfirm,
+          },
+        ]}
+      />
     </SafeAreaView>
   );
 };
@@ -702,22 +773,86 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   formCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    backgroundColor: '#FFFDF9',
+    borderRadius: 18,
     padding: 16,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#EAE4D5',
+    borderWidth: 1.2,
+    borderColor: '#E6D2A6',
     ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4 },
+      ios: { shadowColor: '#173D32', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.06, shadowRadius: 6 },
       android: { elevation: 2 },
     }),
   },
+  heroBannerCard: {
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1.2,
+    borderColor: 'rgba(223, 166, 46, 0.45)',
+  },
+  heroBannerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 10,
+  },
+  heroPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(223, 166, 46, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 207, 120, 0.45)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginBottom: 5,
+  },
+  heroPillText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#F5CF78',
+    letterSpacing: 0.8,
+  },
+  heroMainHeading: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#FFFDF8',
+  },
+  heroSubHeading: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#D5E4DD',
+    lineHeight: 18,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 12,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F2E7CE',
+  },
+  sectionStepBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#FFF3D6',
+    borderWidth: 1,
+    borderColor: '#E6C77A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionStepText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#9C6B10',
+  },
   sectionTitle: {
-    fontSize: 20,
+    fontSize: 16,
     fontWeight: '800',
     color: '#0C251E',
-    marginBottom: 14,
+    flex: 1,
   },
   fieldLabel: {
     fontSize: 13,
@@ -728,28 +863,61 @@ const styles = StyleSheet.create({
   },
   fieldHint: {
     fontSize: 12,
-    color: '#71857C',
-    marginBottom: 12,
+    fontWeight: '600',
+    color: '#6B7E76',
+    marginBottom: 10,
     lineHeight: 17,
   },
   classificationDropdownContainer: {
-    marginBottom: 14,
+    marginBottom: 8,
   },
   classificationDropdownTrigger: {
-    backgroundColor: '#FFFDF9',
+    backgroundColor: '#FFF9EC',
     borderWidth: 1.5,
-    borderColor: '#DFD8C9',
-    borderRadius: 12,
-    paddingHorizontal: 14,
+    borderColor: '#DFA62E',
+    borderRadius: 14,
+    paddingHorizontal: 12,
     paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  classificationDropdownTriggerOpen: {
+  classificationIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#FFF1D1',
+    borderWidth: 1,
+    borderColor: '#E8C87A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  changePill: {
+    backgroundColor: '#0C251E',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  changePillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#F5CF78',
+  },
+  classificationModalItem: {
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#EFE6D2',
+    backgroundColor: '#FFFDF8',
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  classificationModalItemActive: {
+    backgroundColor: '#FFF7E4',
     borderColor: '#DFA62E',
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
   },
   dropdownSelectedWrap: {
     flexDirection: 'row',
@@ -759,68 +927,38 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   dropdownTempleIcon: {
-    fontSize: 20,
+    fontSize: 18,
   },
   dropdownSelectedTitle: {
-    fontSize: 18,
+    fontSize: 14.5,
     fontWeight: '800',
-    color: '#1A332B',
+    color: '#0C251E',
   },
   dropdownSelectedDesc: {
-    fontSize: 15.5,
-    fontWeight: '700',
-    color: '#65776F',
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#5B6E66',
     marginTop: 2,
-    lineHeight: 22,
-  },
-  dropdownChevron: {
-    fontSize: 12,
-    color: '#B27F15',
-    fontWeight: '700',
-  },
-  classificationDropdownMenu: {
-    backgroundColor: '#FFFDF9',
-    borderWidth: 1.5,
-    borderTopWidth: 0,
-    borderColor: '#DFA62E',
-    borderBottomLeftRadius: 12,
-    borderBottomRightRadius: 12,
-    overflow: 'hidden',
-  },
-  classificationDropdownItem: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0EBE1',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  classificationDropdownItemActive: {
-    backgroundColor: '#FFF9ED',
-  },
-  dropdownItemInfo: {
-    flex: 1,
-    marginRight: 8,
+    lineHeight: 16,
   },
   dropdownItemTitle: {
-    fontSize: 17.5,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#1A332B',
+    color: '#0C251E',
   },
   dropdownItemTitleActive: {
     fontWeight: '800',
-    color: '#B27F15',
+    color: '#9C6B10',
   },
   dropdownItemDesc: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 11.5,
+    fontWeight: '600',
     color: '#65776F',
-    lineHeight: 21,
-    marginLeft: 22,
+    lineHeight: 16,
+    marginTop: 2,
   },
   dropdownItemDescActive: {
-    color: '#8A6210',
+    color: '#7B570D',
   },
   dropdownItemCheck: {
     width: 22,

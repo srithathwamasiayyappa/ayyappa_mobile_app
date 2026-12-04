@@ -30,6 +30,11 @@ export interface ChooseDeityScreenProps {
   onBack: () => void;
 }
 
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const GRID_HORIZONTAL_PADDING = 14;
+const GRID_GAP = 12;
+const GRID_CARD_WIDTH = (SCREEN_WIDTH - GRID_HORIZONTAL_PADDING * 2 - GRID_GAP) / 2;
+
 // Right Chevron Arrow (Matches Services Screen)
 const ChevronRightIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
@@ -311,7 +316,7 @@ export const ChooseDeityScreen: React.FC<ChooseDeityScreenProps> = ({
           </View>
         )}
 
-        {/* Deities Cards List (Exact Services Screen Layout) */}
+        {/* Deities 2-Column Grid View */}
         {deities.length > 0 && (
           <View style={styles.listContainer}>
             {deities.map((item) => {
@@ -332,7 +337,13 @@ export const ChooseDeityScreen: React.FC<ChooseDeityScreenProps> = ({
                   accessibilityRole="button"
                   accessibilityLabel={localizedName}
                 >
-                  {/* Left: Rounded Square Medallion with Deity Image Avatar */}
+                  {isSelected && (
+                    <View style={styles.selectedBadge}>
+                      <Text style={styles.selectedBadgeText}>Active</Text>
+                    </View>
+                  )}
+
+                  {/* Top: Circular Deity Medallion */}
                   <LinearGradient
                     colors={['#173D32', '#173D32', '#0C251E']}
                     start={{ x: 0, y: 0 }}
@@ -346,26 +357,14 @@ export const ChooseDeityScreen: React.FC<ChooseDeityScreenProps> = ({
                     />
                   </LinearGradient>
 
-                  {/* Center: Deity Title & Description */}
+                  {/* Bottom: Centered Deity Title & Subtitle */}
                   <View style={styles.textContainer}>
-                    <View style={styles.titleRow}>
-                      <Text style={styles.cardTitle} numberOfLines={1}>
-                        {localizedName}
-                      </Text>
-                      {isSelected && (
-                        <View style={styles.selectedBadge}>
-                          <Text style={styles.selectedBadgeText}>Active</Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text style={styles.cardSubtitle} numberOfLines={1}>
+                    <Text style={styles.cardTitle} numberOfLines={2}>
+                      {localizedName}
+                    </Text>
+                    <Text style={styles.cardSubtitle} numberOfLines={2}>
                       {subtitle}
                     </Text>
-                  </View>
-
-                  {/* Right: Sacred Chevron Arrow */}
-                  <View style={styles.chevronContainer}>
-                    <ChevronRightIcon />
                   </View>
                 </TouchableOpacity>
               );
@@ -486,25 +485,31 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
 
-  // Content List
+  // Content Grid
   scrollContent: {
-    paddingHorizontal: 12,
-    paddingTop: 6,
+    paddingHorizontal: GRID_HORIZONTAL_PADDING,
+    paddingTop: 8,
     paddingBottom: Platform.OS === 'ios' ? 52 : 64,
   },
   listContainer: {
     width: '100%',
-    gap: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
   },
   deityCard: {
-    flexDirection: 'row',
+    width: GRID_CARD_WIDTH,
+    flexDirection: 'column',
     alignItems: 'center',
+    justifyContent: 'flex-start',
     backgroundColor: '#FFFDF8',
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1.2,
     borderColor: '#E6C898',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    marginBottom: GRID_GAP,
+    position: 'relative',
     shadowColor: '#071914',
     shadowOffset: { width: 0, height: 1.5 },
     shadowOpacity: 0.06,
@@ -513,33 +518,35 @@ const styles = StyleSheet.create({
   },
   deityCardSelected: {
     borderColor: '#D4932A',
-    borderWidth: 1.6,
+    borderWidth: 1.8,
     backgroundColor: '#FFFBF2',
   },
   iconSquare: {
-    width: 46,
-    height: 46,
-    borderRadius: 12,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 213, 79, 0.45)',
+    marginBottom: 10,
+    borderWidth: 2,
+    borderColor: '#DFA62E',
     overflow: 'hidden',
   },
   deityImage: {
-    width: 44,
-    height: 44,
-    borderRadius: 11,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
   },
   textContainer: {
-    flex: 1,
+    width: '100%',
+    alignItems: 'center',
     justifyContent: 'center',
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
+    gap: 6,
   },
   cardTitle: {
     fontFamily: Platform.select({
@@ -547,22 +554,27 @@ const styles = StyleSheet.create({
       android: 'Poppins_700Bold',
       default: 'Poppins_700Bold',
     }),
-    fontSize: 15.5,
-    lineHeight: 21,
+    fontSize: 14.5,
+    lineHeight: 20,
     fontWeight: '700',
     color: '#0C251E',
+    textAlign: 'center',
     letterSpacing: 0.2,
   },
   selectedBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
     backgroundColor: '#173D32',
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+    zIndex: 2,
   },
   selectedBadgeText: {
     color: '#FFD54F',
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
   },
   cardSubtitle: {
     fontFamily: Platform.select({
@@ -570,11 +582,12 @@ const styles = StyleSheet.create({
       android: 'Poppins_600SemiBold',
       default: 'System',
     }),
-    fontSize: 12.5,
-    lineHeight: 17,
+    fontSize: 11.5,
+    lineHeight: 16,
     fontWeight: '600',
     color: '#6E6152',
-    marginTop: 2,
+    textAlign: 'center',
+    marginTop: 3,
   },
   chevronContainer: {
     marginLeft: 8,

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 
@@ -32,7 +33,7 @@ export const DocumentPickerCard: React.FC<Props> = ({ label, value, onChange }) 
   const handleCamera = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Permission Denied', 'Camera permission is needed to capture a document.');
+      AppAlert.alert('Permission Denied', 'Camera permission is needed to capture a document.');
       return;
     }
     const res = await ImagePicker.launchCameraAsync({
@@ -93,7 +94,7 @@ export const DocumentPickerCard: React.FC<Props> = ({ label, value, onChange }) 
         });
       }
     } catch (e: any) {
-      Alert.alert('File Selection Failed', e?.message || 'Unable to select PDF document');
+      AppAlert.alert('File Selection Failed', e?.message || 'Unable to select PDF document');
     }
   };
 

@@ -250,15 +250,25 @@ async function persistAuthSessionResponse(res: any): Promise<any> {
     await TokenStore.saveTokens({
       accessToken: res.accessToken,
       refreshToken: res.refreshToken,
-      activeRole: res.activeRole || res.user?.role,
+      activeRole: res.activeRole || res.user?.activeRole || res.user?.role,
       roles: res.roles || res.user?.roles,
       dharmaKarthaStatus: res.dharmaKarthaStatus || res.user?.dharmaKarthaStatus,
     });
+  }
+  if (res?.user) {
+    const resolvedActiveRole = res.activeRole || res.user.activeRole || res.user.role;
+    res.user = {
+      ...res.user,
+      ...(resolvedActiveRole ? { role: resolvedActiveRole, activeRole: resolvedActiveRole } : {}),
+      ...(res.roles ? { roles: res.roles } : {}),
+      ...(res.dharmaKarthaStatus ? { dharmaKarthaStatus: res.dharmaKarthaStatus } : {}),
+    };
   }
   return res;
 }
 
 const CMS_DOC_CACHE: Record<string, { title: string; content: string; updatedAt?: string }> = {};
+const SUBCATEGORY_TYPE_DETAIL_CACHE: Record<string, any> = {};
 
 export const ApiService = {
   // 0. Check API Health (Status, Database Connectivity, Timestamp)
@@ -564,6 +574,52 @@ export const ApiService = {
     return [];
   },
 
+  cacheSubcategoryTypeDetails(parentData: any, items: Array<{ id: string; slug?: string; title?: string; description?: string; imageUrl?: string }>) {
+    if (!parentData || !Array.isArray(items) || items.length === 0) return;
+    const procedures: any[] = Array.isArray(parentData.procedure) ? parentData.procedure : [];
+    const mantrasList: any[] = Array.isArray(parentData.mantras) ? parentData.mantras : [];
+
+    items.forEach((item, idx) => {
+      const itemTitle = (item.title || '').trim();
+      const matchedProc =
+        procedures.find((p) => (p?.title || '').trim() === itemTitle) || procedures[idx];
+      const matchedMantra =
+        mantrasList.find((m) => (m?.title || '').trim() === itemTitle) || mantrasList[idx];
+
+      const fullScript =
+        matchedProc?.mantra ||
+        matchedMantra?.script ||
+        matchedProc?.desc ||
+        matchedMantra?.meaning ||
+        item.description ||
+        '';
+      const meaning = matchedMantra?.meaning || matchedProc?.desc || item.description || '';
+
+      const detailObj = {
+        id: String(item.id),
+        slug: item.slug || String(item.id),
+        title: itemTitle || parentData.title || '',
+        titleTelugu: itemTitle || parentData.titleTelugu || '',
+        subtitle: parentData.title || '',
+        overview: meaning || item.description || '',
+        description: fullScript || meaning || item.description || '',
+        fullScriptureText: fullScript,
+        lyrics: fullScript,
+        sacredText: fullScript,
+        meaning,
+        deityId: parentData.deityId || 'ayyappa',
+        deityName: parentData.deityName || '',
+        parentTitle: parentData.title || '',
+        imageUrl: resolveMediaUrl(item.imageUrl || parentData.heroImage),
+        procedure: matchedProc ? [{ ...matchedProc, step: 1 }] : [],
+        mantras: matchedMantra ? [matchedMantra] : [],
+      };
+
+      if (item.id) SUBCATEGORY_TYPE_DETAIL_CACHE[String(item.id)] = detailObj;
+      if (item.slug) SUBCATEGORY_TYPE_DETAIL_CACHE[String(item.slug)] = detailObj;
+    });
+  },
+
   // 4. Fetch Specific Record / Subpage Detail from DB via API (Strictly NO fake or fallback data)
   async getCategoryDetail(id: string, lang: SupportedLanguage = 'en'): Promise<any> {
     const fetchFrom = async (baseUrl: string) => {
@@ -640,7 +696,7 @@ export const ApiService = {
       if (detail) return detail;
     } catch { }
 
-    return null;
+    return SUBCATEGORY_TYPE_DETAIL_CACHE[String(id)] || null;
   },
 
   // 4b. Fetch Temples in India dynamically from DB via API (No fallback data)
@@ -940,6 +996,42 @@ export const ApiService = {
     return json;
   },
 
+  async requestPasswordUpdateOtp(channel: 'EMAIL' | 'MOBILE', identifier?: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/password/request-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel, identifier }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to send OTP');
+    return json;
+  },
+
+  async verifyPasswordUpdateOtp(channel: 'EMAIL' | 'MOBILE', otp: string, identifier?: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/password/verify-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel, otp, identifier }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to verify OTP');
+    return json;
+  },
+
+  async saveVerifiedPassword(password: string, confirmPassword: string) {
+    const activeBase = getApiBaseUrl();
+    const res = await authorizedFetch(`${activeBase}/users/me/password/save`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password, confirmPassword }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.message || 'Failed to save password');
+    return json;
+  },
+
   async requestMobileLinkOtp(phoneNumber: string) {
     const activeBase = getApiBaseUrl();
     const res = await authorizedFetch(`${activeBase}/users/me/mobile/request-otp`, {
@@ -952,12 +1044,16 @@ export const ApiService = {
     return json;
   },
 
-  async verifyMobileLink(phoneNumber: string, otp: string) {
+  async verifyMobileLink(phoneNumber: string, otp: string, firebaseIdToken?: string) {
     const activeBase = getApiBaseUrl();
     const res = await authorizedFetch(`${activeBase}/users/me/mobile/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phoneNumber, otp }),
+      body: JSON.stringify(
+        firebaseIdToken
+          ? { phoneNumber, otp, firebaseIdToken }
+          : { phoneNumber, otp },
+      ),
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json?.message || 'Failed to verify mobile number');
@@ -1123,7 +1219,7 @@ export const ApiService = {
   },
 
   // 12. Auth: Google Login with Cryptographically Verified idToken
-  async loginWithGoogle(data: { idToken: string; email?: string; fullName?: string; googleId?: string; photoUrl?: string }) {
+  async loginWithGoogle(data: { idToken: string; email?: string; fullName?: string; googleId?: string; photoUrl?: string; role?: 'CUSTOMER' | 'DHARMA_KARTHA' }) {
     const res = await safeFetchJson(
       `${API_BASE_URL}/auth/google`,
       {
@@ -1134,6 +1230,7 @@ export const ApiService = {
           email: data.email,
           fullName: data.fullName,
           googleId: data.googleId,
+          ...(data.role ? { role: data.role } : {}),
         }),
       },
       'Google sign-in failed'
@@ -1148,6 +1245,7 @@ export const ApiService = {
     fullName?: string;
     email?: string;
     user?: any;
+    role?: 'CUSTOMER' | 'DHARMA_KARTHA';
   }) {
     const res = await safeFetchJson(
       `${API_BASE_URL}/auth/apple`,
@@ -1491,7 +1589,7 @@ export const ApiService = {
     prefs: { preferredLang?: string; devotionalUpdatesEnabled?: boolean }
   ): Promise<boolean> {
     try {
-      const res = await fetch(`${API_BASE_URL}/users/me/preferences?userId=${userId}`, {
+      const res = await authorizedFetch(`${API_BASE_URL}/users/me/preferences?userId=${userId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -1514,7 +1612,7 @@ export const ApiService = {
       const headers: Record<string, string> = {};
 
       const url = `${API_BASE_URL}/notifications/${id}/read?role=${encodeURIComponent(role)}`;
-      const res = await fetch(url, { method: 'PATCH', headers });
+      const res = await authorizedFetch(url, { method: 'PATCH', headers });
       return res.ok;
     } catch {
       return false;
@@ -1531,7 +1629,7 @@ export const ApiService = {
       const headers: Record<string, string> = {};
 
       const url = `${API_BASE_URL}/notifications/mark-all-read?role=${encodeURIComponent(role)}`;
-      const res = await fetch(url, { method: 'PATCH', headers });
+      const res = await authorizedFetch(url, { method: 'PATCH', headers });
       return res.ok;
     } catch {
       return false;
@@ -1541,7 +1639,7 @@ export const ApiService = {
   // 15. Devotee Profile: Get Profile
   async getDevoteeProfile(userId: number, lang: SupportedLanguage = 'te'): Promise<DevoteeProfile | null> {
     try {
-      const res = await fetch(`${API_BASE_URL}/users/me/profile?userId=${userId}&lang=${lang}`);
+      const res = await authorizedFetch(`${API_BASE_URL}/users/me/profile?userId=${userId}&lang=${lang}`);
       if (res.ok) {
         const json = await res.json();
         if (json.data) {
@@ -1559,7 +1657,7 @@ export const ApiService = {
   // 16. Devotee Profile: Update Profile
   async updateDevoteeProfile(userId: number, data: Partial<DevoteeProfile>): Promise<DevoteeProfile | null> {
     try {
-      const res = await fetch(`${API_BASE_URL}/users/me/profile?userId=${userId}`, {
+      const res = await authorizedFetch(`${API_BASE_URL}/users/me/profile?userId=${userId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -1590,7 +1688,7 @@ export const ApiService = {
     extra?: { email?: string; phoneNumber?: string; fullName?: string }
   ): Promise<string | null> {
     try {
-      const res = await fetch(`${API_BASE_URL}/users/me/profile/photo?userId=${userId}`, {
+      const res = await authorizedFetch(`${API_BASE_URL}/users/me/profile/photo?userId=${userId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1648,7 +1746,7 @@ export const ApiService = {
     const activeBase = getApiBaseUrl();
     const uid = userId ? Number(userId) : 1;
     try {
-      const res = await fetch(`${activeBase}/users/me/bookmarks?userId=${uid}`, {
+      const res = await authorizedFetch(`${activeBase}/users/me/bookmarks?userId=${uid}`, {
         
       });
       if (res.ok) {
@@ -1671,7 +1769,7 @@ export const ApiService = {
     const activeBase = getApiBaseUrl();
     const uid = userId ? Number(userId) : 1;
     try {
-      const res = await fetch(`${activeBase}/users/me/bookmarks/toggle?userId=${uid}`, {
+      const res = await authorizedFetch(`${activeBase}/users/me/bookmarks/toggle?userId=${uid}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1697,7 +1795,7 @@ export const ApiService = {
     const activeBase = getApiBaseUrl();
     const uid = userId ? Number(userId) : 1;
     try {
-      const res = await fetch(`${activeBase}/users/me/bookmarks/check?userId=${uid}&itemId=${encodeURIComponent(itemId)}`, {
+      const res = await authorizedFetch(`${activeBase}/users/me/bookmarks/check?userId=${uid}&itemId=${encodeURIComponent(itemId)}`, {
         
       });
       if (res.ok) {
@@ -1718,7 +1816,7 @@ export const ApiService = {
     const activeBase = getApiBaseUrl();
     const uid = userId ? Number(userId) : 1;
     try {
-      const res = await fetch(`${activeBase}/users/me/bookmarks?userId=${uid}`, {
+      const res = await authorizedFetch(`${activeBase}/users/me/bookmarks?userId=${uid}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1737,7 +1835,7 @@ export const ApiService = {
     const activeBase = getApiBaseUrl();
     const uid = userId ? Number(userId) : 1;
     try {
-      const res = await fetch(`${activeBase}/users/me/bookmarks/delete?userId=${uid}&id=${encodeURIComponent(bookmarkId)}`, {
+      const res = await authorizedFetch(`${activeBase}/users/me/bookmarks/delete?userId=${uid}&id=${encodeURIComponent(bookmarkId)}`, {
         
       });
       return await res.json();
@@ -1750,7 +1848,7 @@ export const ApiService = {
   // 17f. Devotee Preferences: Get Preferences from DB
   async getUserPreferences(userId: number) {
     try {
-      const res = await fetch(`${API_BASE_URL}/users/me/preferences?userId=${userId}`, {
+      const res = await authorizedFetch(`${API_BASE_URL}/users/me/preferences?userId=${userId}`, {
         
       });
       if (res.ok) {
@@ -1766,7 +1864,7 @@ export const ApiService = {
   // 17g. Devotee Preferences: Update Preferences in DB
   async updateUserPreferences(userId: number, prefs: { preferredLang?: string; devotionalUpdatesEnabled?: boolean }) {
     try {
-      const res = await fetch(`${API_BASE_URL}/users/me/preferences?userId=${userId}`, {
+      const res = await authorizedFetch(`${API_BASE_URL}/users/me/preferences?userId=${userId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -2058,7 +2156,7 @@ export const ApiService = {
   async getDharmaKarthaProfile(userId: number = 1): Promise<any> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/profile?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/profile?userId=${userId}`, {
         
       });
       if (res.ok) {
@@ -2074,7 +2172,7 @@ export const ApiService = {
   async getDharmaKarthaDashboard(userId: number): Promise<any> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/dashboard?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/dashboard?userId=${userId}`, {
         
       });
       if (res.ok) {
@@ -2090,7 +2188,7 @@ export const ApiService = {
   async getDharmaKarthaTemples(userId: number = 1): Promise<any[]> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/temples?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/temples?userId=${userId}`, {
         
       });
       if (res.ok) {
@@ -2106,7 +2204,7 @@ export const ApiService = {
   async getDharmaKarthaFestivals(userId: number): Promise<any[]> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/festivals?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/festivals?userId=${userId}`, {
         
       });
       if (res.ok) {
@@ -2122,7 +2220,7 @@ export const ApiService = {
   async createDharmaKarthaFestival(userId: number, data: any): Promise<any> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/festivals?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/festivals?userId=${userId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -2139,7 +2237,7 @@ export const ApiService = {
   async getDharmaKarthaEvents(userId: number): Promise<any[]> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/events?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/events?userId=${userId}`, {
         
       });
       if (res.ok) {
@@ -2155,7 +2253,7 @@ export const ApiService = {
   async getDharmaKarthaMedia(userId: number): Promise<any[]> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/media?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/media?userId=${userId}`, {
         
       });
       if (res.ok) {
@@ -2171,7 +2269,7 @@ export const ApiService = {
   async createDharmaKarthaTemple(userId: number, data: any): Promise<any> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/temples?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/temples?userId=${userId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -2189,7 +2287,7 @@ export const ApiService = {
   async createDharmaKarthaEvent(userId: number, data: any): Promise<any> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/events`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/events`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -2208,7 +2306,7 @@ export const ApiService = {
   async updateDharmaKarthaTemple(userId: number, templeId: number, data: any): Promise<any> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/temples/${templeId}?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/temples/${templeId}?userId=${userId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -2227,7 +2325,7 @@ export const ApiService = {
   async requestTempleDeletion(userId: number, templeId: number, reason: string): Promise<any> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/temples/${templeId}/deletion-request?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/temples/${templeId}/deletion-request?userId=${userId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -2246,7 +2344,7 @@ export const ApiService = {
   async deleteDharmaKarthaTemple(userId: number, templeId: number): Promise<any> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/temples/${templeId}?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/temples/${templeId}?userId=${userId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -2262,7 +2360,7 @@ export const ApiService = {
   async deleteDharmaKarthaFestival(userId: number, festivalId: number): Promise<any> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/festivals/${festivalId}?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/festivals/${festivalId}?userId=${userId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -2278,7 +2376,7 @@ export const ApiService = {
   async deleteDharmaKarthaEvent(userId: number, eventId: number): Promise<any> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/events/${eventId}?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/events/${eventId}?userId=${userId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -2294,7 +2392,7 @@ export const ApiService = {
   async deleteDharmaKarthaMedia(userId: number, mediaId: number): Promise<any> {
     const activeBase = getApiBaseUrl();
     try {
-      const res = await fetch(`${activeBase}/dharma-kartha/media/${mediaId}?userId=${userId}`, {
+      const res = await authorizedFetch(`${activeBase}/dharma-kartha/media/${mediaId}?userId=${userId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -2315,7 +2413,7 @@ export const ApiService = {
   // 21.1 Fetch Dharma Kartha Dashboard Stats (Managed Temples, Pending Updates, Active Festivals)
   async getDharmaKarthaStats(userId: number = 1): Promise<DharmaKarthaDashboardStats> {
     const url = `${API_BASE_URL}/dharma-kartha/dashboard?userId=${userId}`;
-    const res = await fetch(url, {
+    const res = await authorizedFetch(url, {
       headers: {
         Accept: 'application/json',
       },
@@ -2330,7 +2428,7 @@ export const ApiService = {
   // 21.4 Register a Holy Mandir for Super Admin Verification
   async registerMandir(payload: RegisterMandirPayload, userId: number = 1): Promise<{ success: boolean; message: string; temple?: any }> {
     const url = `${API_BASE_URL}/dharma-kartha/temples?userId=${userId}`;
-    const res = await fetch(url, {
+    const res = await authorizedFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -2365,7 +2463,7 @@ export const ApiService = {
   // 21.5 Update Managed Temple Details (About, Speciality, Contact, etc.)
   async updateTemple(templeId: number, updateData: any, userId: number = 1): Promise<{ success: boolean; message: string; temple?: any }> {
     const url = `${API_BASE_URL}/dharma-kartha/temples/${templeId}?userId=${userId}`;
-    const res = await fetch(url, {
+    const res = await authorizedFetch(url, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -2383,7 +2481,7 @@ export const ApiService = {
   // 21.6 Add / Update Temple Darshan & Aarti Timings
   async addTempleTiming(templeId: number, body: any, userId: number = 1): Promise<{ success: boolean; message: string }> {
     const url = `${API_BASE_URL}/dharma-kartha/temples/${templeId}/timings?userId=${userId}`;
-    const res = await fetch(url, {
+    const res = await authorizedFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -2401,7 +2499,7 @@ export const ApiService = {
   // 21.7 Add / Update Temple Festivals
   async addTempleFestival(templeId: number, body: any, userId: number = 1): Promise<{ success: boolean; message: string }> {
     const url = `${API_BASE_URL}/dharma-kartha/festivals?userId=${userId}`;
-    const res = await fetch(url, {
+    const res = await authorizedFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -2419,7 +2517,7 @@ export const ApiService = {
   // 21.8 Upload Sanctum Media / Gallery Photos
   async uploadTempleMedia(body: any, userId: number = 1): Promise<{ success: boolean; message: string }> {
     const url = `${API_BASE_URL}/dharma-kartha/media?userId=${userId}`;
-    const res = await fetch(url, {
+    const res = await authorizedFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

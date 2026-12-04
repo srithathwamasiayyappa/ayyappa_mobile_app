@@ -125,6 +125,28 @@ class FirebasePhoneAuthServiceClass {
           uid: user.uid,
         };
       } catch (err: any) {
+        // Android Google Play Services can auto-verify the SMS in the background before the user taps Verify.
+        if (err?.code === 'auth/session-expired' || err?.code === 'auth/code-expired') {
+          try {
+            const authModule = getNativeAuthModule();
+            const currentUser = authModule && typeof authModule === 'function' ? authModule().currentUser : null;
+            const lastSignInMs = currentUser?.metadata?.lastSignInTime
+              ? new Date(currentUser.metadata.lastSignInTime).getTime()
+              : 0;
+            const targetLast10 = this.activePhoneNumber.replace(/[^0-9]/g, '').slice(-10);
+            const userLast10 = (currentUser?.phoneNumber || '').replace(/[^0-9]/g, '').slice(-10);
+            if (currentUser && targetLast10 && userLast10 === targetLast10 && Date.now() - lastSignInMs < 5 * 60 * 1000) {
+              const idToken = await currentUser.getIdToken(true);
+              const verifiedPhone = currentUser.phoneNumber || this.activePhoneNumber;
+              this.clearChallenge();
+              return {
+                idToken,
+                phoneNumber: verifiedPhone,
+                uid: currentUser.uid,
+              };
+            }
+          } catch {}
+        }
         const msg = this.humanizeFirebaseError(err);
         throw new Error(msg);
       }

@@ -11,9 +11,8 @@ import {
   Image,
   Linking,
   ActivityIndicator,
-  BackHandler,
-  Alert,
-} from 'react-native';
+  BackHandler } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { SupportedLanguage, TempleItem } from '../../../types';
@@ -458,7 +457,7 @@ export const TempleProfileScreen: React.FC<Props> = ({
   const handleCallTemple = () => {
     const rawPhone = activeTemple.contact?.phone;
     if (!rawPhone) {
-      Alert.alert(
+      AppAlert.alert(
         activeTemple.name,
         UI_TRANSLATIONS.phoneUnavailable[langKey] ||
         'Official temple phone number is currently not listed.'
@@ -472,11 +471,11 @@ export const TempleProfileScreen: React.FC<Props> = ({
         if (supported) {
           Linking.openURL(phoneUrl);
         } else {
-          Alert.alert('Call', `Phone dialer is not supported on this device: ${rawPhone}`);
+          AppAlert.alert('Call', `Phone dialer is not supported on this device: ${rawPhone}`);
         }
       })
       .catch(() => {
-        Alert.alert('Call', `Unable to initiate call to: ${rawPhone}`);
+        AppAlert.alert('Call', `Unable to initiate call to: ${rawPhone}`);
       });
   };
 
@@ -509,7 +508,7 @@ export const TempleProfileScreen: React.FC<Props> = ({
           showsVerticalScrollIndicator={false}
         >
           {/* =========================================================================
-              HERO IMAGE BANNER: High-Resolution Temple Photo + Overlay + Back Arrow
+              HERO IMAGE BANNER: High-Resolution Temple Photo / Sacred Gopuram + Header
              ========================================================================= */}
           <View style={styles.heroBannerContainer}>
             {(activeTemple.heroImageUrl || activeTemple.thumbnailUrl) ? (
@@ -518,12 +517,29 @@ export const TempleProfileScreen: React.FC<Props> = ({
                 style={styles.heroImageCrop}
                 resizeMode="cover"
               />
-            ) : null}
+            ) : (
+              <LinearGradient
+                colors={['#0B241D', '#164236', '#0D2B23']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.heroImageCrop}
+              >
+                <View style={styles.heroPlaceholderEmblem} pointerEvents="none">
+                  <Svg width={92} height={92} viewBox="0 0 24 24" fill="none" opacity={0.14}>
+                    <Path d="M12 2 L14.5 6 H9.5 Z" fill="#F5CF78" />
+                    <Path d="M8 6 H16 L18 10 H6 Z" fill="#DFA62E" />
+                    <Path d="M5 10 H19 L21 14 H3 Z" fill="#C8902B" />
+                    <Path d="M4 14 H20 V21 H4 Z" stroke="#F5CF78" strokeWidth={1.4} />
+                    <Path d="M9 16 H15 V21 H9 Z" fill="#F5CF78" fillOpacity={0.35} />
+                  </Svg>
+                </View>
+              </LinearGradient>
+            )}
 
-            {/* Dark gradient for title legibility */}
+            {/* Emerald-charcoal gradient for crisp text legibility */}
             <LinearGradient
-              colors={['rgba(30,5,8,0.5)', 'rgba(0,0,0,0)', 'rgba(25,5,8,0.92)']}
-              locations={[0, 0.35, 1]}
+              colors={['rgba(11,34,27,0.55)', 'rgba(11,34,27,0.12)', 'rgba(10,28,22,0.94)']}
+              locations={[0, 0.4, 1]}
               style={styles.heroGradientOverlay}
             />
 
@@ -532,25 +548,12 @@ export const TempleProfileScreen: React.FC<Props> = ({
               <TouchableOpacity
                 style={styles.heroBackButton}
                 onPress={onBack}
-                activeOpacity={0.7}
-                hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+                activeOpacity={0.75}
+                hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
               >
                 <BackArrowIcon />
               </TouchableOpacity>
 
-              <View style={styles.heroCornerOrnamentRight} pointerEvents="none">
-                <HeaderCornerFiligree flipped />
-              </View>
-            </SafeAreaView>
-
-            {/* Temple Name & Location over lower part of hero */}
-            <View style={styles.heroBottomTextGroup}>
-              <Text style={styles.heroTempleName} numberOfLines={2}>
-                {localizedName}
-              </Text>
-              <Text style={styles.heroTempleLocation}>
-                {activeTemple.city}, {activeTemple.state}
-              </Text>
               <TouchableOpacity
                 onPress={async () => {
                   const numId = Number((activeTemple as any).dbId || activeTemple.id);
@@ -564,22 +567,36 @@ export const TempleProfileScreen: React.FC<Props> = ({
                       setIsFavorite(true);
                     }
                   } catch (e: any) {
-                    Alert.alert('Sign In Required', e?.message || 'Please sign in to save favorite temples.');
+                    AppAlert.alert('Sign In Required', e?.message || 'Please sign in to save favorite temples.');
                   }
                 }}
-                style={{
-                  alignSelf: 'flex-start',
-                  marginTop: 8,
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 16,
-                  backgroundColor: isFavorite ? '#DFA62E' : 'rgba(255,253,248,0.2)',
-                }}
+                activeOpacity={0.8}
+                style={[styles.heroSavePill, isFavorite && styles.heroSavePillActive]}
               >
-                <Text style={{ fontSize: 12, fontWeight: '700', color: isFavorite ? '#0C251E' : '#FFFDF8' }}>
-                  {isFavorite ? '♥ Saved to Favorites' : '♡ Save Temple'}
+                <Text style={[styles.heroSavePillText, isFavorite && styles.heroSavePillTextActive]}>
+                  {isFavorite ? '♥ Saved' : '♡ Save Temple'}
                 </Text>
               </TouchableOpacity>
+            </SafeAreaView>
+
+            {/* Temple Name, Deity & Location over lower part of hero */}
+            <View style={styles.heroBottomTextGroup}>
+              {((activeTemple as any).primaryDeity || (activeTemple as any).deity) ? (
+                <View style={styles.heroDeityPill}>
+                  <Text style={styles.heroDeityPillText}>
+                    {(activeTemple as any).primaryDeity || (activeTemple as any).deity}
+                  </Text>
+                </View>
+              ) : null}
+              <Text style={styles.heroTempleName} numberOfLines={2}>
+                {localizedName}
+              </Text>
+              <View style={styles.heroLocationRow}>
+                <Text style={styles.heroLocationPin}>📍</Text>
+                <Text style={styles.heroTempleLocation} numberOfLines={1}>
+                  {[activeTemple.city, activeTemple.state].filter(Boolean).join(', ')}
+                </Text>
+              </View>
             </View>
           </View>
 
@@ -632,34 +649,52 @@ export const TempleProfileScreen: React.FC<Props> = ({
           <View style={styles.contentCard}>
             {/* Section 1: About the Temple */}
             {(activeTab === 'about' || !activeTab) && (
-              <View style={styles.sectionBlock}>
+              <View style={[styles.sectionBlock, activeTab === 'about' && styles.sectionBlockLast]}>
                 <Text style={styles.sectionHeading}>
                   {UI_TRANSLATIONS.aboutHeading[langKey] || 'About the Temple'}
                 </Text>
-                <Text style={styles.sectionParagraph}>{activeTemple.about}</Text>
+                {activeTemple.about ? (
+                  <Text style={styles.sectionParagraph}>{activeTemple.about}</Text>
+                ) : (
+                  <View style={styles.emptyNoticeBox}>
+                    <Text style={styles.emptyNoticeIcon}>🛕</Text>
+                    <Text style={styles.emptyNoticeTitle}>Temple Overview</Text>
+                    <Text style={styles.emptyNoticeText}>
+                      Detailed temple history and overview will be updated soon by the Dharma Kartha administration.
+                    </Text>
+                  </View>
+                )}
               </View>
             )}
 
             {/* Section 2: Speciality */}
-            {(activeTab === 'speciality' || !activeTab) &&
-              activeTemple.speciality &&
-              activeTemple.speciality.length > 0 && (
-                <View style={styles.sectionBlock}>
-                  <Text style={styles.sectionHeading}>
-                    {UI_TRANSLATIONS.specialityHeading[langKey] || 'Speciality'}
-                  </Text>
-                  {activeTemple.speciality.map((item, idx) => (
+            {(activeTab === 'speciality' || !activeTab) && (
+              <View style={[styles.sectionBlock, activeTab === 'speciality' && styles.sectionBlockLast]}>
+                <Text style={styles.sectionHeading}>
+                  {UI_TRANSLATIONS.specialityHeading[langKey] || 'Speciality'}
+                </Text>
+                {activeTemple.speciality && activeTemple.speciality.length > 0 ? (
+                  activeTemple.speciality.map((item, idx) => (
                     <View key={idx} style={styles.bulletItem}>
-                      <Text style={styles.bulletDot}>•</Text>
+                      <Text style={styles.bulletDot}>✦</Text>
                       <Text style={styles.bulletText}>{item}</Text>
                     </View>
-                  ))}
-                </View>
-              )}
+                  ))
+                ) : (
+                  <View style={styles.emptyNoticeBox}>
+                    <Text style={styles.emptyNoticeIcon}>✨</Text>
+                    <Text style={styles.emptyNoticeTitle}>Temple Specialities</Text>
+                    <Text style={styles.emptyNoticeText}>
+                      Sacred traditions and specialities will be published here soon.
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
 
             {/* Section 3: Timings */}
             {(activeTab === 'timings' || !activeTab) && (
-              <View style={styles.sectionBlock}>
+              <View style={[styles.sectionBlock, activeTab === 'timings' && styles.sectionBlockLast]}>
                 <Text style={styles.sectionHeading}>
                   {UI_TRANSLATIONS.timingsHeading[langKey] || 'Timings'}
                 </Text>
@@ -707,7 +742,7 @@ export const TempleProfileScreen: React.FC<Props> = ({
 
             {/* Section 4: Dynamic Festivals */}
             {(activeTab === 'festivals' || !activeTab) && (
-              <View style={styles.sectionBlock}>
+              <View style={[styles.sectionBlock, activeTab === 'festivals' && styles.sectionBlockLast]}>
                 <Text style={styles.sectionHeading}>
                   {UI_TRANSLATIONS.festivalsHeading?.[langKey] || 'Sacred Festivals & Celebrations'}
                 </Text>
@@ -721,8 +756,19 @@ export const TempleProfileScreen: React.FC<Props> = ({
                   </View>
                 ) : festivals && festivals.length > 0 ? (
                   festivals.map((fest, idx) => (
-                    <View key={fest.id || idx} style={styles.festivalCard}>
-                      <View style={styles.festivalCardHeader}>
+                    <View
+                      key={fest.id || idx}
+                      style={[
+                        styles.festivalCard,
+                        idx === festivals.length - 1 && { marginBottom: 0 },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.festivalCardHeader,
+                          !(fest.description || fest.desc) && { marginBottom: 0 },
+                        ]}
+                      >
                         <View style={styles.festivalIconBadge}>
                           <Text style={{ fontSize: 16 }}>🏮</Text>
                         </View>
@@ -754,7 +800,7 @@ export const TempleProfileScreen: React.FC<Props> = ({
 
             {/* Section 5: Dynamic Sanctum Media / Gallery */}
             {(activeTab === 'media' || !activeTab) && (
-              <View style={styles.sectionBlock}>
+              <View style={[styles.sectionBlock, activeTab === 'media' && styles.sectionBlockLast]}>
                 <Text style={styles.sectionHeading}>
                   {UI_TRANSLATIONS.mediaHeading?.[langKey] || 'Sanctum Photos & Media'}
                 </Text>
@@ -927,122 +973,119 @@ export const TempleProfileScreen: React.FC<Props> = ({
           </View>
 
           {/* =========================================================================
-              ACTION BUTTONS: [View Map]   [Call Temple]   [Watch Live Darshan]
+              TEMPLE ACTIONS & SEVA SERVICES CARD
              ========================================================================= */}
-          <View style={styles.actionButtonsRow}>
-            {/* View Map Button */}
-            <TouchableOpacity
-              style={[styles.actionButton, styles.mapButton]}
-              activeOpacity={0.82}
-              onPress={handleOpenMap}
-            >
-              <LinearGradient
-                colors={['#173D32', '#173D32']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.actionGradient}
-              >
-                <MapPinIcon />
-                <Text style={styles.actionButtonText}>
-                  {UI_TRANSLATIONS.viewMap[langKey] || 'View Map'}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
+          <View style={styles.actionsSectionCard}>
+            <Text style={styles.actionsSectionTitle}>Temple Services &amp; Quick Actions</Text>
 
-            {/* Call Temple Button */}
-            <TouchableOpacity
-              style={[styles.actionButton, styles.callButton]}
-              activeOpacity={0.82}
-              onPress={handleCallTemple}
-            >
-              <LinearGradient
-                colors={['#173D32', '#173D32']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.actionGradient}
+            <View style={styles.actionButtonsRow}>
+              {/* View Map Button */}
+              <TouchableOpacity
+                style={[styles.actionButton, styles.mapButton]}
+                activeOpacity={0.82}
+                onPress={handleOpenMap}
               >
-                <PhoneIcon />
-                <Text style={styles.actionButtonText}>
-                  {UI_TRANSLATIONS.callTemple[langKey] || 'Call Temple'}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
+                <LinearGradient
+                  colors={['#173D32', '#102C24']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.actionGradient}
+                >
+                  <MapPinIcon />
+                  <Text style={styles.actionButtonText}>
+                    {UI_TRANSLATIONS.viewMap[langKey] || 'View Map'}
+                  </Text>
+                </LinearGradient>
+              </TouchableOpacity>
+
+              {/* Call Temple Button */}
+              <TouchableOpacity
+                style={[styles.actionButton, styles.callButton]}
+                activeOpacity={0.82}
+                onPress={handleCallTemple}
+              >
+                <LinearGradient
+                  colors={['#173D32', '#102C24']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.actionGradient}
+                >
+                  <PhoneIcon />
+                  <Text style={styles.actionButtonText}>
+                    {UI_TRANSLATIONS.callTemple[langKey] || 'Call Temple'}
+                  </Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+
+            {/* View & Book Poojas Button (Primary CTA) */}
+            {onOpenPoojaBooking && (
+              <TouchableOpacity
+                style={styles.primarySevaButton}
+                activeOpacity={0.85}
+                onPress={() => {
+                  const numericId = Number(activeTemple.dbId || activeTemple.id || templeId);
+                  if (!Number.isNaN(numericId) && numericId > 0) {
+                    onOpenPoojaBooking(numericId, activeTemple.name);
+                  } else {
+                    AppAlert.alert('Pooja Booking', 'Online pooja booking is available for verified backend temples.');
+                  }
+                }}
+              >
+                <LinearGradient
+                  colors={['#144235', '#0D2921']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.primarySevaGradient}
+                >
+                  <Text style={styles.primarySevaButtonText}>
+                    🪔 {currentLanguage === 'te' ? 'పూజలు & బుకింగ్ చూడండి' : 'View & Book Poojas'}
+                  </Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            )}
+
+            {/* Products & Prasadam Button (Secondary CTA) */}
+            {onOpenTempleProducts && (
+              <TouchableOpacity
+                style={styles.secondarySevaButton}
+                activeOpacity={0.85}
+                onPress={() => {
+                  const numericId = Number(activeTemple.dbId || activeTemple.id || templeId);
+                  if (!Number.isNaN(numericId) && numericId > 0) {
+                    onOpenTempleProducts(numericId, activeTemple.name);
+                  } else {
+                    AppAlert.alert('Products & Prasadam', 'Available for verified backend temples.');
+                  }
+                }}
+              >
+                <Text style={styles.secondarySevaButtonText}>🛍️ Products &amp; Prasadam</Text>
+              </TouchableOpacity>
+            )}
+
+            {/* Optional: Watch Live Darshan Button */}
+            {activeTemple.hasLiveDarshan && activeTemple.liveStreamId && onOpenLiveDarshan && (
+              <TouchableOpacity
+                style={styles.liveDarshanButton}
+                activeOpacity={0.85}
+                onPress={() =>
+                  onOpenLiveDarshan(activeTemple.liveStreamId!, activeTemple.name)
+                }
+              >
+                <LinearGradient
+                  colors={['#B71C1C', '#7F1D1D']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.liveGradient}
+                >
+                  <LiveBroadcastIcon />
+                  <Text style={styles.liveButtonText}>
+                    {UI_TRANSLATIONS.watchLive[langKey] || 'Watch Live Darshan'}
+                  </Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            )}
           </View>
-
-          {/* View & Book Poojas Button (M4) */}
-          {onOpenPoojaBooking && (
-            <TouchableOpacity
-              style={[styles.liveDarshanButton, { marginBottom: 10 }]}
-              activeOpacity={0.82}
-              onPress={() => {
-                const numericId = Number(activeTemple.dbId || activeTemple.id || templeId);
-                if (!Number.isNaN(numericId) && numericId > 0) {
-                  onOpenPoojaBooking(numericId, activeTemple.name);
-                } else {
-                  Alert.alert('Pooja Booking', 'Online pooja booking is available for verified backend temples.');
-                }
-              }}
-            >
-              <LinearGradient
-                colors={['#8A5600', '#112620']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.liveGradient}
-              >
-                <Text style={styles.liveButtonText}>
-                  🪔 {currentLanguage === 'te' ? 'పూజలు & బుకింగ్ చూడండి' : 'View & Book Poojas'}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          )}
-
-          {/* Products & Prasadam Button (M6) */}
-          {onOpenTempleProducts && (
-            <TouchableOpacity
-              style={[styles.liveDarshanButton, { marginBottom: 10 }]}
-              activeOpacity={0.82}
-              onPress={() => {
-                const numericId = Number(activeTemple.dbId || activeTemple.id || templeId);
-                if (!Number.isNaN(numericId) && numericId > 0) {
-                  onOpenTempleProducts(numericId, activeTemple.name);
-                } else {
-                  Alert.alert('Products & Prasadam', 'Available for verified backend temples.');
-                }
-              }}
-            >
-              <LinearGradient
-                colors={['#1E3C33', '#112620']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.liveGradient}
-              >
-                <Text style={styles.liveButtonText}>🛍️ Products &amp; Prasadam</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          )}
-
-          {/* Optional: Watch Live Darshan Button */}
-          {activeTemple.hasLiveDarshan && activeTemple.liveStreamId && onOpenLiveDarshan && (
-            <TouchableOpacity
-              style={styles.liveDarshanButton}
-              activeOpacity={0.82}
-              onPress={() =>
-                onOpenLiveDarshan(activeTemple.liveStreamId!, activeTemple.name)
-              }
-            >
-              <LinearGradient
-                colors={['#C62828', '#173D32']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.liveGradient}
-              >
-                <LiveBroadcastIcon />
-                <Text style={styles.liveButtonText}>
-                  {UI_TRANSLATIONS.watchLive[langKey] || 'Watch Live Darshan'}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          )}
         </ScrollView>
       )}
     </View>
@@ -1069,7 +1112,7 @@ const styles = StyleSheet.create({
   // Hero Banner Section
   heroBannerContainer: {
     width: '100%',
-    height: 238,
+    height: 220,
     position: 'relative',
     overflow: 'hidden',
     backgroundColor: '#0C251E',
@@ -1080,6 +1123,13 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     top: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroPlaceholderEmblem: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
   },
   heroGradientOverlay: {
     position: 'absolute',
@@ -1092,57 +1142,90 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingTop: Platform.OS === 'ios' ? 10 : (StatusBar.currentHeight || 20) + 4,
+    paddingHorizontal: 16,
+    paddingTop: Platform.OS === 'ios' ? 12 : (StatusBar.currentHeight || 20) + 6,
     zIndex: 10,
   },
   heroBackButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(12, 37, 30, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 207, 120, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 6,
     zIndex: 999,
-    elevation: 8,
+    elevation: 6,
   },
-  heroCornerOrnamentRight: {
-    position: 'absolute',
-    right: 4,
-    top: Platform.OS === 'ios' ? 10 : (StatusBar.currentHeight || 20),
+  heroSavePill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: 'rgba(12, 37, 30, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 207, 120, 0.4)',
   },
-  heroCornerOrnamentLeft: {
-    position: 'absolute',
-    left: 4,
-    top: Platform.OS === 'ios' ? 10 : (StatusBar.currentHeight || 20),
+  heroSavePillActive: {
+    backgroundColor: '#DFA62E',
+    borderColor: '#F5CF78',
+  },
+  heroSavePillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFDF8',
+  },
+  heroSavePillTextActive: {
+    color: '#0C251E',
   },
   heroBottomTextGroup: {
     position: 'absolute',
     left: 18,
     right: 18,
-    bottom: 14,
+    bottom: 16,
     zIndex: 5,
+  },
+  heroDeityPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(223, 166, 46, 0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 207, 120, 0.45)',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+    marginBottom: 6,
+  },
+  heroDeityPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#F5CF78',
+    letterSpacing: 0.4,
   },
   heroTempleName: {
     fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
     fontSize: 22,
-    fontWeight: '700',
-    color: '#FFF8E7',
-    letterSpacing: 0.3,
-    textShadowColor: 'rgba(0,0,0,0.7)',
+    fontWeight: '800',
+    color: '#FFFDF8',
+    letterSpacing: 0.2,
+    textShadowColor: 'rgba(0,0,0,0.55)',
     textShadowOffset: { width: 0, height: 1.5 },
     textShadowRadius: 4,
   },
+  heroLocationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  heroLocationPin: {
+    fontSize: 12,
+    marginRight: 5,
+  },
   heroTempleLocation: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#F7E7CE',
-    marginTop: 2,
-    textShadowColor: 'rgba(0,0,0,0.6)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+    flex: 1,
+    fontFamily: Platform.select({ ios: 'Poppins-SemiBold', android: 'Poppins_600SemiBold', web: 'Poppins, sans-serif', default: 'Poppins_600SemiBold' }),
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#EADEC4',
   },
 
   // Information Tabs
@@ -1320,29 +1403,46 @@ const styles = StyleSheet.create({
     color: '#345147',
   },
 
-  // Action Buttons
+  // Action Buttons & Seva Services Card
+  actionsSectionCard: {
+    backgroundColor: '#FFFDF8',
+    borderRadius: 18,
+    borderWidth: 1.2,
+    borderColor: '#E6D6B8',
+    marginHorizontal: 16,
+    marginBottom: 14,
+    padding: 16,
+    elevation: 2,
+    shadowColor: '#0C251E',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+  },
+  actionsSectionTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#112620',
+    marginBottom: 12,
+    letterSpacing: 0.2,
+  },
   actionButtonsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    gap: 10,
     marginBottom: 10,
   },
   actionButton: {
     flex: 1,
-    borderRadius: 24,
+    borderRadius: 14,
     overflow: 'hidden',
-    elevation: 3,
+    elevation: 2,
     shadowColor: '#0C251E',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.16,
     shadowRadius: 3,
   },
-  mapButton: {
-    marginRight: 8,
-  },
-  callButton: {
-    marginLeft: 8,
-  },
+  mapButton: {},
+  callButton: {},
   actionGradient: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1350,47 +1450,89 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: '#D4AF37',
-    borderRadius: 24,
+    borderColor: '#C8902B',
+    borderRadius: 14,
   },
   actionButtonText: {
     fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#FFFDF8',
+    marginLeft: 7,
+  },
+  primarySevaButton: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    marginBottom: 10,
+    elevation: 3,
+    shadowColor: '#0C251E',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+  },
+  primarySevaGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 13.5,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1.2,
+    borderColor: '#DFA62E',
+  },
+  primarySevaButtonText: {
+    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
     fontSize: 14.5,
     fontWeight: '700',
-    color: '#FFF8E7',
-    marginLeft: 8,
+    color: '#F5CF78',
     letterSpacing: 0.3,
+  },
+  secondarySevaButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12.5,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    backgroundColor: '#FAF4E6',
+    borderWidth: 1.2,
+    borderColor: '#C8902B',
+    marginBottom: 10,
+  },
+  secondarySevaButtonText: {
+    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#112620',
+    letterSpacing: 0.2,
   },
 
   // Live Darshan Button
   liveDarshanButton: {
-    marginHorizontal: 16,
-    marginTop: 4,
-    marginBottom: 8,
-    borderRadius: 24,
+    borderRadius: 14,
     overflow: 'hidden',
-    elevation: 3,
-    shadowColor: '#173D32',
+    elevation: 2,
+    shadowColor: '#7F1D1D',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.2,
     shadowRadius: 4,
   },
   liveGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 13,
-    borderRadius: 24,
-    borderWidth: 1.2,
-    borderColor: '#FFD700',
+    paddingVertical: 12.5,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
   },
   liveButtonText: {
     fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#FFFFFF',
     marginLeft: 8,
-    letterSpacing: 0.4,
+    letterSpacing: 0.3,
   },
 
   // Dynamic Festivals
@@ -1399,7 +1541,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E8CD9C',
-    padding: 12,
+    borderLeftWidth: 3.5,
+    borderLeftColor: '#C8902B',
+    padding: 13,
     marginBottom: 10,
   },
   festivalCardHeader: {
@@ -1408,33 +1552,35 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   festivalIconBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#FAF1DE',
+    borderWidth: 1,
+    borderColor: '#E8CD9C',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 12,
   },
   festivalTitle: {
-    fontFamily: Platform.select({ ios: 'Poppins-ExtraBold', android: 'Poppins_800ExtraBold', web: 'Poppins, sans-serif', default: 'Poppins_800ExtraBold' }),
-    fontSize: 18,
+    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
+    fontSize: 15.5,
     color: '#0C251E',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   festivalPeriod: {
     fontFamily: Platform.select({ ios: 'Poppins-SemiBold', android: 'Poppins_600SemiBold', web: 'Poppins, sans-serif', default: 'Poppins_600SemiBold' }),
     fontSize: 12,
-    color: '#C68A1B',
+    color: '#A16207',
     marginTop: 2,
     fontWeight: '600',
   },
   festivalDescription: {
-    fontFamily: Platform.select({ ios: 'Poppins-Bold', android: 'Poppins_700Bold', web: 'Poppins, sans-serif', default: 'Poppins_700Bold' }),
-    fontSize: 17,
-    fontWeight: '700',
+    fontFamily: Platform.select({ ios: 'Poppins-Medium', android: 'Poppins_500Medium', web: 'Poppins, sans-serif', default: 'Poppins_500Medium' }),
+    fontSize: 13.5,
+    fontWeight: '500',
     color: '#345147',
-    lineHeight: 24,
+    lineHeight: 20,
     marginTop: 4,
   },
 

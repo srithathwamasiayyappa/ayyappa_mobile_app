@@ -2,7 +2,7 @@ import * as crypto from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { BadRequestException } from '@nestjs/common';
 
-const MIN_PASSWORD_LENGTH = 15;
+const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 256;
 
 const COMMON_PASSWORDS = new Set([
@@ -66,29 +66,62 @@ export function validatePasswordPolicy(password: string, confirmPassword?: strin
 }
 
 export async function hashPassword(password: string): Promise<{ hash: string; algo: string }> {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const N = 16384;
-  const r = 8;
-  const p = 1;
-  const keylen = 64;
+  try {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const N = 16384;
+    const r = 8;
+    const p = 1;
+    const keylen = 64;
 
-  const derivedKey = await new Promise<Buffer>((resolve, reject) => {
-    crypto.scrypt(
-      Buffer.from(password, 'utf8'),
-      Buffer.from(salt, 'hex'),
-      keylen,
-      { N, r, p },
-      (err, key) => {
-        if (err) reject(err);
-        else resolve(key);
+    const derivedKey = await new Promise<Buffer>((resolve, reject) => {
+      crypto.scrypt(
+        Buffer.from(password, 'utf8'),
+        Buffer.from(salt, 'hex'),
+        keylen,
+        { N, r, p },
+        (err, key) => {
+          if (err) reject(err);
+          else resolve(key);
+        },
+      );
+    });
+
+    return {
+      hash: `scrypt$${N}$${r}$${p}$${salt}$${derivedKey.toString('hex')}`,
+      algo: 'scrypt',
+    };
+  } catch (err) {
+    const bcryptHash = await bcrypt.hash(password, 10);
+    return {
+      hash: bcryptHash,
+      algo: 'bcrypt',
+    };
+  }
+}
+
+export async function persistUserPassword(
+  prisma: any,
+  userId: number,
+  hash: string,
+  algo: string,
+): Promise<void> {
+  try {
+    await prisma.appUser.update({
+      where: { id: userId },
+      data: {
+        passwordHash: hash,
+        passwordAlgo: algo,
+        passwordUpdatedAt: new Date(),
       },
-    );
-  });
-
-  return {
-    hash: `scrypt$${N}$${r}$${p}$${salt}$${derivedKey.toString('hex')}`,
-    algo: 'scrypt',
-  };
+    });
+  } catch {
+    await prisma.appUser.update({
+      where: { id: userId },
+      data: {
+        passwordHash: hash,
+      },
+    });
+  }
 }
 
 export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {

@@ -1,5 +1,6 @@
 import * as net from 'net';
 import * as tls from 'tls';
+import * as crypto from 'crypto';
 import { ServiceUnavailableException } from '@nestjs/common';
 
 export class EmailOtpService {
@@ -12,25 +13,71 @@ export class EmailOtpService {
     otp: string,
     fullName?: string | null,
   ): Promise<void> {
+    return this.sendPurposeOtpEmail(toEmail, otp, fullName, 'ACCOUNT_DELETION');
+  }
+
+  static async sendPasswordRecoveryOtpEmail(
+    toEmail: string,
+    otp: string,
+    fullName?: string | null,
+  ): Promise<void> {
+    return this.sendPurposeOtpEmail(toEmail, otp, fullName, 'PASSWORD_RECOVERY');
+  }
+
+  static async sendEmailVerificationOtpEmail(
+    toEmail: string,
+    otp: string,
+    fullName?: string | null,
+  ): Promise<void> {
+    return this.sendPurposeOtpEmail(toEmail, otp, fullName, 'EMAIL_VERIFICATION');
+  }
+
+  static async sendPurposeOtpEmail(
+    toEmail: string,
+    otp: string,
+    fullName?: string | null,
+    purpose: 'ACCOUNT_DELETION' | 'PASSWORD_RECOVERY' | 'EMAIL_VERIFICATION' = 'EMAIL_VERIFICATION',
+  ): Promise<void> {
     const cleanEmail = String(toEmail || '').trim().toLowerCase();
     const displayName = (fullName || 'Devotee').trim();
-    const subject = 'Saranam Ayyappa - Account Deletion Verification OTP';
+    const copy =
+      purpose === 'PASSWORD_RECOVERY'
+        ? {
+            subject: 'Saranam Ayyappa - Password Recovery Verification Code',
+            line: `Your 6-digit OTP to reset your Saranam Ayyappa password is: ${otp}`,
+            prompt: 'Use the following 6-digit verification code to reset your account password:',
+            ignore: 'This code expires in 5 minutes. If you did not request a password reset, you can safely ignore this email.',
+          }
+        : purpose === 'ACCOUNT_DELETION'
+          ? {
+              subject: 'Saranam Ayyappa - Account Deletion Verification OTP',
+              line: `Your 6-digit OTP to verify your account deletion request is: ${otp}`,
+              prompt: 'Use the following 6-digit OTP to confirm your account deletion request:',
+              ignore: 'This OTP expires in 5 minutes. If you did not request account deletion, you can safely ignore this email.',
+            }
+          : {
+              subject: 'Saranam Ayyappa - Email Verification Code',
+              line: `Your 6-digit OTP to verify your email address is: ${otp}`,
+              prompt: 'Use the following 6-digit verification code to link and verify your email address:',
+              ignore: 'This code expires in 5 minutes. If you did not request email verification, you can safely ignore this email.',
+            };
+    const subject = copy.subject;
     const textBody = [
       `Swamiye Saranam Ayyappa, ${displayName}!`,
       '',
-      `Your 6-digit OTP to verify your account deletion request is: ${otp}`,
+      copy.line,
       '',
-      'This code expires in 5 minutes. If you did not request this, please ignore this email.',
+      copy.ignore,
     ].join('\r\n');
     const htmlBody = `
       <div style="font-family: Arial, sans-serif; color: #173D32; max-width: 520px; margin: 0 auto; padding: 20px; border: 1px solid #e5d8b8; border-radius: 12px;">
         <h2 style="margin-top: 0; color: #173D32;">Swamiye Saranam Ayyappa</h2>
         <p>Dear ${displayName},</p>
-        <p>Use the following 6-digit OTP to confirm your account deletion request:</p>
+        <p>${copy.prompt}</p>
         <div style="font-size: 28px; font-weight: bold; letter-spacing: 6px; padding: 14px 20px; background: #fbf5e6; border: 1px solid #d4ae60; border-radius: 8px; text-align: center; color: #123d30; margin: 16px 0;">
           ${otp}
         </div>
-        <p style="font-size: 13px; color: #555;">This OTP expires in 5 minutes. If you did not request account deletion, you can safely ignore this email.</p>
+        <p style="font-size: 13px; color: #555;">${copy.ignore}</p>
       </div>
     `;
 
@@ -67,12 +114,16 @@ export class EmailOtpService {
     const fromEmail = (process.env.SMTP_FROM || smtpUser || 'noreply@saranamayyappa.in').trim();
 
     if (smtpHost && smtpUser && smtpPass) {
+      const angleMatch = fromEmail.match(/<([^<>@\s]+@[^<>@\s]+)>/);
+      const envelopeFrom = (angleMatch ? angleMatch[1] : fromEmail).trim();
+      const fromHeader = angleMatch ? fromEmail : `"Saranam Ayyappa" <${envelopeFrom}>`;
       await this.sendViaSmtp({
         host: smtpHost,
         port: smtpPort,
         user: smtpUser,
         pass: smtpPass,
-        from: fromEmail,
+        from: envelopeFrom,
+        fromHeader,
         to: cleanEmail,
         subject,
         textBody,
@@ -80,14 +131,13 @@ export class EmailOtpService {
       return;
     }
 
-    if (process.env.NODE_ENV === 'production') {
-      throw new ServiceUnavailableException(
-        'Email verification service is not configured. Please set SMTP_HOST/SMTP_USER/SMTP_PASS or RESEND_API_KEY.',
-      );
+    if (process.env.NODE_ENV === 'test') {
+      return;
     }
 
-    // Non-production local development notice (KeyedOtpManager holds the challenge)
-    console.log(`[EmailOtpService] Dev mode deletion OTP generated for ${cleanEmail}`);
+    throw new ServiceUnavailableException(
+      'Email verification service is not configured. Please set SMTP_HOST/SMTP_USER/SMTP_PASS or RESEND_API_KEY.',
+    );
   }
 
   private static sendViaSmtp(cfg: {
@@ -96,6 +146,7 @@ export class EmailOtpService {
     user: string;
     pass: string;
     from: string;
+    fromHeader: string;
     to: string;
     subject: string;
     textBody: string;
@@ -176,8 +227,12 @@ export class EmailOtpService {
               writeLine('DATA');
             } else if (step === 7 && code === 354) {
               step = 8;
+              const domain = cfg.from.split('@')[1] || 'saranamayyappa.in';
+              const msgId = `<${crypto.randomUUID()}@${domain}>`;
               const msg = [
-                `From: "Saranam Ayyappa" <${cfg.from}>`,
+                `Date: ${new Date().toUTCString()}`,
+                `Message-ID: ${msgId}`,
+                `From: ${cfg.fromHeader}`,
                 `To: <${cfg.to}>`,
                 `Subject: ${cfg.subject}`,
                 'MIME-Version: 1.0',
@@ -190,6 +245,8 @@ export class EmailOtpService {
             } else if (step === 8 && code === 250) {
               step = 9;
               writeLine('QUIT');
+              socket.end(() => finish());
+            } else if (step === 9 && code === 221) {
               finish();
             }
           }

@@ -10,10 +10,9 @@ import {
   Platform,
   Linking,
   Modal,
-  Alert,
   BackHandler,
-  TextInput,
-} from 'react-native';
+  TextInput } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect, G } from 'react-native-svg';
 import { SupportedLanguage, DonationCategoryItem } from '../../../types';
@@ -678,7 +677,7 @@ export const DonationsScreen: React.FC<Props> = ({
                 style={styles.primaryActionButton}
                 activeOpacity={0.85}
                 onPress={() => {
-                  Alert.alert(
+                  AppAlert.alert(
                     'Devotional Offering',
                     `You have chosen to offer ₹${customAmount} towards General Temple Seva. Direct payment gateway will be active shortly upon banking compliance completion. May Lord Ayyappa bless your family with prosperity and peace.`,
                     [{ text: 'Swamiye Saranam Ayyappa', onPress: () => setActiveModal(null) }]
@@ -758,7 +757,7 @@ export const DonationsScreen: React.FC<Props> = ({
                   <TouchableOpacity
                     style={styles.sevaBookBtn}
                     onPress={() => {
-                      Alert.alert(
+                      AppAlert.alert(
                         seva.name,
                         `Seva booking for "${seva.name}" will be submitted to the temple office. Please provide your Gotram and Nakshatram at the desk.`,
                         [{ text: 'OK', onPress: () => setActiveModal(null) }]
@@ -829,7 +828,7 @@ export const DonationsScreen: React.FC<Props> = ({
                     <TouchableOpacity
                       style={styles.sevaBookBtn}
                       onPress={() => {
-                        Alert.alert(
+                        AppAlert.alert(
                           fest.name,
                           `Thank you for offering your festival sponsorship for ${fest.name}. May the divine blessings be with you and your family.`,
                           [{ text: 'OK', onPress: () => setActiveModal(null) }]
@@ -899,7 +898,7 @@ export const DonationsScreen: React.FC<Props> = ({
                     key={idx}
                     style={styles.tierOptionCard}
                     onPress={() => {
-                      Alert.alert(
+                      AppAlert.alert(
                         'Nitya Pooja Sponsorship',
                         `Sponsorship registered for ${tier.tier} (${tier.amt}). The temple priests will perform the sankalpam in the name of ${sankalpamName || 'Devotee'}.`,
                         [{ text: 'Blessed', onPress: () => setActiveModal(null) }]

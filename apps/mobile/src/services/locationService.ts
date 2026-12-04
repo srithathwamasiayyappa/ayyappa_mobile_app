@@ -102,6 +102,17 @@ export function createLocationObject(cityName: string, isLive: boolean = false):
 }
 
 export const LocationService = {
+  async hasSavedLocation(): Promise<boolean> {
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_KEY);
+      if (raw) return true;
+      const cleanRaw = await AsyncStorage.getItem(STORAGE_CLEAN_KEY);
+      return Boolean(cleanRaw);
+    } catch {
+      return false;
+    }
+  },
+
   // Get saved location from storage (resilient to JSON or plain string)
   async getSavedLocation(): Promise<UserLiveLocation> {
     try {
@@ -149,8 +160,26 @@ export const LocationService = {
     return normalized;
   },
 
-  // Fetch device live location using multi-source IP Geolocation
-  async detectLiveLocation(): Promise<UserLiveLocation> {
+  // Fetch device live location using GPS (if permitted) then multi-source IP Geolocation
+  async detectLiveLocation(): Promise<UserLiveLocation | null> {
+    // 0. If foreground location permission is already granted, use device GPS first
+    try {
+      const perm = await Location.getForegroundPermissionsAsync();
+      if (perm.status === 'granted') {
+        const gps = await this.requestForegroundCoordinates();
+        if (gps.status === 'granted' && gps.cityName && gps.cityName !== 'Current Location') {
+          const std = standardizeCityName(gps.cityName);
+          const loc = createLocationObject(std, true);
+          if (typeof gps.lat === 'number') loc.lat = gps.lat;
+          if (typeof gps.lng === 'number') loc.lng = gps.lng;
+          if (gps.state) loc.state = gps.state;
+          await this.saveLocation(loc);
+          await this.saveRecentLocation(loc);
+          return loc;
+        }
+      }
+    } catch {}
+
     // 1. Try ipwho.is (fast, highly accurate in India, no rate limits)
     try {
       const controller = new AbortController();
@@ -166,6 +195,7 @@ export const LocationService = {
           if (typeof data.longitude === 'number') loc.lng = data.longitude;
           if (data.region) loc.state = data.region;
           await this.saveLocation(loc);
+          await this.saveRecentLocation(loc);
           return loc;
         }
       }
@@ -186,13 +216,13 @@ export const LocationService = {
           if (typeof ipData.longitude === 'number') loc.lng = ipData.longitude;
           if (ipData.region) loc.state = ipData.region;
           await this.saveLocation(loc);
+          await this.saveRecentLocation(loc);
           return loc;
         }
       }
     } catch {}
 
-    // Return previously saved location or null
-    return await this.getSavedLocation();
+    return null;
   },
 
   async requestForegroundCoordinates(): Promise<{

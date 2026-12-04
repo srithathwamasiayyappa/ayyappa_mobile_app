@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   SafeAreaView,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -12,6 +14,7 @@ import {
 } from 'react-native';
 import { ApiService } from '../../../services/api';
 import { DocumentPickerCard, PickedDocument } from '../components/DocumentPickerCard';
+import { AppAlertModal } from '../../../components/common/AppAlertModal';
 
 interface Props {
   templeId?: number;
@@ -39,6 +42,24 @@ export const DevoteeKycScreen: React.FC<Props> = ({
   const [identityDoc, setIdentityDoc] = useState<PickedDocument | null>(null);
   const [addressDoc, setAddressDoc] = useState<PickedDocument | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [popup, setPopup] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    type: 'error' | 'success' | 'info' | 'warning';
+  }>({ visible: false, title: '', message: '', type: 'info' });
+
+  const showPopup = (title: string, message: string, type: 'error' | 'success' | 'info' | 'warning' = 'error') => {
+    const isAuthErr = /authentication token required|unauthorized|401/i.test(message);
+    setPopup({
+      visible: true,
+      title: isAuthErr ? 'Sign In Required' : title,
+      message: isAuthErr
+        ? 'Your session is not active. Please sign in again to manage KYC verification.'
+        : message,
+      type: isAuthErr ? 'warning' : type,
+    });
+  };
 
   const loadKyc = useCallback(async () => {
     setLoading(true);
@@ -50,7 +71,7 @@ export const DevoteeKycScreen: React.FC<Props> = ({
         setFullLegalName(res.verification.fullLegalName);
       }
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Unable to load KYC status');
+      showPopup('Unable to Load KYC', e?.message || 'Unable to load KYC status', 'error');
     } finally {
       setLoading(false);
     }
@@ -62,19 +83,19 @@ export const DevoteeKycScreen: React.FC<Props> = ({
 
   const handleSaveAndSubmit = async () => {
     if (!consentAccepted) {
-      Alert.alert('Consent Required', 'Please read and accept the verification privacy notice.');
+      showPopup('Consent Required', 'Please read and accept the verification privacy notice.', 'warning');
       return;
     }
     if (!fullLegalName.trim()) {
-      Alert.alert('Name Required', 'Please enter your legal name.');
+      showPopup('Name Required', 'Please enter your legal name.', 'warning');
       return;
     }
     if (!identityDoc) {
-      Alert.alert('Document Required', 'Please select or capture your Identity Proof document.');
+      showPopup('Document Required', 'Please select or capture your Identity Proof document.', 'warning');
       return;
     }
     if (policy?.requiresAddressProof && !addressDoc) {
-      Alert.alert('Address Proof Required', 'Selected policy requires an Address Proof document.');
+      showPopup('Address Proof Required', 'Selected policy requires an Address Proof document.', 'warning');
       return;
     }
 
@@ -107,10 +128,10 @@ export const DevoteeKycScreen: React.FC<Props> = ({
       }
 
       await ApiService.submitMyKyc(templeId, serviceId);
-      Alert.alert('Submitted', 'Your identity verification was submitted for Super Admin review.');
+      showPopup('Submitted', 'Your identity verification was submitted for Super Admin review.', 'success');
       loadKyc();
     } catch (e: any) {
-      Alert.alert('KYC Submission Failed', e?.message || 'Unable to submit KYC');
+      showPopup('KYC Submission Failed', e?.message || 'Unable to submit KYC', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -199,9 +220,18 @@ export const DevoteeKycScreen: React.FC<Props> = ({
           </View>
         </ScrollView>
       )}
+      <AppAlertModal
+        visible={popup.visible}
+        title={popup.title}
+        message={popup.message}
+        type={popup.type}
+        onClose={() => setPopup((p) => ({ ...p, visible: false }))}
+      />
     </SafeAreaView>
   );
 };
+
+const ANDROID_TOP_INSET = Platform.OS === 'android' ? Math.max(StatusBar.currentHeight || 0, 36) : 0;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FBF7EE' },
@@ -209,13 +239,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingTop: ANDROID_TOP_INSET + 12,
+    paddingBottom: 14,
     backgroundColor: '#112620',
     gap: 12,
   },
-  backBtn: { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: '#1E3C33', borderRadius: 8 },
+  backBtn: {
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    backgroundColor: '#1E3C33',
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   backText: { color: '#F5E4B8', fontWeight: '600', fontSize: 13 },
-  headerTitle: { flex: 1, color: '#FFFDF7', fontSize: 17, fontWeight: '700' },
+  headerTitle: { flex: 1, color: '#FFFDF7', fontSize: 16.5, fontWeight: '700' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   body: { padding: 16, gap: 12 },
   card: { backgroundColor: '#FFF', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#EADDC2' },

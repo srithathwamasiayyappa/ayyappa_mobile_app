@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   SafeAreaView,
   ScrollView,
+  StatusBar,
   Share,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
-} from 'react-native';
+  View } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { ApiService } from '../../../services/api';
+import { ProfileScreenHeader } from '../../profile/components/ProfileHeaderAndHero';
 import { QrScannerScreen } from './QrScannerScreen';
 
 interface Props {
@@ -73,7 +74,7 @@ export const DharmaKarthaOperationsScreen: React.FC<Props> = ({
         message: csv,
       });
     } catch (e: any) {
-      Alert.alert('Export failed', e?.message || 'Unable to export report');
+      AppAlert.alert('Export failed', e?.message || 'Unable to export report');
     }
   };
 
@@ -92,7 +93,7 @@ export const DharmaKarthaOperationsScreen: React.FC<Props> = ({
       setNewProdName('');
       loadAll();
     } catch (e: any) {
-      Alert.alert('Create Failed', e?.message || 'Unable to create product');
+      AppAlert.alert('Create Failed', e?.message || 'Unable to create product');
     }
   };
 
@@ -100,10 +101,10 @@ export const DharmaKarthaOperationsScreen: React.FC<Props> = ({
     if (!passCode.trim()) return;
     try {
       const res = await ApiService.dkCheckInQr(templeId, passCode.trim());
-      Alert.alert('Check-In Success', `Checked in ${res.resourceType} #${res.resourceId}`);
+      AppAlert.alert('Check-In Success', `Checked in ${res.resourceType} #${res.resourceId}`);
       setPassCode('');
     } catch (e: any) {
-      Alert.alert('Check-In Rejected', e?.message || 'Invalid or already redeemed pass');
+      AppAlert.alert('Check-In Rejected', e?.message || 'Invalid or already redeemed pass');
     }
   };
 
@@ -122,15 +123,15 @@ export const DharmaKarthaOperationsScreen: React.FC<Props> = ({
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-          <Text style={styles.backText}>← Back</Text>
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Temple Operations &amp; Analytics</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>{templeName}</Text>
+      <StatusBar barStyle="light-content" backgroundColor="#0C251E" translucent={false} />
+      <ProfileScreenHeader title="Temple Operations & Analytics" onBack={onBack} />
+      {templeName ? (
+        <View style={styles.templeContextBar}>
+          <Text style={styles.templeContextText} numberOfLines={1}>
+            🛕 {templeName}
+          </Text>
         </View>
-      </View>
+      ) : null}
 
       <View style={styles.tabs}>
         {(['products', 'pickups', 'checkin', 'reports'] as const).map((t) => (
@@ -281,6 +282,19 @@ export const DharmaKarthaOperationsScreen: React.FC<Props> = ({
 };
 
 const styles = StyleSheet.create({
+  templeContextBar: {
+    backgroundColor: '#123329',
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(223, 166, 46, 0.25)',
+  },
+  templeContextText: {
+    color: '#F5CF78',
+    fontSize: 12.5,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
   container: { flex: 1, backgroundColor: '#FBF7EE' },
   header: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: '#112620', gap: 12 },
   backBtn: { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: '#1E3C33', borderRadius: 8 },

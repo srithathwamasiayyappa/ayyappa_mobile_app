@@ -12,9 +12,8 @@ import {
   Dimensions,
   Modal,
   Share,
-  Alert,
-  BackHandler,
-} from 'react-native';
+  BackHandler } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect, Polygon, Line } from 'react-native-svg';
 import { SupportedLanguage } from '../../../types';
@@ -591,7 +590,7 @@ export const LiveStreamsScreen: React.FC<Props> = ({
               <TouchableOpacity
                 style={styles.controlIconBtn}
                 onPress={() =>
-                  Alert.alert(
+                  AppAlert.alert(
                     'Full Screen',
                     'Rotate your device to landscape for full screen live darshan.',
                     [{ text: 'OK' }]
@@ -642,7 +641,7 @@ export const LiveStreamsScreen: React.FC<Props> = ({
                     setIsPlayerOpen(false);
                     onOpenTempleDetail(selectedStream.templeId, selectedStream.title);
                   } else {
-                    Alert.alert(selectedStream?.title || 'Temple', selectedStream?.description);
+                    AppAlert.alert(selectedStream?.title || 'Temple', selectedStream?.description);
                   }
                 }}
                 activeOpacity={0.88}

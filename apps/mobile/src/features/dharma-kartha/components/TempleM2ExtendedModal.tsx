@@ -7,9 +7,8 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
-  StyleSheet,
-  Alert,
-} from 'react-native';
+  StyleSheet } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { ApiService } from '../../../services/api';
 
 export type M2SectionTab = 'announcements' | 'faqs' | 'facilities' | 'staff';
@@ -77,7 +76,7 @@ export const TempleM2ExtendedModal: React.FC<Props> = ({
         setStaff(res?.staff || []);
       }
     } catch (e: any) {
-      Alert.alert('Notice', e?.message || 'Unable to load temple section.');
+      AppAlert.alert('Notice', e?.message || 'Unable to load temple section.');
     } finally {
       setLoading(false);
     }
@@ -94,7 +93,7 @@ export const TempleM2ExtendedModal: React.FC<Props> = ({
       setAnnContent('');
       loadTab('announcements');
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Failed to add announcement.');
+      AppAlert.alert('Error', e?.message || 'Failed to add announcement.');
     }
   };
 
@@ -109,7 +108,7 @@ export const TempleM2ExtendedModal: React.FC<Props> = ({
       setFaqA('');
       loadTab('faqs');
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Failed to add FAQ.');
+      AppAlert.alert('Error', e?.message || 'Failed to add FAQ.');
     }
   };
 
@@ -126,9 +125,9 @@ export const TempleM2ExtendedModal: React.FC<Props> = ({
           bestTimeToVisit: bestTime.trim(),
         },
       });
-      Alert.alert('Saved', 'Facilities and visitor information updated.');
+      AppAlert.alert('Saved', 'Facilities and visitor information updated.');
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Failed to save facilities.');
+      AppAlert.alert('Error', e?.message || 'Failed to save facilities.');
     }
   };
 
@@ -142,7 +141,7 @@ export const TempleM2ExtendedModal: React.FC<Props> = ({
       setStaffPhone('');
       loadTab('staff');
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Failed to add staff member.');
+      AppAlert.alert('Error', e?.message || 'Failed to add staff member.');
     }
   };
 

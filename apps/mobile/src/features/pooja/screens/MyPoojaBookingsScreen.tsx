@@ -4,8 +4,10 @@ import {
   Alert,
   FlatList,
   Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -14,6 +16,7 @@ import {
 } from 'react-native';
 import { ApiService } from '../../../services/api';
 import { QrPassDisplay } from '../components/QrPassDisplay';
+import { AppAlertModal } from '../../../components/common/AppAlertModal';
 
 interface Props {
   onBack: () => void;
@@ -30,6 +33,24 @@ export const MyPoojaBookingsScreen: React.FC<Props> = ({ onBack, onOpenPayment }
   const [selectedPass, setSelectedPass] = useState<any | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelModalVisible, setCancelModalVisible] = useState(false);
+  const [popup, setPopup] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    type: 'error' | 'success' | 'info' | 'warning';
+  }>({ visible: false, title: '', message: '', type: 'info' });
+
+  const showPopup = (title: string, message: string, type: 'error' | 'success' | 'info' | 'warning' = 'error') => {
+    const isAuthErr = /authentication token required|unauthorized|401/i.test(message);
+    setPopup({
+      visible: true,
+      title: isAuthErr ? 'Sign In Required' : title,
+      message: isAuthErr
+        ? 'Your session is not active. Please sign in again to view your pooja bookings.'
+        : message,
+      type: isAuthErr ? 'warning' : type,
+    });
+  };
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -37,7 +58,7 @@ export const MyPoojaBookingsScreen: React.FC<Props> = ({ onBack, onOpenPayment }
       const list = await ApiService.getMyPoojaBookings();
       setBookings(Array.isArray(list) ? list : []);
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Unable to load bookings');
+      showPopup('Unable to Load Bookings', e?.message || 'Could not load your pooja bookings.', 'error');
     } finally {
       setLoading(false);
     }
@@ -73,7 +94,7 @@ export const MyPoojaBookingsScreen: React.FC<Props> = ({ onBack, onOpenPayment }
 
   const handleConfirmCancel = async () => {
     if (!selected || !cancelReason.trim()) {
-      Alert.alert('Reason Required', 'Please provide a cancellation reason.');
+      showPopup('Reason Required', 'Please provide a cancellation reason.', 'warning');
       return;
     }
     try {
@@ -83,7 +104,7 @@ export const MyPoojaBookingsScreen: React.FC<Props> = ({ onBack, onOpenPayment }
       setSelected(null);
       loadBookings();
     } catch (e: any) {
-      Alert.alert('Cancel Failed', e?.message || 'Could not cancel booking');
+      showPopup('Cancel Failed', e?.message || 'Could not cancel booking', 'error');
     }
   };
 
@@ -220,7 +241,14 @@ export const MyPoojaBookingsScreen: React.FC<Props> = ({ onBack, onOpenPayment }
               )}
             </ScrollView>
           )}
-        </SafeAreaView>
+          <AppAlertModal
+        visible={popup.visible}
+        title={popup.title}
+        message={popup.message}
+        type={popup.type}
+        onClose={() => setPopup((p) => ({ ...p, visible: false }))}
+      />
+    </SafeAreaView>
       </Modal>
 
       <Modal visible={cancelModalVisible} transparent animationType="fade">
@@ -250,9 +278,18 @@ export const MyPoojaBookingsScreen: React.FC<Props> = ({ onBack, onOpenPayment }
           </View>
         </View>
       </Modal>
+      <AppAlertModal
+        visible={popup.visible}
+        title={popup.title}
+        message={popup.message}
+        type={popup.type}
+        onClose={() => setPopup((p) => ({ ...p, visible: false }))}
+      />
     </SafeAreaView>
   );
 };
+
+const ANDROID_TOP_INSET = Platform.OS === 'android' ? Math.max(StatusBar.currentHeight || 0, 36) : 0;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FBF7EE' },
@@ -260,13 +297,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingTop: ANDROID_TOP_INSET + 12,
+    paddingBottom: 14,
     backgroundColor: '#112620',
     gap: 12,
   },
-  backBtn: { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: '#1E3C33', borderRadius: 8 },
+  backBtn: {
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    backgroundColor: '#1E3C33',
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   backText: { color: '#F5E4B8', fontWeight: '600', fontSize: 13 },
-  headerTitle: { flex: 1, color: '#FFFDF7', fontSize: 17, fontWeight: '700' },
+  headerTitle: { flex: 1, color: '#FFFDF7', fontSize: 16.5, fontWeight: '700' },
   tabs: { flexDirection: 'row', padding: 12, gap: 6 },
   tab: { flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: '#EFE6D2', alignItems: 'center' },
   tabActive: { backgroundColor: '#112620' },

@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
-} from 'react-native';
+  View } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { ApiService } from '../../../services/api';
 
 interface Props {
@@ -64,7 +63,7 @@ export const PoojaBookingFlowScreen: React.FC<Props> = ({
           setSelectedDate(dates[0].date);
         }
       })
-      .catch((e) => Alert.alert('Error', e?.message || 'Failed to load availability'))
+      .catch((e) => AppAlert.alert('Error', e?.message || 'Failed to load availability'))
       .finally(() => setLoading(false));
   }, [templeId, service.id]);
 
@@ -97,7 +96,7 @@ export const PoojaBookingFlowScreen: React.FC<Props> = ({
 
   const handleContinueToParticipants = () => {
     if (!selectedSlot) {
-      Alert.alert('Select Slot', 'Please select an available time slot.');
+      AppAlert.alert('Select Slot', 'Please select an available time slot.');
       return;
     }
     setStep('participants');
@@ -107,15 +106,15 @@ export const PoojaBookingFlowScreen: React.FC<Props> = ({
     if (!selectedSlot) return;
     for (let i = 0; i < participants.length; i++) {
       if (!participants[i].fullName?.trim()) {
-        Alert.alert('Missing Name', `Please enter full name for Participant ${i + 1}.`);
+        AppAlert.alert('Missing Name', `Please enter full name for Participant ${i + 1}.`);
         return;
       }
       if (service.requiresGotram && !participants[i].gotram?.trim()) {
-        Alert.alert('Gotram Required', `Please enter Gotram for Participant ${i + 1}.`);
+        AppAlert.alert('Gotram Required', `Please enter Gotram for Participant ${i + 1}.`);
         return;
       }
       if (service.requiresNakshatram && !participants[i].nakshatram?.trim()) {
-        Alert.alert('Nakshatram Required', `Please enter Nakshatram for Participant ${i + 1}.`);
+        AppAlert.alert('Nakshatram Required', `Please enter Nakshatram for Participant ${i + 1}.`);
         return;
       }
     }
@@ -144,7 +143,7 @@ export const PoojaBookingFlowScreen: React.FC<Props> = ({
       }
       setStep('review');
     } catch (e: any) {
-      Alert.alert('Quote Failed', e?.message || 'Unable to compute server quote');
+      AppAlert.alert('Quote Failed', e?.message || 'Unable to compute server quote');
     } finally {
       setSubmitting(false);
     }
@@ -152,7 +151,7 @@ export const PoojaBookingFlowScreen: React.FC<Props> = ({
 
   const handleSubmitBooking = async () => {
     if (!termsAccepted) {
-      Alert.alert('Accept Terms', 'Please accept the booking terms and conditions.');
+      AppAlert.alert('Accept Terms', 'Please accept the booking terms and conditions.');
       return;
     }
     setSubmitting(true);
@@ -173,7 +172,7 @@ export const PoojaBookingFlowScreen: React.FC<Props> = ({
       setCreatedBooking(res);
       setStep('done');
     } catch (e: any) {
-      Alert.alert('Booking Failed', e?.message || 'Could not submit booking request');
+      AppAlert.alert('Booking Failed', e?.message || 'Could not submit booking request');
     } finally {
       setSubmitting(false);
     }

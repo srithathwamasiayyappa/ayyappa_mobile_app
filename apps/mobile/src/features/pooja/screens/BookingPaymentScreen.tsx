@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -9,8 +8,8 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  View,
-} from 'react-native';
+  View } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import * as ImagePicker from 'expo-image-picker';
 import { ApiService } from '../../../services/api';
 import { DocumentPickerCard, PickedDocument } from '../components/DocumentPickerCard';
@@ -66,15 +65,15 @@ export const BookingPaymentScreen: React.FC<Props> = ({ bookingId, onBack }) => 
 
   const handleSubmitEvidence = async () => {
     if (!transactionRef.trim()) {
-      Alert.alert('Required', 'Please enter Transaction ID / UTR.');
+      AppAlert.alert('Required', 'Please enter Transaction ID / UTR.');
       return;
     }
     if (!confirmed) {
-      Alert.alert('Confirmation Required', 'Confirm that this payment evidence belongs to this booking.');
+      AppAlert.alert('Confirmation Required', 'Confirm that this payment evidence belongs to this booking.');
       return;
     }
     if (!evidenceDoc) {
-      Alert.alert('Screenshot / Receipt Required', 'Please select or capture your payment screenshot or PDF receipt.');
+      AppAlert.alert('Screenshot / Receipt Required', 'Please select or capture your payment screenshot or PDF receipt.');
       return;
     }
     setSubmitting(true);
@@ -93,10 +92,10 @@ export const BookingPaymentScreen: React.FC<Props> = ({ bookingId, onBack }) => 
         },
         platform,
       );
-      Alert.alert('Evidence Submitted', 'Payment proof sent to Dharmakartha for manual verification.');
+      AppAlert.alert('Evidence Submitted', 'Payment proof sent to Dharmakartha for manual verification.');
       loadPaymentData();
     } catch (e: any) {
-      Alert.alert('Submission Failed', e?.message || 'Could not submit payment evidence');
+      AppAlert.alert('Submission Failed', e?.message || 'Could not submit payment evidence');
     } finally {
       setSubmitting(false);
     }

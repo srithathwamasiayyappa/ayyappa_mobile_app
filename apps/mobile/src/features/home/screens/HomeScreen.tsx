@@ -15,15 +15,15 @@ import {
   Modal,
   RefreshControl,
   TextInput,
-  ActivityIndicator,
-} from 'react-native';
+  ActivityIndicator } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect, G } from 'react-native-svg';
-import { ApiService } from '../../../services/api';
+import { ApiService, resolveProfileImageUrl } from '../../../services/api';
 import { StorageService } from '../../../services/storageService';
 import { useBranding } from '../../../services/brandingService';
-import { LocationService, standardizeCityName } from '../../../services/locationService';
+import { LocationService, standardizeCityName, createLocationObject, UserLiveLocation } from '../../../services/locationService';
 import { SupportedLanguage, PanchangamData, DeityItem } from '../../../types';
 import {
   PoojaVidhanamIcon,
@@ -168,20 +168,35 @@ const ChevronDownIcon = ({ size = 13, color = '#E7B844' }: { size?: number; colo
   </Svg>
 );
 
-const DevoteeAvatarCircle = ({ onPress }: { onPress?: () => void }) => (
-  <TouchableOpacity
-    style={styles.avatarCircleBtn}
-    onPress={onPress}
-    activeOpacity={0.85}
-    accessibilityRole="button"
-    accessibilityLabel="Open Devotee Profile"
-  >
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="#0C251E">
-      <Path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" />
-      <Path d="M12 14.5C6.989 14.5 2.87 18.12 2.1 22.8C2.04 23.16 2.32 23.5 2.69 23.5H21.31C21.68 23.5 21.96 23.16 21.9 22.8C21.13 18.12 17.01 14.5 12 14.5Z" />
-    </Svg>
-  </TouchableOpacity>
-);
+const DevoteeAvatarCircle = ({ onPress, avatarUri }: { onPress?: () => void; avatarUri?: string | null }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => {
+    setImgFailed(false);
+  }, [avatarUri]);
+  return (
+    <TouchableOpacity
+      style={styles.avatarCircleBtn}
+      onPress={onPress}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel="Open Devotee Profile"
+    >
+      {avatarUri && !imgFailed ? (
+        <Image
+          source={{ uri: avatarUri }}
+          style={styles.avatarCircleImg}
+          resizeMode="cover"
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        <Svg width={20} height={20} viewBox="0 0 24 24" fill="#0C251E">
+          <Path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" />
+          <Path d="M12 14.5C6.989 14.5 2.87 18.12 2.1 22.8C2.04 23.16 2.32 23.5 2.69 23.5H21.31C21.68 23.5 21.96 23.16 21.9 22.8C21.13 18.12 17.01 14.5 12 14.5Z" />
+        </Svg>
+      )}
+    </TouchableOpacity>
+  );
+};
 
 // 1. Approved Golden Hanging Deepam Brand Icon (Traditional Temple Hanging Lamp)
 const HeaderHangingDeepamIcon = ({ width = 26, height = 34 }: { width?: number; height?: number }) => (
@@ -368,7 +383,7 @@ const SERVICE_ICON_MAP: Record<string, React.FC<any>> = {
 
 const POPULAR_LOCATIONS = [
   { id: 'bengaluru', name: 'Bengaluru', state: 'Karnataka', shrine: 'Sri Ayyappa Temple Jalahalli' },
-  { id: 'hyderabad', name: 'Hyderabad', state: 'Telangana', shrine: 'Sabarimala Shrine' },
+  { id: 'hyderabad', name: 'Hyderabad', state: 'Telangana', shrine: 'Banjara Hills Ayyappa Temple' },
   { id: 'sabarimala', name: 'Sabarimala Sannidhanam', state: 'Kerala', shrine: 'Lord Ayyappa Temple' },
   { id: 'tirupati', name: 'Tirupati Balaji', state: 'Andhra Pradesh', shrine: 'Sri Venkateswara Temple' },
   { id: 'vijayawada', name: 'Vijayawada', state: 'Andhra Pradesh', shrine: 'Kanaka Durga Temple' },
@@ -385,6 +400,7 @@ const getServiceIcon = (id: string, iconKey?: string) => {
 
 export const HomeScreen: React.FC<Props> = ({
   currentLanguage = 'en',
+  currentUser,
   currentDeity,
   currentLocation,
   onLocationChange,
@@ -416,7 +432,10 @@ export const HomeScreen: React.FC<Props> = ({
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [notificationsOpen, setNotificationsOpen] = useState<boolean>(false);
   const [locationModalOpen, setLocationModalOpen] = useState<boolean>(false);
-  const [selectedLocation, setSelectedLocation] = useState<string>(currentLocation || 'Bengaluru');
+  const [selectedLocation, setSelectedLocation] = useState<string>(currentLocation || '');
+  const [isLiveLocation, setIsLiveLocation] = useState<boolean>(false);
+  const [recentLocations, setRecentLocations] = useState<UserLiveLocation[]>([]);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [locationSearchQuery, setLocationSearchQuery] = useState<string>('');
   const [isDetectingGps, setIsDetectingGps] = useState<boolean>(false);
 
@@ -430,18 +449,51 @@ export const HomeScreen: React.FC<Props> = ({
   useEffect(() => {
     const initLocation = async () => {
       try {
-        const saved = await LocationService.getSavedLocation();
-        const city = saved?.cityName || currentLocation || 'Bengaluru';
-        setSelectedLocation(city);
-        if (onLocationChange && city !== currentLocation) {
-          onLocationChange(city);
+        const recents = await LocationService.getRecentLocations();
+        setRecentLocations(recents);
+
+        const hasSaved = await LocationService.hasSavedLocation();
+        if (hasSaved) {
+          const saved = await LocationService.getSavedLocation();
+          const city = saved?.cityName || currentLocation || '';
+          if (city) {
+            setSelectedLocation(city);
+            setIsLiveLocation(Boolean(saved?.isLive));
+            if (onLocationChange && city !== currentLocation) {
+              onLocationChange(city);
+            }
+          }
+          return;
         }
 
-        // First time user visit: Industry standard location prompt
-        const prompted = await AsyncStorage.getItem('@ayyappa_location_prompted');
-        if (!prompted) {
-          await AsyncStorage.setItem('@ayyappa_location_prompted', 'true');
-          setLocationModalOpen(true);
+        // First-time visit (no saved location yet): ask user for live GPS location
+        const gps = await LocationService.requestForegroundCoordinates();
+        if (gps.status === 'granted' && gps.cityName && gps.cityName !== 'Current Location') {
+          const cleanName = standardizeCityName(gps.cityName);
+          const locObj: UserLiveLocation = {
+            ...createLocationObject(cleanName, true),
+            lat: gps.lat ?? 17.385,
+            lng: gps.lng ?? 78.4867,
+            state: gps.state || undefined,
+            isLive: true,
+          };
+          setSelectedLocation(cleanName);
+          setIsLiveLocation(true);
+          onLocationChange?.(cleanName);
+          await LocationService.saveLocation(locObj);
+          await LocationService.saveRecentLocation(locObj);
+          setRecentLocations(await LocationService.getRecentLocations());
+          return;
+        }
+
+        // If GPS was denied/unavailable, open location selector and try IP fallback
+        setLocationModalOpen(true);
+        const detected = await LocationService.detectLiveLocation();
+        if (detected?.cityName) {
+          setSelectedLocation(detected.cityName);
+          setIsLiveLocation(true);
+          onLocationChange?.(detected.cityName);
+          setRecentLocations(await LocationService.getRecentLocations());
         }
       } catch (e) {
         console.warn('[HomeScreen] Location init error:', e);
@@ -450,24 +502,66 @@ export const HomeScreen: React.FC<Props> = ({
     initLocation();
   }, []);
 
-  const handleSelectLocation = async (locName: string) => {
+  const handleSelectLocation = async (locName: string, isLive: boolean = false) => {
     const cleanName = standardizeCityName(locName);
+    const locObj = createLocationObject(cleanName, isLive);
     setSelectedLocation(cleanName);
+    setIsLiveLocation(isLive);
+    setLocationError(null);
     setLocationModalOpen(false);
     if (onLocationChange) onLocationChange(cleanName);
     try {
-      await LocationService.saveLocation(cleanName);
+      await LocationService.saveLocation(locObj);
+      await LocationService.saveRecentLocation(locObj);
+      const updatedRecents = await LocationService.getRecentLocations();
+      setRecentLocations(updatedRecents);
     } catch { }
   };
 
   const handleDetectLiveLocation = async () => {
     setIsDetectingGps(true);
+    setLocationError(null);
     try {
-      const detected = await LocationService.detectLiveLocation();
-      const city = detected?.cityName || 'Bengaluru';
-      await handleSelectLocation(city);
+      const gps = await LocationService.requestForegroundCoordinates();
+      if (gps.status === 'granted' && gps.cityName && gps.cityName !== 'Current Location') {
+        const cleanName = standardizeCityName(gps.cityName);
+        const locObj: UserLiveLocation = {
+          ...createLocationObject(cleanName, true),
+          lat: gps.lat ?? 17.385,
+          lng: gps.lng ?? 78.4867,
+          state: gps.state || undefined,
+          isLive: true,
+        };
+        setSelectedLocation(cleanName);
+        setIsLiveLocation(true);
+        setLocationModalOpen(false);
+        onLocationChange?.(cleanName);
+        await LocationService.saveLocation(locObj);
+        await LocationService.saveRecentLocation(locObj);
+        setRecentLocations(await LocationService.getRecentLocations());
+        return;
+      }
+
+      if (gps.status === 'blocked') {
+        AppAlert.alert(
+          'Location Permission Needed',
+          'Please enable Location access in Settings to detect your nearest city and shrine.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => LocationService.openLocationSettings() },
+          ]
+        );
+      }
+
+      // Fallback to IP-based live city detection if GPS permission was denied or unavailable
+      const ipDetected = await LocationService.detectLiveLocation();
+      if (ipDetected?.cityName) {
+        await handleSelectLocation(ipDetected.cityName, true);
+      } else {
+        setLocationError('Unable to detect live location. Please select your city below.');
+      }
     } catch {
-      await handleSelectLocation('Bengaluru');
+      setLocationError('Unable to detect live location. Please select your city below.');
     } finally {
       setIsDetectingGps(false);
     }
@@ -613,7 +707,15 @@ export const HomeScreen: React.FC<Props> = ({
                     accessibilityLabel="Change Location"
                   >
                     <Text style={styles.headerLocationText} numberOfLines={1}>
-                      {currentLocation || selectedLocation} • Sabarimala Shrine
+                      {(() => {
+                        const displayCity = currentLocation || selectedLocation;
+                        if (!displayCity) return 'Select Location';
+                        const matched = POPULAR_LOCATIONS.find(
+                          (l) => l.name.toLowerCase() === displayCity.toLowerCase()
+                        );
+                        if (matched?.state) return `${displayCity}, ${matched.state}`;
+                        return displayCity;
+                      })()}
                     </Text>
                     <ChevronDownIcon size={13} color="#E7B844" />
                   </TouchableOpacity>
@@ -632,23 +734,47 @@ export const HomeScreen: React.FC<Props> = ({
                     <View style={styles.notificationDot} />
                   </TouchableOpacity>
 
-                  <DevoteeAvatarCircle onPress={() => (onOpenProfile ? onOpenProfile() : setDrawerOpen(true))} />
+                  <DevoteeAvatarCircle avatarUri={resolveProfileImageUrl(currentUser?.profileImageUrl || currentUser?.avatarUrl)} onPress={() => (onOpenProfile ? onOpenProfile() : setDrawerOpen(true))} />
                 </View>
               </View>
 
-              {/* Middle Row: White Pill Search Bar */}
-              <TouchableOpacity
-                style={styles.unifiedSearchBar}
-                activeOpacity={0.9}
-                onPress={() => (onOpenSearch ? onOpenSearch() : onNavigateToCategories?.())}
-                accessibilityRole="button"
-                accessibilityLabel="Search for a service"
-              >
-                <HeaderSearchIcon size={14} color="#718096" />
-                <Text style={styles.unifiedSearchPlaceholder}>
-                  Search for a service...
-                </Text>
-              </TouchableOpacity>
+              {/* Middle Row: White Pill Search Bar + Industry-Level Language Selector */}
+              <View style={styles.searchAndLangRow}>
+                <TouchableOpacity
+                  style={styles.unifiedSearchBar}
+                  activeOpacity={0.9}
+                  onPress={() => (onOpenSearch ? onOpenSearch() : onNavigateToCategories?.())}
+                  accessibilityRole="button"
+                  accessibilityLabel="Search for a service"
+                >
+                  <HeaderSearchIcon size={14} color="#718096" />
+                  <Text style={styles.unifiedSearchPlaceholder} numberOfLines={1}>
+                    Search for a service...
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.headerLangPill}
+                  activeOpacity={0.8}
+                  onPress={() => onOpenLanguageScreen?.()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Change App Language"
+                >
+                  <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+                    <Circle cx="12" cy="12" r="9.5" stroke="#F5CF78" strokeWidth="1.9" />
+                    <Path
+                      d="M12 2.5C9.5 5.5 9.5 18.5 12 21.5M12 2.5C14.5 5.5 14.5 18.5 12 21.5M3 12H21M4.5 7.5H19.5M4.5 16.5H19.5"
+                      stroke="#F5CF78"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+                  </Svg>
+                  <Text style={styles.headerLangPillText}>
+                    {String(currentLanguage || 'en').toUpperCase()}
+                  </Text>
+                  <ChevronDownIcon size={11} color="#E7B844" />
+                </TouchableOpacity>
+              </View>
 
               {/* Bottom Row: Inset Rounded Hero Banner Card */}
               <View style={styles.embeddedHeroContainer}>
@@ -1063,12 +1189,16 @@ export const HomeScreen: React.FC<Props> = ({
                   {isDetectingGps ? 'Connecting to live location satellite...' : 'Detects your live city automatically'}
                 </Text>
               </View>
-              {selectedLocation.includes('GPS') && !isDetectingGps && (
+              {isLiveLocation && !isDetectingGps && (
                 <View style={styles.locationSelectedBadge}>
                   <Text style={styles.locationSelectedBadgeText}>✓ Active</Text>
                 </View>
               )}
             </TouchableOpacity>
+
+            {locationError && (
+              <Text style={styles.locationErrorText}>{locationError}</Text>
+            )}
 
             {/* Search Input for Cities */}
             <View style={styles.locationSearchInputWrapper}>
@@ -1089,6 +1219,32 @@ export const HomeScreen: React.FC<Props> = ({
 
             {/* Location List */}
             <ScrollView style={styles.locationListScroll} showsVerticalScrollIndicator={false}>
+              {recentLocations.length > 0 && !locationSearchQuery && (
+                <View style={styles.recentLocationsSection}>
+                  <Text style={styles.locationSectionLabel}>RECENTLY SELECTED</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentChipsRow}>
+                    {recentLocations.map((recent) => {
+                      const isRecentActive = Boolean(
+                        selectedLocation && selectedLocation.toLowerCase() === recent.cityName.toLowerCase()
+                      );
+                      return (
+                        <TouchableOpacity
+                          key={recent.cityName}
+                          style={[styles.recentLocationChip, isRecentActive && styles.recentLocationChipActive]}
+                          activeOpacity={0.75}
+                          onPress={() => handleSelectLocation(recent.cityName, Boolean(recent.isLive))}
+                        >
+                          <Text style={[styles.recentLocationChipText, isRecentActive && styles.recentLocationChipTextActive]}>
+                            {recent.isLive ? '📍 ' : ''}{recent.cityName}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+
+              <Text style={styles.locationSectionLabel}>POPULAR CITIES & SACRED SHRINES</Text>
               {POPULAR_LOCATIONS
                 .filter(loc =>
                   !locationSearchQuery ||
@@ -1097,7 +1253,9 @@ export const HomeScreen: React.FC<Props> = ({
                   (loc.shrine && loc.shrine.toLowerCase().includes(locationSearchQuery.toLowerCase()))
                 )
                 .map((loc) => {
-                  const isSelected = selectedLocation === loc.name;
+                  const isSelected = Boolean(
+                    selectedLocation && selectedLocation.toLowerCase() === loc.name.toLowerCase()
+                  );
                   return (
                     <TouchableOpacity
                       key={loc.id}
@@ -1172,7 +1330,7 @@ const styles = StyleSheet.create({
       web: 'Poppins, sans-serif',
       default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 21,
+    fontSize: 17,
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.2,
@@ -1215,28 +1373,57 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.18,
     shadowRadius: 3,
     elevation: 3,
   },
+  avatarCircleImg: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+  },
+  searchAndLangRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 5,
+    marginBottom: 7,
+  },
   unifiedSearchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    minHeight: 38,
-    paddingVertical: 6,
+    height: 38,
     paddingHorizontal: 12,
-    marginTop: 5,
-    marginBottom: 7,
     gap: 7,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
     shadowRadius: 2,
     elevation: 2,
+  },
+  headerLangPill: {
+    height: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(231, 184, 68, 0.55)',
+    borderRadius: 16,
+    paddingHorizontal: 11,
+  },
+  headerLangPillText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
   },
   unifiedSearchPlaceholder: {
     fontFamily: Platform.select({
@@ -1298,7 +1485,7 @@ const styles = StyleSheet.create({
       web: 'Poppins, sans-serif',
       default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 21,
+    fontSize: 17,
     fontWeight: '800',
     color: '#0F382C',
   },
@@ -1309,7 +1496,7 @@ const styles = StyleSheet.create({
       web: 'Poppins, sans-serif',
       default: 'Poppins_700Bold',
     }),
-    fontSize: 15.5,
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#718096',
     marginTop: 2,
@@ -1342,7 +1529,7 @@ const styles = StyleSheet.create({
       web: 'Poppins, sans-serif',
       default: 'Poppins_800ExtraBold',
     }),
-    fontSize: 17,
+    fontSize: 14.5,
     fontWeight: '800',
     color: '#0F382C',
   },
@@ -1396,6 +1583,50 @@ const styles = StyleSheet.create({
   },
   locationListScroll: {
     maxHeight: 280,
+  },
+  locationErrorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#C53030',
+    marginBottom: 8,
+    paddingHorizontal: 4,
+  },
+  recentLocationsSection: {
+    marginBottom: 10,
+  },
+  locationSectionLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#718096',
+    letterSpacing: 0.7,
+    marginBottom: 6,
+    marginTop: 2,
+    paddingHorizontal: 2,
+  },
+  recentChipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 2,
+  },
+  recentLocationChip: {
+    backgroundColor: '#F7FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  recentLocationChipActive: {
+    backgroundColor: '#F0F9F5',
+    borderColor: '#0F382C',
+  },
+  recentLocationChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#2D3748',
+  },
+  recentLocationChipTextActive: {
+    color: '#0F382C',
   },
   locationListItem: {
     flexDirection: 'row',

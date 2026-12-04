@@ -109,10 +109,10 @@ function formatToastPayload(rawMessage: string, rawType: string, explicitTitle?:
         title = 'Success 🙏';
       }
     } else if (rawType === 'error') {
-      if (lower.includes('phone') || lower.includes('mobile') || lower.includes('10-digit')) {
+      if (lower.includes('otp') || lower.includes('code') || lower.includes('verification') || lower.includes('verify')) {
+        title = 'Verification Required';
+      } else if (lower.includes('phone') || lower.includes('mobile') || lower.includes('10-digit')) {
         title = 'Invalid Mobile Number';
-      } else if (lower.includes('otp') || lower.includes('code') || lower.includes('verification')) {
-        title = 'Verification Notice';
       } else if (lower.includes('registered')) {
         title = 'Account Notice';
       } else if (lower.includes('terms') || lower.includes('agree')) {
@@ -412,16 +412,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   titleText: {
-    fontSize: 18,
+    fontSize: 14,
     fontWeight: '800',
     letterSpacing: 0.2,
     marginBottom: 2,
     fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif-medium',
   },
   messageText: {
-    fontSize: 12.5,
+    fontSize: 11.5,
     fontWeight: '500',
-    lineHeight: 18,
+    lineHeight: 16,
     letterSpacing: 0.15,
     opacity: 0.95,
   },

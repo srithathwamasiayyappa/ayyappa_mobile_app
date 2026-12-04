@@ -11,11 +11,10 @@ import {
   Platform,
   Dimensions,
   Modal,
-  Alert,
   BackHandler,
   RefreshControl,
-  ActivityIndicator,
-} from 'react-native';
+  ActivityIndicator } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Line, Polygon, Ellipse, Rect } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -657,7 +656,7 @@ export const PoojaDetailScreen: React.FC<Props> = ({
   };
 
   const handleDownloadPdf = () => {
-    Alert.alert('📥 Download Pooja Vidhanam', ui.downloadStarted, [{ text: 'OK' }]);
+    AppAlert.alert('📥 Download Pooja Vidhanam', ui.downloadStarted, [{ text: 'OK' }]);
   };
 
   const checkedCount = Object.values(checkedMaterials).filter(Boolean).length;

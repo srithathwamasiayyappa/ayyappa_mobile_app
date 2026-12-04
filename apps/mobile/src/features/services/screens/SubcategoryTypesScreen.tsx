@@ -15,7 +15,7 @@ import {
 import { SacredHeader } from '../../../components/common/SacredHeader';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { SupportedLanguage } from '../../../types';
-import { API_BASE_URL, PRODUCTION_BASE_URL } from '../../../services/api';
+import { API_BASE_URL, PRODUCTION_BASE_URL, ApiService } from '../../../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -224,7 +224,11 @@ export const SubcategoryTypesScreen: React.FC<Props> = ({
           }
 
           if (resolvedList.length > 0) {
-            setTypes(resolvedList);
+            if (resolvedList.length > 0) {
+            ApiService.cacheSubcategoryTypeDetails(d, resolvedList);
+          }
+
+          setTypes(resolvedList);
           } else {
             setTypes([]);
           }

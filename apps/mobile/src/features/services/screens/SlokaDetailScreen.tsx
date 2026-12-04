@@ -10,11 +10,10 @@ import {
   Image,
   Platform,
   Dimensions,
-  Alert,
   BackHandler,
   RefreshControl,
-  ActivityIndicator,
-} from 'react-native';
+  ActivityIndicator } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Polygon, Line, Rect } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -539,7 +538,7 @@ export const SlokaDetailScreen: React.FC<Props> = ({
   };
 
   const handleDownloadPdf = () => {
-    Alert.alert('📥 Download Sacred Scripture', ui.downloadStarted, [{ text: 'OK' }]);
+    AppAlert.alert('📥 Download Sacred Scripture', ui.downloadStarted, [{ text: 'OK' }]);
   };
 
   // Helper to format scripture text into beautiful cards & paragraphs

@@ -2,12 +2,13 @@ import { Injectable, OnModuleInit, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
+import { ACCOUNT_BLOCKED_MESSAGE } from './constants';
 
 export const JWT_ISSUER = 'saranam-ayyappa-api';
 export const USER_AUDIENCE = 'saranam-ayyappa-app';
 export const ADMIN_AUDIENCE = 'saranam-ayyappa-admin';
-export const ACCESS_TOKEN_TTL_SEC = 15 * 60; // 15 minutes
-export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+export const ACCESS_TOKEN_TTL_SEC = 7 * 24 * 60 * 60; // 7 days (10,080 minutes)
+export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days (43,200 minutes)
 
 export interface AccessTokenClaims {
   sub: number;
@@ -106,7 +107,10 @@ export class TokenService implements OnModuleInit {
       include: { user: true },
     });
 
-    if (!session || !session.user || session.user.isDeleted || session.user.isSuspended) {
+    if (session?.user?.isSuspended) {
+      throw new UnauthorizedException(ACCOUNT_BLOCKED_MESSAGE);
+    }
+    if (!session || !session.user || session.user.isDeleted) {
       throw new UnauthorizedException('Session is invalid or account is inactive.');
     }
 

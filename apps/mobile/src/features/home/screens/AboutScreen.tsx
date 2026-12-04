@@ -583,6 +583,46 @@ const renderFormattedAboutHtml = (rawHtml: string) => {
   return <View style={{ width: '100%', paddingHorizontal: 4 }}>{blocks}</View>;
 };
 
+interface AboutPreloadEntry {
+  introText: string;
+  introTitle: string;
+  guidelinesText: string;
+  guidelinesTitle: string;
+  supportEmail: string;
+  officialHelpline: string;
+  templeTimings: string;
+  templeAddress: string;
+}
+
+const ABOUT_PRELOAD_CACHE: Record<string, AboutPreloadEntry> = {};
+
+export async function preloadAboutContent(lang: SupportedLanguage = 'en'): Promise<AboutPreloadEntry | null> {
+  const key: SupportedLanguage = lang || 'en';
+  try {
+    const [aboutCms, guidelinesCms, contactRes] = await Promise.all([
+      ApiService.getCmsDocument('about_us', key),
+      ApiService.getCmsDocument('sabarimala_guidelines', key),
+      ApiService.getContactInfo(key),
+    ]);
+    const entry: AboutPreloadEntry = {
+      introText: aboutCms?.content || '',
+      introTitle: aboutCms?.title || 'About Saranam Ayyappa',
+      guidelinesText: guidelinesCms?.content || '',
+      guidelinesTitle: guidelinesCms?.title || 'Sabarimala Pilgrimage Guidelines',
+      supportEmail: contactRes?.email || '',
+      officialHelpline: contactRes?.helpline || '',
+      templeTimings: contactRes?.templeTimings || '',
+      templeAddress: contactRes?.address || '',
+    };
+    if (entry.introText || entry.guidelinesText || entry.supportEmail || entry.officialHelpline) {
+      ABOUT_PRELOAD_CACHE[key] = entry;
+    }
+    return entry;
+  } catch {
+    return ABOUT_PRELOAD_CACHE[key] || null;
+  }
+}
+
 export const AboutScreen: React.FC<Props> = ({
   currentLanguage = 'te',
   onBack,
@@ -598,18 +638,20 @@ export const AboutScreen: React.FC<Props> = ({
     (Constants.manifest as any)?.version ||
     '1.0.0';
 
-  // Dynamic CMS / DB content state (STRICTLY DYNAMIC - ZERO STATIC FALLBACKS)
-  const [loading, setLoading] = useState<boolean>(true);
+  const preloaded = ABOUT_PRELOAD_CACHE[activeLang];
+
+  // Dynamic CMS / DB content state (Preloaded in background, refreshed silently)
+  const [loading, setLoading] = useState<boolean>(!preloaded);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [introText, setIntroText] = useState<string>('');
-  const [introTitle, setIntroTitle] = useState<string>('');
-  const [guidelinesText, setGuidelinesText] = useState<string>('');
-  const [guidelinesTitle, setGuidelinesTitle] = useState<string>('');
-  const [supportEmail, setSupportEmail] = useState<string>('');
-  const [officialHelpline, setOfficialHelpline] = useState<string>('');
+  const [introText, setIntroText] = useState<string>(preloaded?.introText || '');
+  const [introTitle, setIntroTitle] = useState<string>(preloaded?.introTitle || '');
+  const [guidelinesText, setGuidelinesText] = useState<string>(preloaded?.guidelinesText || '');
+  const [guidelinesTitle, setGuidelinesTitle] = useState<string>(preloaded?.guidelinesTitle || '');
+  const [supportEmail, setSupportEmail] = useState<string>(preloaded?.supportEmail || '');
+  const [officialHelpline, setOfficialHelpline] = useState<string>(preloaded?.officialHelpline || '');
   const [officialWebsite, setOfficialWebsite] = useState<string>('saranamayyappa.in');
-  const [templeTimings, setTempleTimings] = useState<string>('');
-  const [templeAddress, setTempleAddress] = useState<string>('');
+  const [templeTimings, setTempleTimings] = useState<string>(preloaded?.templeTimings || '');
+  const [templeAddress, setTempleAddress] = useState<string>(preloaded?.templeAddress || '');
   const [missionExpanded, setMissionExpanded] = useState<boolean>(false);
   const [liveStreamModalOpen, setLiveStreamModalOpen] = useState<boolean>(false);
 
@@ -628,45 +670,36 @@ export const AboutScreen: React.FC<Props> = ({
   }, [onBack, liveStreamModalOpen]);
 
   // Fetch published CMS & Contact Info dynamically from DB via API response
-  const loadCmsAndContactData = useCallback(async () => {
-    setLoading(true);
+  const loadCmsAndContactData = useCallback(async (silent: boolean = false) => {
+    if (!silent && !ABOUT_PRELOAD_CACHE[activeLang]) {
+      setLoading(true);
+    }
     setFetchError(null);
     try {
-      const [aboutCms, guidelinesCms, contactRes] = await Promise.all([
-        ApiService.getCmsDocument('about_us', activeLang),
-        ApiService.getCmsDocument('sabarimala_guidelines', activeLang),
-        ApiService.getContactInfo(activeLang),
-      ]);
-
-      if (aboutCms && aboutCms.content) {
-        setIntroText(aboutCms.content);
-        setIntroTitle(aboutCms.title || 'About Saranam Ayyappa');
-      } else {
-        setIntroText('');
-      }
-
-      if (guidelinesCms && guidelinesCms.content) {
-        setGuidelinesText(guidelinesCms.content);
-        setGuidelinesTitle(guidelinesCms.title || 'Sabarimala Pilgrimage Guidelines');
-      }
-
-      if (contactRes) {
-        if (contactRes.email) setSupportEmail(contactRes.email);
-        if (contactRes.helpline) setOfficialHelpline(contactRes.helpline);
-        if (contactRes.templeTimings) setTempleTimings(contactRes.templeTimings);
-        if (contactRes.address) setTempleAddress(contactRes.address);
+      const entry = await preloadAboutContent(activeLang);
+      if (entry) {
+        setIntroText(entry.introText);
+        setIntroTitle(entry.introTitle);
+        setGuidelinesText(entry.guidelinesText);
+        setGuidelinesTitle(entry.guidelinesTitle);
+        if (entry.supportEmail) setSupportEmail(entry.supportEmail);
+        if (entry.officialHelpline) setOfficialHelpline(entry.officialHelpline);
+        if (entry.templeTimings) setTempleTimings(entry.templeTimings);
+        if (entry.templeAddress) setTempleAddress(entry.templeAddress);
       }
     } catch (err: any) {
       console.warn('About Screen: CMS API fetch error:', err?.message);
-      setFetchError('Failed to load information from database.');
+      if (!ABOUT_PRELOAD_CACHE[activeLang]) {
+        setFetchError('Failed to load information from database.');
+      }
     } finally {
       setLoading(false);
     }
   }, [activeLang]);
 
   useEffect(() => {
-    loadCmsAndContactData();
-  }, [loadCmsAndContactData]);
+    loadCmsAndContactData(Boolean(ABOUT_PRELOAD_CACHE[activeLang]));
+  }, [loadCmsAndContactData, activeLang]);
 
   // Email Action Handler
   const handleEmailPress = async () => {
@@ -806,7 +839,7 @@ export const AboutScreen: React.FC<Props> = ({
             <View style={{ paddingVertical: 14, alignItems: 'center' }}>
               <Text style={{ color: '#D32F2F', fontSize: 13, textAlign: 'center', marginBottom: 8 }}>{fetchError}</Text>
               <TouchableOpacity
-                onPress={loadCmsAndContactData}
+                onPress={() => loadCmsAndContactData(false)}
                 style={{ backgroundColor: '#173D32', paddingVertical: 6, paddingHorizontal: 16, borderRadius: 6 }}
               >
                 <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '600' }}>Retry</Text>

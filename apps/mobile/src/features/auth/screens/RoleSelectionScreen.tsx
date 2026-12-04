@@ -36,7 +36,7 @@ const SARANAM_DEITY_EMBLEM = require('../../../../assets/deities/saranam_deity_e
 export type UserRole = 'DEVOTEE' | 'DHARMA_KARTHA';
 
 interface RoleSelectionScreenProps {
-  initialRole?: UserRole;
+  initialRole?: UserRole | null;
   onContinue: (selectedRole: UserRole) => void;
   onBack?: () => void;
 }
@@ -123,12 +123,12 @@ const BrandLotusDivider = () => (
 );
 
 export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
-  initialRole = 'DEVOTEE',
+  initialRole = null,
   onContinue,
   onBack,
 }) => {
   const { branding, getLogoSource, onLogoError } = useBranding();
-  const [selectedRole, setSelectedRole] = useState<UserRole>(initialRole);
+  const [selectedRole, setSelectedRole] = useState<UserRole | null>(initialRole ?? null);
 
   useEffect(() => {
     try {
@@ -142,6 +142,7 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
   };
 
   const handleContinuePress = () => {
+    if (!selectedRole) return;
     onContinue(selectedRole);
   };
 
@@ -326,11 +327,13 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
 
             {/* ================= CONTINUE BUTTON ================= */}
             <TouchableOpacity
-              style={styles.continueButtonWrapper}
+              style={[styles.continueButtonWrapper, !selectedRole && { opacity: 0.5 }]}
               onPress={handleContinuePress}
+              disabled={!selectedRole}
               activeOpacity={0.88}
               accessibilityRole="button"
               accessibilityLabel="Continue"
+              accessibilityState={{ disabled: !selectedRole }}
             >
               <LinearGradient
                 colors={['#063E2D', '#0B281E']}

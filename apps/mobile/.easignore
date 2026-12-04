@@ -1,0 +1,16 @@
+node_modules/
+.git/
+.expo/
+android/
+ios/Pods/
+ios/build/
+*.apk
+*.aab
+*.ipa
+*.zip
+*.sql
+*.bak.*
+uploads/
+apps/api/
+apps/admin-panel/
+apps/website/

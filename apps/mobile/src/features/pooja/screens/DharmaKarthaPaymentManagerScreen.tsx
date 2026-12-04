@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   SafeAreaView,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
-} from 'react-native';
+  View } from 'react-native';
+import { AppAlert } from '../../../components/common/AppAlertModal';
 import { ApiService } from '../../../services/api';
+import { ProfileScreenHeader } from '../../profile/components/ProfileHeaderAndHero';
 
 interface Props {
   templeId: number;
@@ -60,7 +61,7 @@ export const DharmaKarthaPaymentManagerScreen: React.FC<Props> = ({
         confirmedFundsReceived: true,
         notes: 'Verified against temple account',
       });
-      Alert.alert(
+      AppAlert.alert(
         'Payment Reconciled',
         res?.bookingConfirmed
           ? 'Payment verified and booking CONFIRMED with receipt.'
@@ -68,13 +69,13 @@ export const DharmaKarthaPaymentManagerScreen: React.FC<Props> = ({
       );
       loadAll();
     } catch (e: any) {
-      Alert.alert('Verification Error', e?.message || 'Unable to verify payment');
+      AppAlert.alert('Verification Error', e?.message || 'Unable to verify payment');
     }
   };
 
   const handleCreateAccountDraft = async () => {
     if (!upiId.trim() || !holderName.trim()) {
-      Alert.alert('Required', 'Enter both Account Holder/Trust Name and UPI ID.');
+      AppAlert.alert('Required', 'Enter both Account Holder/Trust Name and UPI ID.');
       return;
     }
     try {
@@ -87,24 +88,24 @@ export const DharmaKarthaPaymentManagerScreen: React.FC<Props> = ({
       });
       setUpiId('');
       setHolderName('');
-      Alert.alert('Saved', 'Payment account draft created. Upload authorization doc & submit for Admin approval.');
+      AppAlert.alert('Saved', 'Payment account draft created. Upload authorization doc & submit for Admin approval.');
       loadAll();
     } catch (e: any) {
-      Alert.alert('Save Failed', e?.message || 'Unable to create payment account');
+      AppAlert.alert('Save Failed', e?.message || 'Unable to create payment account');
     }
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-          <Text style={styles.backText}>← Back</Text>
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Temple Payment Management</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>{templeName}</Text>
+      <StatusBar barStyle="light-content" backgroundColor="#0C251E" translucent={false} />
+      <ProfileScreenHeader title="Temple Payment Management" onBack={onBack} />
+      {templeName ? (
+        <View style={styles.templeContextBar}>
+          <Text style={styles.templeContextText} numberOfLines={1}>
+            🛕 {templeName}
+          </Text>
         </View>
-      </View>
+      ) : null}
 
       <View style={styles.tabs}>
         {(['queue', 'accounts', 'refunds'] as const).map((t) => (
@@ -206,6 +207,19 @@ export const DharmaKarthaPaymentManagerScreen: React.FC<Props> = ({
 };
 
 const styles = StyleSheet.create({
+  templeContextBar: {
+    backgroundColor: '#123329',
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(223, 166, 46, 0.25)',
+  },
+  templeContextText: {
+    color: '#F5CF78',
+    fontSize: 12.5,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
   container: { flex: 1, backgroundColor: '#FBF7EE' },
   header: {
     flexDirection: 'row',
